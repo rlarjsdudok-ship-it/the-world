@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>더월드 (THE WORLD) - 확장판 v12.1</title>
+    <title>더월드 (THE WORLD) - 확장판 v12.19 (전직의성소 버튼/자동창 수정 · 스킬 설명 보완)</title>
     <style>
         * {
             box-sizing: border-box;
@@ -87,7 +87,25 @@
             z-index: 5;
             white-space: nowrap;
         }
-        #pray-btn {
+                #sanctuary-btn {
+            position: absolute;
+            bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            background: #7c3aed;
+            color: #fff8ff;
+            border: 2px solid #ede9fe;
+            border-radius: 999px;
+            padding: 10px 22px;
+            font-weight: 800;
+            font-size: 13px;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.28);
+            cursor: pointer;
+            display: none;
+            z-index: 11;
+            white-space: nowrap;
+        }
+#pray-btn {
             position: absolute;
             bottom: calc(104px + env(safe-area-inset-bottom, 0px));
             left: 50%;
@@ -274,7 +292,6 @@
         .action-btn.skill { background: #f5b951; }
         .action-btn:disabled { opacity: 0.4; cursor: default; }
         .sub-note { font-size: 11px; color: #cbbd9f; margin-bottom: 8px; }
-
         .inv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
         .inv-tab-btn {
             border: none; border-radius: 12px; padding: 10px; font-size: 13px; font-weight: 900;
@@ -292,17 +309,15 @@
             padding: 10px 12px; margin-bottom: 9px;
             display: flex; justify-content: space-between; align-items: center; gap: 8px;
         }
-        .eq-card.rarity-worn, .inv-item-card.rarity-worn { border-color: #a8a29e; }
-        .eq-card.rarity-common, .inv-item-card.rarity-common { border-color: #9aa5b4; }
-        .eq-card.rarity-uncommon, .inv-item-card.rarity-uncommon { border-color: #22c55e; }
-        .eq-card.rarity-rare, .inv-item-card.rarity-rare { border-color: #3b82f6; }
-        .eq-card.rarity-unique, .inv-item-card.rarity-unique { border-color: #eab308; }
-        .eq-card.rarity-epic, .inv-item-card.rarity-epic { border-color: #a855f7; }
-        .eq-card.rarity-legend, .inv-item-card.rarity-legend,
-        .eq-card.rarity-legendary, .inv-item-card.rarity-legendary { border-color: #f97316; }
-        .eq-card.rarity-ancient, .inv-item-card.rarity-ancient { border-color: #06b6d4; }
-        .eq-card.rarity-myth, .inv-item-card.rarity-myth,
-        .eq-card.rarity-mythic, .inv-item-card.rarity-mythic { border-color: #ef4444; }
+        .eq-card.rarity-worn { border-color: #a8a29e; }
+        .eq-card.rarity-common { border-color: #9aa5b4; }
+        .eq-card.rarity-uncommon { border-color: #22c55e; }
+        .eq-card.rarity-rare { border-color: #3b82f6; }
+        .eq-card.rarity-unique { border-color: #eab308; }
+        .eq-card.rarity-epic { border-color: #a855f7; }
+        .eq-card.rarity-legend, .eq-card.rarity-legendary { border-color: #f97316; }
+        .eq-card.rarity-ancient { border-color: #06b6d4; }
+        .eq-card.rarity-myth, .eq-card.rarity-mythic { border-color: #ef4444; }
         .eq-title { font-size: 13px; font-weight: 900; color: #2a1e14; }
         .rarity-name-worn { color: #78716c !important; }
         .rarity-name-common { color: #3f3326 !important; }
@@ -313,7 +328,6 @@
         .rarity-name-legend, .rarity-name-legendary { color: #ea580c !important; }
         .rarity-name-ancient { color: #0891b2 !important; }
         .rarity-name-myth, .rarity-name-mythic { color: #dc2626 !important; }
-
         .eq-sub { font-size: 10.5px; color: #6e5b47; margin-top: 2px; line-height: 1.35; }
         .eq-actions { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
         .eq-btn {
@@ -334,7 +348,6 @@
             padding: 7px 9px; font-size: 10.5px; font-weight: 800; color: #3a2a1b; cursor: pointer;
         }
         .inv-footer-note { font-size: 11px; color: #5b4936; font-weight: 700; text-align: center; margin-top: 4px; }
-
         #title-screen {
             position: absolute;
             inset: 0;
@@ -347,17 +360,17 @@
             overflow: hidden;
         }
         #title-touch-btn {
-            width: 78%;
-            height: 82px;
             position: absolute;
             bottom: 160px;
             left: 50%;
             transform: translateX(-50%);
+            z-index: 2;
+            width: 78%;
+            height: 82px;
             background: transparent;
             border: none;
             cursor: pointer;
             border-radius: 20px;
-            z-index: 2;
         }
         #char-select-screen {
             position: absolute;
@@ -430,6 +443,50 @@
             color: #2d2116;
             outline: none;
         }
+        .job-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .job-preview-card {
+            background: #fffdf8;
+            border: 1.5px solid #e3cfb0;
+            border-radius: 14px;
+            padding: 8px 9px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            text-align: center;
+        }
+        .job-preview-card.current {
+            border-color: #e69d35;
+            box-shadow: 0 0 0 2px rgba(230,157,53,0.22);
+        }
+        .job-preview-canvas {
+            width: 64px;
+            height: 82px;
+            image-rendering: pixelated;
+            background: radial-gradient(circle at 50% 65%, rgba(245,185,81,0.22), rgba(237,228,210,0.65));
+            border-radius: 10px;
+            border: 1px solid #ead8bc;
+        }
+        .job-preview-name { font-size: 12.5px; font-weight: 900; color: #2b1f14; }
+        .job-preview-tier { font-size: 10px; font-weight: 800; color: #7c6750; }
+        .job-preview-btn {
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 11px;
+            font-weight: 900;
+            cursor: pointer;
+            background: #e69d35;
+            color: #fff;
+        }
+        .job-preview-btn.second { background: #3b7f7c; }
+        .job-preview-btn:disabled { opacity: 0.45; cursor: default; background: #cbbba4; color: #4a3b2c; }
         .cs-err { font-size: 12px; font-weight: 800; color: #dc2626; min-height: 16px; }
     </style>
 </head>
@@ -479,6 +536,7 @@
     </div>
     <div id="modal-panel"></div>
     <button id="pray-btn">🌙 은주여신상 — 기도하기</button>
+    <button id="sanctuary-btn" onclick="openJobSanctuaryModal()">✦ 전직의성소 — 전직하기</button>
     <div id="pad-zone"></div>
     <div id="joystick-area">
         <div id="joystick-stick"></div>
@@ -491,6 +549,7 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const prayBtn = document.getElementById('pray-btn');
+const sanctuaryBtn = document.getElementById('sanctuary-btn');
 
 const VIEW_W = 430;
 const VIEW_H = 932;
@@ -509,36 +568,6 @@ const ZONES = {
     EAST:  { name: '동쪽 숲',   color: '#bdd49c', monsterColor: '#5b8a5a' },
     SOUTH: { name: '남쪽 바위지대', color: '#d4c3a3', monsterColor: '#858e8e' },
     WEST:  { name: '서쪽 화산지대', color: '#d6b6a8', monsterColor: '#8a5a4e' }
-};
-
-// 7단계 등급 확률 테이블 (일반 · 고급 · 희귀 · 영웅 · 전설 · 고대 · 신화)
-const LOOT_RARITY_TABLE = [
-    { rarity: 'common',    label: '일반', weight: 500, color: '#cbd5e1', beam: 'rgba(226,232,240,0.45)', mult: 1.0 },
-    { rarity: 'uncommon',  label: '고급', weight: 260, color: '#4ade80', beam: 'rgba(74,222,128,0.50)',  mult: 1.35 },
-    { rarity: 'rare',      label: '희귀', weight: 140, color: '#60a5fa', beam: 'rgba(96,165,250,0.55)',  mult: 1.8 },
-    { rarity: 'epic',      label: '영웅', weight: 65,  color: '#c084fc', beam: 'rgba(192,132,252,0.65)', mult: 2.4 },
-    { rarity: 'legendary', label: '전설', weight: 25,  color: '#fb923c', beam: 'rgba(251,146,60,0.75)',  mult: 3.2 },
-    { rarity: 'ancient',   label: '고대', weight: 8,   color: '#22d3ee', beam: 'rgba(34,211,238,0.85)',  mult: 4.2 },
-    { rarity: 'mythic',    label: '신화', weight: 2,   color: '#f87171', beam: 'rgba(248,113,113,0.92)', mult: 5.5 }
-];
-
-const LOOT_TEMPLATES = {
-    weapon: [
-        { id: 'drop_sword', name: '검', slot: 'weapon', baseAtk: 10, baseDef: 0, baseHp: 0, trait: '결의', price: 80 },
-        { id: 'drop_staff', name: '지팡이', slot: 'weapon', baseAtk: 12, baseDef: 0, baseHp: 5, trait: '지혜', price: 95 },
-        { id: 'drop_axe',   name: '도끼', slot: 'weapon', baseAtk: 14, baseDef: 0, baseHp: 0, trait: '약탈', price: 105 }
-    ],
-    equipment: [
-        { id: 'drop_helm',  name: '투구', slot: 'helm',  baseAtk: 0, baseDef: 6,  baseHp: 20, trait: '수호', price: 75 },
-        { id: 'drop_armor', name: '갑옷', slot: 'armor', baseAtk: 0, baseDef: 10, baseHp: 35, trait: '재생', price: 100 },
-        { id: 'drop_gloves',name: '장갑', slot: 'gloves',baseAtk: 2, baseDef: 5,  baseHp: 12, trait: '약탈', price: 70 },
-        { id: 'drop_boots', name: '장화', slot: 'boots', baseAtk: 1, baseDef: 6,  baseHp: 18, trait: '순환', price: 80 }
-    ],
-    accessory: [
-        { id: 'drop_ring',     name: '반지',   slot: 'ring',     baseAtk: 4, baseDef: 2, baseHp: 10, trait: '결의', price: 90 },
-        { id: 'drop_necklace', name: '목걸이', slot: 'necklace', baseAtk: 5, baseDef: 3, baseHp: 15, trait: '지혜', price: 110 },
-        { id: 'drop_bracelet', name: '팔찌',   slot: 'bracelet', baseAtk: 3, baseDef: 4, baseHp: 14, trait: '재생', price: 95 }
-    ]
 };
 
 let audioCtx = null;
@@ -592,40 +621,122 @@ function createMeiSprite() {
     sc.width = 32;
     sc.height = 48;
     const s = sc.getContext('2d');
+
     const O = '#3a2314', H1 = '#6f4024', H2 = '#8c5533', H3 = '#b07246';
     const S1 = '#f6d2b0', S2 = '#e5b38c', E = '#2d1a10', B = '#e09278';
     const T1 = '#d8c3a0', T2 = '#bda57f', L1 = '#735032', L2 = '#553922';
     const ST1 = '#805633', ST2 = '#5c3c22';
+
     function px(x, y, w, h, c) { s.fillStyle = c; s.fillRect(x, y, w, h); }
+
     px(4, 15, 4, 29, O); px(5, 16, 2, 27, ST1); px(5, 22, 1, 20, ST2);
     px(3, 14, 6, 4, O); px(4, 15, 4, 2, ST1);
+
     px(9, 4, 14, 2, O); px(7, 6, 18, 2, O); px(6, 8, 20, 14, O); px(7, 22, 18, 2, O);
     px(9, 5, 14, 17, H1); px(8, 7, 16, 14, H2); px(7, 9, 18, 11, H2);
     px(10, 7, 10, 2, H3); px(9, 9, 4, 2, H3); px(18, 8, 3, 2, H3);
+
     px(10, 14, 12, 9, S1); px(9, 16, 14, 6, S1); px(10, 22, 12, 2, S2);
     px(9, 12, 14, 3, H2); px(8, 14, 3, 4, H1); px(13, 14, 2, 2, H1); px(17, 14, 2, 2, H1); px(21, 14, 3, 4, H1);
     px(12, 17, 2, 4, E); px(18, 17, 2, 4, E); px(12, 17, 1, 1, '#ffffff'); px(18, 17, 1, 1, '#ffffff');
     px(10, 20, 2, 1, B); px(20, 20, 2, 1, B); px(15, 21, 2, 1, '#a06045');
+
     px(9, 24, 14, 15, O); px(10, 25, 12, 13, T1); px(10, 35, 12, 3, T2); px(11, 25, 10, 2, T2);
     px(6, 26, 4, 9, O); px(7, 27, 2, 6, T1); px(7, 32, 2, 2, S1);
     px(22, 26, 4, 9, O); px(23, 27, 2, 6, T1); px(23, 32, 2, 2, S1);
-    px(9, 31, 14, 4, O); px(10, 32, 12, 2, L1); px(11, 32, 2, 2, L2); px(14, 32, 2, 2, '#c89b54'); px(17, 32, 2, 2, L2); px(20, 32, 2, 2, '#c89b54');
+
+    px(9, 31, 14, 4, O); px(10, 32, 12, 2, L1); px(11, 32, 2, 2, L2);
+    px(14, 32, 2, 2, '#c89b54'); px(17, 32, 2, 2, L2); px(20, 32, 2, 2, '#c89b54');
     px(19, 33, 7, 8, O); px(20, 34, 5, 6, L1); px(20, 34, 5, 2, L2);
+
     px(10, 39, 5, 6, O); px(17, 39, 5, 6, O); px(11, 39, 3, 3, S2); px(18, 39, 3, 3, S2);
     px(11, 41, 3, 3, L1); px(18, 41, 3, 3, L1); px(11, 43, 3, 1, L2); px(18, 43, 3, 1, L2);
+
     return sc;
 }
 const meiSprite = createMeiSprite();
+
+const externalMeiImg = new Image();
+let externalMeiReady = false;
+let externalMeiCrop = null;
+
+function detectSpriteBounds(img) {
+    try {
+        const tc = document.createElement('canvas');
+        tc.width = img.naturalWidth;
+        tc.height = img.naturalHeight;
+        const tctx = tc.getContext('2d');
+        tctx.drawImage(img, 0, 0);
+        const data = tctx.getImageData(0, 0, tc.width, tc.height).data;
+        let minX = tc.width, minY = tc.height, maxX = 0, maxY = 0, found = false;
+        for (let y = 0; y < tc.height; y++) {
+            for (let x = 0; x < tc.width; x++) {
+                const idx = (y * tc.width + x) * 4;
+                const r = data[idx], g = data[idx+1], b = data[idx+2], a = data[idx+3];
+                const isBg = a < 20 || (r > 242 && g > 242 && b > 242);
+                if (!isBg) {
+                    found = true;
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (found && maxX > minX && maxY > minY) {
+            return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+        }
+    } catch (e) {}
+    return null;
+}
+
+const candidates = ['mei.png', '1000037421.gif'];
+let candIdx = 0;
+function tryLoadExternalSprite() {
+    if (candIdx >= candidates.length) return;
+    const url = candidates[candIdx++];
+    const img = new Image();
+    img.onload = () => {
+        externalMeiCrop = detectSpriteBounds(img);
+        externalMeiImg.src = url;
+        externalMeiReady = true;
+    };
+    img.onerror = tryLoadExternalSprite;
+    img.src = url;
+}
+tryLoadExternalSprite();
 
 const game = {
     gold: 0,
     camX: CENTER_X - VIEW_W / 2,
     camY: CENTER_Y - VIEW_H / 2,
     player: {
-        x: CENTER_X, y: CENTER_Y + 20, targetX: CENTER_X, targetY: CENTER_Y + 20,
-        speed: 3.1, level: 1, hp: 90, maxHp: 90, mp: 50, maxMp: 50, exp: 0, nextExp: 100,
-        statPoints: 5, skillPoints: 1, kills: 0, str: 0, dex: 0, intStat: 0, luk: 0, vit: 0,
-        invincibleTimer: 0, name: "메이", job: "노비스", facingLeft: false, moving: false, attackTimer: 0
+        x: CENTER_X,
+        y: CENTER_Y + 20,
+        targetX: CENTER_X,
+        targetY: CENTER_Y + 20,
+        speed: 3.1,
+        level: 1,
+        hp: 90,
+        maxHp: 90,
+        mp: 50,
+        maxMp: 50,
+        exp: 0,
+        nextExp: 100,
+        statPoints: 5,
+        skillPoints: 1,
+        kills: 0,
+        str: 0,
+        dex: 0,
+        intStat: 0,
+        luk: 0,
+        vit: 0,
+        invincibleTimer: 0,
+        name: "메이",
+        job: "노비스",
+        facingLeft: false,
+        moving: false,
+        attackTimer: 0
     },
     invFilter: 'all',
     compareId: null,
@@ -642,8 +753,17 @@ const game = {
         bracelet: { id: 'mei_pouch', name: '메이의 가죽파우치', rarity: 'rare', atk: 4, def: 3, hp: 12, trait: '재생', price: 140, slot: 'bracelet' }
     },
     bag: [
+        { id: 'abyss_boots', name: '심연의 군화', rarity: 'epic', type: 'equip', slot: 'boots', atk: 6, def: 14, hp: 75, trait: '재생', price: 429, count: 1 },
+        { id: 'abyss_neck', name: '심연의 목걸이', rarity: 'epic', type: 'equip', slot: 'necklace', atk: 12, def: 6, hp: 20, trait: '지혜', price: 224, count: 1 },
+        { id: 'saph_ring', name: '사파이어 반지', rarity: 'rare', type: 'equip', slot: 'ring', atk: 11, def: 7, hp: 25, trait: '결의', price: 176, count: 1 },
+        { id: 'sun_ring', name: '태양의 반지', rarity: 'unique', type: 'equip', slot: 'ring', atk: 15, def: 9, hp: 35, trait: '결의', price: 310, count: 1 },
+        { id: 'dragon_helm', name: '용린 투구', rarity: 'legend', type: 'equip', slot: 'helm', atk: 10, def: 18, hp: 90, trait: '수호', price: 480, count: 1 },
+        { id: 'star_staff', name: '별빛 지팡이', rarity: 'myth', type: 'equip', slot: 'weapon', atk: 24, def: 2, hp: 15, trait: '결의', price: 540, count: 1 },
+        { id: 'old_gauntlet', name: '낡은 건틀릿', rarity: 'worn', type: 'equip', slot: 'gloves', atk: 3, def: 2, hp: 18, trait: '약탈', price: 48, count: 1 },
         { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 45, price: 25, count: 5 },
-        { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 30, price: 25, count: 3 }
+        { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 30, price: 25, count: 3 },
+        { id: 'hp_pot_big', name: '고급 회복 포션', rarity: 'uncommon', type: 'potion', healHp: 95, price: 55, count: 2 },
+        { id: 'elixir_full', name: '여신의 엘릭서', rarity: 'epic', type: 'potion', healHp: 180, healMp: 120, price: 160, count: 1 }
     ],
     skills: [
         { id: 'nova', name: '스타 노바', icon: '✦', level: 1, mp: 18, cdMax: 180, cd: 0, mult: 2.3, radius: 135, desc: '주변 몬스터 광역 피해' },
@@ -652,11 +772,15 @@ const game = {
     ],
     activeUiTab: null,
     goddess: { x: CENTER_X, y: CENTER_Y - 120, name: "은주여신상" },
+    jobSanctuary: { x: CENTER_X - 185, y: CENTER_Y - 25, radius: 120, name: "전직의성소" },
     fountain: { x: CENTER_X + 200, y: CENTER_Y - 40 },
     lamps: [
-        { x: CENTER_X - 180, y: CENTER_Y - 100 }, { x: CENTER_X + 180, y: CENTER_Y - 100 },
-        { x: CENTER_X - 170, y: CENTER_Y + 140 }, { x: CENTER_X + 170, y: CENTER_Y + 140 },
-        { x: CENTER_X - 360, y: CENTER_Y }, { x: CENTER_X + 360, y: CENTER_Y }
+        { x: CENTER_X - 180, y: CENTER_Y - 100 },
+        { x: CENTER_X + 180, y: CENTER_Y - 100 },
+        { x: CENTER_X - 170, y: CENTER_Y + 140 },
+        { x: CENTER_X + 170, y: CENTER_Y + 140 },
+        { x: CENTER_X - 360, y: CENTER_Y },
+        { x: CENTER_X + 360, y: CENTER_Y }
     ],
     trees: [],
     golems: [],
@@ -664,9 +788,506 @@ const game = {
     currentZone: 'TOWN',
     particles: [],
     texts: [],
+    stage: 1,
+    maxStage: 10,
+    jobTier: 0, // 0: 노비스, 1: 1차 전직, 2: 2차 전직
+    baseJob: '노비스',
+    northBoss: {
+        active: true,
+        defeated: false,
+        x: CENTER_X,
+        y: 260,
+        sx: CENTER_X,
+        sy: 260,
+        hp: 900,
+        maxHp: 900,
+        baseMaxHp: 900,
+        baseExp: 260,
+        baseGold: 120,
+        exp: 260,
+        gold: 120,
+        name: '설원 군주 보스',
+        hit: 0,
+        atkCd: 0
+    },
+    stagePortal: {
+        active: false,
+        x: CENTER_X,
+        y: CENTER_Y + 120,
+        radius: 44
+    },
     keys: {},
     frame: 0
 };
+
+const STAGE_CONFIG = [
+    { stage: 1,  name: '초원 외곽',   hpMult: 0.85,   atkMult: 0.90,   defMult: 0.85,   expMult: 0.90,   goldMult: 0.90,   rarities: ['common'] },
+    { stage: 2,  name: '이슬 언덕',   hpMult: 2.00,   atkMult: 1.75,   defMult: 1.90,   expMult: 2.05,   goldMult: 2.05,   rarities: ['common', 'uncommon'] },
+    { stage: 3,  name: '고목 숲길',   hpMult: 4.80,   atkMult: 3.45,   defMult: 4.30,   expMult: 4.70,   goldMult: 4.70,   rarities: ['common', 'uncommon', 'rare'] },
+    { stage: 4,  name: '안개 계곡',   hpMult: 11.60,  atkMult: 6.80,   defMult: 9.80,   expMult: 10.80,  goldMult: 10.80,  rarities: ['uncommon', 'rare'] },
+    { stage: 5,  name: '균열 협곡',   hpMult: 28.00,  atkMult: 13.50,  defMult: 22.50,  expMult: 25.00,  goldMult: 25.00,  rarities: ['rare', 'epic'] },
+    { stage: 6,  name: '서리 설원',   hpMult: 68.00,  atkMult: 26.80,  defMult: 52.00,  expMult: 58.00,  goldMult: 58.00,  rarities: ['rare', 'epic'] },
+    { stage: 7,  name: '잿빛 폐허',   hpMult: 165.00, atkMult: 53.00,  defMult: 120.00, expMult: 135.00, goldMult: 135.00, rarities: ['epic', 'legendary'] },
+    { stage: 8,  name: '용암 분지',   hpMult: 400.00, atkMult: 105.00, defMult: 280.00, expMult: 315.00, goldMult: 315.00, rarities: ['epic', 'legendary', 'ancient'] },
+    { stage: 9,  name: '심연 관문',   hpMult: 980.00, atkMult: 210.00, defMult: 650.00, expMult: 740.00, goldMult: 740.00, rarities: ['legendary', 'ancient'] },
+    { stage: 10, name: '신화 성소',   hpMult: 2400.00,atkMult: 420.00, defMult: 1500.00,expMult: 1750.00,goldMult: 1750.00,rarities: ['ancient', 'mythic'] }
+];
+
+const ZONE_PROFILE = {
+    NORTH: { hpMult: 1.18, atkMult: 1.12, defMult: 1.25, expMult: 1.15, goldMult: 1.10, baseAtk: 22, baseDef: 11, shape: 'crystal',  core: '#67e8f9', rim: '#1d4ed8', accent: '#e0f2fe' },
+    EAST:  { hpMult: 0.95, atkMult: 1.05, defMult: 0.85, expMult: 1.05, goldMult: 1.00, baseAtk: 19, baseDef: 6,  shape: 'treant',   core: '#4ade80', rim: '#166534', accent: '#fef08a' },
+    SOUTH: { hpMult: 1.10, atkMult: 0.95, defMult: 1.35, expMult: 0.95, goldMult: 0.90, baseAtk: 17, baseDef: 13, shape: 'fortress', core: '#d6d3d1', rim: '#57534e', accent: '#a8a29e' },
+    WEST:  { hpMult: 1.32, atkMult: 1.42, defMult: 1.15, expMult: 1.35, goldMult: 1.45, baseAtk: 29, baseDef: 10, shape: 'magma',    core: '#fb923c', rim: '#9a3412', accent: '#fef08a' }
+};
+
+function getStageConfig(stageNum = game.stage) {
+    const idx = Math.max(1, Math.min(10, Number(stageNum) || 1)) - 1;
+    return STAGE_CONFIG[idx];
+}
+
+function applyStageToMonsters() {
+    const cfg = getStageConfig(game.stage);
+    game.golems.forEach(g => {
+        const zp = ZONE_PROFILE[g.zone] || ZONE_PROFILE.EAST;
+        const baseHp = g.baseMaxHp || g.maxHp;
+        const baseAtk = g.baseAtk || zp.baseAtk;
+        const baseDef = g.baseDef || zp.baseDef;
+        const baseExp = g.baseExp || g.exp;
+        const baseGold = g.baseGold || g.gold;
+        g.baseMaxHp = baseHp;
+        g.baseAtk = baseAtk;
+        g.baseDef = baseDef;
+        g.baseExp = baseExp;
+        g.baseGold = baseGold;
+        g.maxHp = Math.max(50, Math.round(baseHp * cfg.hpMult * zp.hpMult));
+        g.hp = g.maxHp;
+        g.atk = Math.max(4, Math.round(baseAtk * cfg.atkMult * zp.atkMult));
+        g.def = Math.max(1, Math.round(baseDef * cfg.defMult * zp.defMult));
+        g.exp = Math.max(10, Math.round(baseExp * cfg.expMult * zp.expMult));
+        g.gold = Math.max(5, Math.round(baseGold * cfg.goldMult * zp.goldMult));
+        g.aggro = false;
+        g.hit = 0;
+    });
+    const b = game.northBoss;
+    if (b) {
+        const bossScale = cfg.hpMult * (1 + (game.stage - 1) * 0.70) * (1 + Math.pow(game.stage - 1, 2.35) * 0.85);
+        const baseBossAtk = b.baseAtk || 28;
+        const baseBossDef = b.baseDef || 18;
+        b.baseAtk = baseBossAtk;
+        b.baseDef = baseBossDef;
+        b.maxHp = Math.max(400, Math.round((b.baseMaxHp || 900) * bossScale));
+        b.hp = b.maxHp;
+        const bossAtkScale = cfg.atkMult * (1 + (game.stage - 1) * 0.55) * (1 + Math.pow(game.stage - 1, 1.45) * 0.22);
+        b.atk = Math.max(12, Math.round(baseBossAtk * bossAtkScale));
+        b.def = Math.max(5, Math.round(baseBossDef * cfg.defMult * 1.65));
+        b.exp = Math.round((b.baseExp || 260) * cfg.expMult * 2.00);
+        b.gold = Math.round((b.baseGold || 120) * cfg.goldMult * 2.00);
+        b.active = true;
+        b.defeated = false;
+        b.x = b.sx;
+        b.y = b.sy;
+        b.hit = 0;
+        b.atkCd = 0;
+    }
+    if (game.stagePortal) game.stagePortal.active = false;
+}
+
+const JOB_APPEARANCE = {
+    '노비스':     { robe: '#d8c3a0', trim: '#8c5533', aura: 'rgba(216,195,160,0.22)', weapon: 'staff',    tier: '기본' },
+    '전사':       { robe: '#94a3b8', trim: '#dc2626', aura: 'rgba(220,38,38,0.28)',   weapon: 'sword',    tier: '1차' },
+    '버서커':     { robe: '#7f1d1d', trim: '#fb923c', aura: 'rgba(251,146,60,0.38)',  weapon: 'greatsword', tier: '2차' },
+    '팔라딘':     { robe: '#f8fafc', trim: '#eab308', aura: 'rgba(250,204,21,0.35)',  weapon: 'shield_blade', tier: '2차' },
+    '마법사':     { robe: '#4f46e5', trim: '#c084fc', aura: 'rgba(168,85,247,0.32)',  weapon: 'orb_staff', tier: '1차' },
+    '아크메이지': { robe: '#312e81', trim: '#38bdf8', aura: 'rgba(56,189,248,0.40)',  weapon: 'arcane_staff', tier: '2차' },
+    '소서러':     { robe: '#6b21a8', trim: '#f472b6', aura: 'rgba(244,114,182,0.36)', weapon: 'grimoire_wand', tier: '2차' },
+    '사제':       { robe: '#f1f5f9', trim: '#38bdf8', aura: 'rgba(125,211,252,0.34)', weapon: 'crozier',  tier: '1차' },
+    '비숍':       { robe: '#fef9c3', trim: '#eab308', aura: 'rgba(253,224,71,0.42)',  weapon: 'halo_staff', tier: '2차' },
+    '인퀴지터':   { robe: '#334155', trim: '#f59e0b', aura: 'rgba(245,158,11,0.34)',  weapon: 'mace',     tier: '2차' },
+    '도적':       { robe: '#374151', trim: '#10b981', aura: 'rgba(16,185,129,0.30)',  weapon: 'dagger',   tier: '1차' },
+    '어쌔신':     { robe: '#111827', trim: '#ef4444', aura: 'rgba(239,68,68,0.36)',   weapon: 'twin_dagger', tier: '2차' },
+    '섀도댄서':   { robe: '#1e1b4b', trim: '#a855f7', aura: 'rgba(168,85,247,0.38)',  weapon: 'crescent_blade', tier: '2차' },
+    '궁수':       { robe: '#3f6212', trim: '#a3e635', aura: 'rgba(163,230,53,0.30)',  weapon: 'bow',      tier: '1차' },
+    '스나이퍼':   { robe: '#14532d', trim: '#facc15', aura: 'rgba(250,204,21,0.35)',  weapon: 'longbow',  tier: '2차' },
+    '레인저':     { robe: '#0f766e', trim: '#5eead4', aura: 'rgba(94,234,212,0.35)',  weapon: 'wind_bow', tier: '2차' }
+};
+
+function drawJobSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0) {
+    const app = JOB_APPEARANCE[jobName] || JOB_APPEARANCE['노비스'];
+    const bob = Math.sin(frame * 0.08) * 1.5 * scale;
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = false;
+    targetCtx.translate(cx, cy + bob);
+
+    // Aura
+    targetCtx.fillStyle = app.aura;
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, 14 * scale, 18 * scale, 7 * scale, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Base Mei body
+    targetCtx.drawImage(meiSprite, -18 * scale, -28 * scale, 36 * scale, 52 * scale);
+
+    // Job mantle / armor overlay
+    targetCtx.fillStyle = app.robe;
+    targetCtx.strokeStyle = '#2b1f14';
+    targetCtx.lineWidth = Math.max(1.2, 1.8 * scale);
+    targetCtx.beginPath();
+    targetCtx.roundRect(-13 * scale, -5 * scale, 26 * scale, 19 * scale, 5 * scale);
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // Trim / shoulder accents
+    targetCtx.fillStyle = app.trim;
+    targetCtx.fillRect(-15 * scale, -7 * scale, 8 * scale, 6 * scale);
+    targetCtx.fillRect(7 * scale, -7 * scale, 8 * scale, 6 * scale);
+
+    // Headgear / crown accent by tier
+    if (app.tier === '2차') {
+        targetCtx.fillStyle = app.trim;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-9 * scale, -22 * scale);
+        targetCtx.lineTo(-5 * scale, -31 * scale);
+        targetCtx.lineTo(0 * scale, -24 * scale);
+        targetCtx.lineTo(5 * scale, -31 * scale);
+        targetCtx.lineTo(9 * scale, -22 * scale);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+    } else if (app.tier === '1차') {
+        targetCtx.fillStyle = app.trim;
+        targetCtx.fillRect(-8 * scale, -23 * scale, 16 * scale, 4 * scale);
+    }
+
+    // Weapon silhouette on right side
+    targetCtx.save();
+    targetCtx.translate(15 * scale, -2 * scale);
+    targetCtx.strokeStyle = app.trim;
+    targetCtx.lineWidth = Math.max(1.8, 2.4 * scale);
+    if (app.weapon.includes('sword') || app.weapon.includes('blade') || app.weapon.includes('dagger')) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 12 * scale);
+        targetCtx.lineTo(4 * scale, -20 * scale);
+        targetCtx.stroke();
+    } else if (app.weapon.includes('bow')) {
+        targetCtx.beginPath();
+        targetCtx.arc(0, -2 * scale, 13 * scale, -Math.PI * 0.45, Math.PI * 0.45);
+        targetCtx.stroke();
+    } else {
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, 14 * scale);
+        targetCtx.lineTo(0, -18 * scale);
+        targetCtx.stroke();
+        targetCtx.fillStyle = app.trim;
+        targetCtx.beginPath();
+        targetCtx.arc(0, -20 * scale, 4.5 * scale, 0, Math.PI * 2);
+        targetCtx.fill();
+    }
+    targetCtx.restore();
+
+    targetCtx.restore();
+}
+
+function hydrateJobPreviewCanvases() {
+    const canvases = document.querySelectorAll('canvas.job-preview-canvas[data-job]');
+    canvases.forEach(c => {
+        const job = c.dataset.job;
+        const cctx = c.getContext('2d');
+        cctx.clearRect(0, 0, c.width, c.height);
+        drawJobSprite(cctx, job, c.width / 2, c.height * 0.62, 1.15, game.frame);
+    });
+}
+
+const JOB_TREE = {
+    baseJobs: [
+        { id: 'warrior', name: '전사', icon: '⚔', desc: '강인한 근접 전투 직업', bonusHp: 25, bonusMp: 5, secondJobs: ['버서커', '팔라딘'] },
+        { id: 'mage',    name: '마법사', icon: '✦', desc: '강력한 광역 마법 직업', bonusHp: 5, bonusMp: 35, secondJobs: ['아크메이지', '소서러'] },
+        { id: 'priest',  name: '사제', icon: '🌙', desc: '치유와 보호 특화 직업', bonusHp: 15, bonusMp: 30, secondJobs: ['비숍', '인퀴지터'] },
+        { id: 'thief',   name: '도적', icon: '🗡', desc: '치명타·기동성 특화 직업', bonusHp: 12, bonusMp: 15, secondJobs: ['어쌔신', '섀도댄서'] },
+        { id: 'archer',  name: '궁수', icon: '🏹', desc: '정밀 원거리 타격 직업', bonusHp: 15, bonusMp: 18, secondJobs: ['스나이퍼', '레인저'] }
+    ]
+};
+
+function getTotalAllocatedStats(p) {
+    return (p.str || 0) + (p.dex || 0) + (p.intStat || 0) + (p.luk || 0) + (p.vit || 0);
+}
+
+function getTotalSkillLevels() {
+    return game.skills.reduce((sum, s) => sum + Math.max(0, (s.level || 1) - 1), 0);
+}
+
+function resetStatsAndSkillsForJobChange() {
+    const p = game.player;
+
+    // 포인트 반환 없이 스탯·스킬만 초기화
+    p.str = 0;
+    p.dex = 0;
+    p.intStat = 0;
+    p.vit = 0;
+
+    game.skills.forEach(sk => {
+        sk.level = 1;
+        sk.cd = 0;
+    });
+
+    // Recalculate base HP/MP cleanly from level
+    p.maxHp = 90 + (p.level - 1) * 18;
+    p.maxMp = 50 + (p.level - 1) * 8;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+}
+
+function changeFirstJob(jobName) {
+    const p = game.player;
+    if (!isNearJobSanctuary()) {
+        addText(p.x, p.y - 68, '전직의성소에서만 1차 전직 가능', '#f87171');
+        return;
+    }
+    if (p.level < 20) {
+        addText(p.x, p.y - 68, 'Lv.20부터 1차 전직 가능', '#f87171');
+        return;
+    }
+    if (game.jobTier >= 1 || (p.job && p.job !== '노비스')) {
+        addText(p.x, p.y - 68, '노비스만 1차 전직할 수 있습니다', '#fde047');
+        return;
+    }
+    const jobObj = JOB_TREE.baseJobs.find(j => j.name === jobName);
+    if (!jobObj) return;
+
+    resetStatsAndSkillsForJobChange();
+    game.jobTier = 1;
+    game.baseJob = jobObj.name;
+    p.job = jobObj.name;
+    p.maxHp += jobObj.bonusHp;
+    p.maxMp += jobObj.bonusMp;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+
+    playSound('levelup');
+    spawnConfetti(p.x, p.y, 55, 3.2);
+    addText(p.x, p.y - 74, `1차 전직: ${jobObj.name}! (스탯·스킬 초기화, 포인트 미반환)`, '#4ade80');
+    renderQuickSlots();
+    renderModal();
+    saveGame(false);
+}
+
+function changeSecondJob(secondJobName) {
+    const p = game.player;
+    if (!isNearJobSanctuary()) {
+        addText(p.x, p.y - 68, '전직의성소에서만 2차 전직 가능', '#f87171');
+        return;
+    }
+    if (p.level < 100) {
+        addText(p.x, p.y - 68, 'Lv.100부터 2차 전직 가능', '#f87171');
+        return;
+    }
+    if (game.jobTier < 1) {
+        addText(p.x, p.y - 68, '먼저 1차 전직을 완료하세요', '#fde047');
+        return;
+    }
+    if (game.jobTier >= 2) {
+        addText(p.x, p.y - 68, '이미 2차 전직을 완료했습니다', '#fde047');
+        return;
+    }
+    const baseObj = JOB_TREE.baseJobs.find(j => j.name === game.baseJob);
+    if (!baseObj || !baseObj.secondJobs.includes(secondJobName)) return;
+
+    resetStatsAndSkillsForJobChange();
+    game.jobTier = 2;
+    p.job = secondJobName;
+    p.maxHp += 60;
+    p.maxMp += 45;
+    p.hp = p.maxHp;
+    p.mp = p.maxMp;
+
+    playSound('levelup');
+    spawnConfetti(p.x, p.y, 70, 3.6);
+    addText(p.x, p.y - 74, `2차 전직: ${secondJobName}! (스탯·스킬 초기화, 포인트 미반환)`, '#38bdf8');
+    renderQuickSlots();
+    renderModal();
+    saveGame(false);
+}
+
+function isNearJobSanctuary() {
+    const p = game.player;
+    const s = game.jobSanctuary;
+    if (!s) return false;
+    const inTown = Math.hypot(p.x - CENTER_X, p.y - CENTER_Y) <= TOWN_RADIUS;
+    return inTown && Math.hypot(p.x - s.x, p.y - s.y) <= s.radius;
+}
+
+function openJobSanctuaryModal() {
+    if (!isNearJobSanctuary()) {
+        addText(game.player.x, game.player.y - 68, '마을의 전직의성소에서만 전직할 수 있습니다', '#f87171');
+        return;
+    }
+    game.activeUiTab = 'job';
+    menuBtns.forEach(b => b.classList.remove('active'));
+    renderModal();
+}
+
+function renderJobChangeSection() {
+    const p = game.player;
+    const baseObj = JOB_TREE.baseJobs.find(j => j.name === game.baseJob);
+
+    if (game.jobTier === 0) {
+        const unlocked = p.level >= 20;
+        const cards = JOB_TREE.baseJobs.map(j => {
+            const isCur = p.job === j.name;
+            const info = JOB_APPEARANCE[j.name] || { tier: '1차' };
+            return `<div class="job-preview-card ${isCur ? 'current' : ''}">
+                <canvas class="job-preview-canvas" width="64" height="82" data-job="${j.name}"></canvas>
+                <div class="job-preview-name">${j.icon} ${j.name}</div>
+                <div class="job-preview-tier">${info.tier} · ${j.secondJobs.join(' / ')}</div>
+                <button class="job-preview-btn" ${unlocked ? '' : 'disabled'} onclick="changeFirstJob('${j.name}')">${unlocked ? '1차 전직' : 'Lv.20 필요'}</button>
+            </div>`;
+        }).join('');
+        return `
+            <div class="ref-sec">전직 외형 미리보기 (노비스 → 1차 전직 · Lv.20)</div>
+            <div class="ref-sub">${unlocked ? '원하는 직업 외형을 확인하고 전직하세요. (스탯·스킬 초기화, 포인트 미반환)' : `현재 Lv.${p.level} · 외형을 미리 보고 Lv.20 달성 시 전직할 수 있습니다.`}</div>
+            <div class="job-preview-grid">${cards}</div>
+        `;
+    }
+
+    if (game.jobTier === 1 && baseObj) {
+        const unlocked = p.level >= 100;
+        const cards = baseObj.secondJobs.map(sj => {
+            const isCur = p.job === sj;
+            const info = JOB_APPEARANCE[sj] || { tier: '2차' };
+            return `<div class="job-preview-card ${isCur ? 'current' : ''}">
+                <canvas class="job-preview-canvas" width="64" height="82" data-job="${sj}"></canvas>
+                <div class="job-preview-name">✦ ${sj}</div>
+                <div class="job-preview-tier">${info.tier} 전직 외형</div>
+                <button class="job-preview-btn second" ${unlocked ? '' : 'disabled'} onclick="changeSecondJob('${sj}')">${unlocked ? '2차 전직' : 'Lv.100 필요'}</button>
+            </div>`;
+        }).join('');
+        return `
+            <div class="ref-sec">2차 전직 외형 미리보기 (${baseObj.name} · Lv.100)</div>
+            <div class="ref-sub">${unlocked ? '2차 전직 외형을 확인하고 선택하세요. (스탯·스킬 초기화, 포인트 미반환)' : `현재 Lv.${p.level} · Lv.100 달성 시 ${baseObj.secondJobs.join(' / ')} 중 선택`}</div>
+            <div class="job-preview-grid">${cards}</div>
+        `;
+    }
+
+    const allSecond = JOB_TREE.baseJobs.flatMap(j => j.secondJobs);
+    const cards = allSecond.map(sj => {
+        const isCur = p.job === sj;
+        return `<div class="job-preview-card ${isCur ? 'current' : ''}">
+            <canvas class="job-preview-canvas" width="64" height="82" data-job="${sj}"></canvas>
+            <div class="job-preview-name">${sj}</div>
+            <div class="job-preview-tier">${isCur ? '현재 직업' : '2차 외형'}</div>
+        </div>`;
+    }).join('');
+    return `
+        <div class="ref-sec">전직 완료 · 최종 직업: <b>${p.job}</b></div>
+        <div class="job-preview-grid">${cards}</div>
+    `;
+}
+
+function setStage(stageNum) {
+    const clamped = Math.max(1, Math.min(10, Number(stageNum) || 1));
+    game.stage = clamped;
+    const cfg = getStageConfig(clamped);
+    applyStageToMonsters();
+    addText(game.player.x, game.player.y - 72, `스테이지 ${clamped}: ${cfg.name}`, '#fde047');
+    saveGame(false);
+}
+
+function handleNorthBossDeath() {
+    const b = game.northBoss;
+    const p = game.player;
+    const st = getCombatStats();
+    b.active = false;
+    b.defeated = true;
+    p.kills++;
+    const exp = Math.round(b.exp * (1 + st.expBonus / 100));
+    const gold = Math.round(b.gold * (1 + st.goldBonus / 100));
+    p.exp += exp;
+    game.gold += gold;
+    playSound('levelup');
+    spawnConfetti(b.x, b.y, 65, 3.6);
+    addText(b.x, b.y - 65, `보스 처치! +${exp} EXP`, '#fbbf24');
+    addText(b.x, b.y - 42, `+${gold} G`, '#fde047');
+    spawnGroundLoot(b.x, b.y);
+    spawnGroundLoot(b.x + 24, b.y + 12);
+
+    game.stagePortal.active = true;
+    addText(CENTER_X, CENTER_Y + 65, '마을에 다음 스테이지 포탈이 열렸습니다!', '#38bdf8');
+    saveGame(false);
+}
+
+const LOOT_RARITY_TABLE = [
+    { rarity: 'common',    label: '일반', weight: 500, color: '#cbd5e1', beam: 'rgba(226,232,240,0.45)', mult: 1.0 },
+    { rarity: 'uncommon',  label: '고급', weight: 260, color: '#4ade80', beam: 'rgba(74,222,128,0.50)',  mult: 1.35 },
+    { rarity: 'rare',      label: '희귀', weight: 140, color: '#60a5fa', beam: 'rgba(96,165,250,0.55)',  mult: 1.8 },
+    { rarity: 'epic',      label: '영웅', weight: 65,  color: '#c084fc', beam: 'rgba(192,132,252,0.65)', mult: 2.4 },
+    { rarity: 'legendary', label: '전설', weight: 25,  color: '#fb923c', beam: 'rgba(251,146,60,0.75)',  mult: 3.2 },
+    { rarity: 'ancient',   label: '고대', weight: 8,   color: '#22d3ee', beam: 'rgba(34,211,238,0.85)',  mult: 4.2 },
+    { rarity: 'mythic',    label: '신화', weight: 2,   color: '#f87171', beam: 'rgba(248,113,113,0.92)', mult: 5.5 }
+];
+
+const LOOT_NAME_POOLS = {
+    weapon: [
+        '은빛 롱소드', '심연의 대검', '성배 마력 지팡이', '별조각 완드', '폭풍 전투 도끼',
+        '그림자 암살 단검', '황혼 수확자 낫', '여명 미늘창', '이슬 세이버', '서리베기 검',
+        '월광 세이버', '잿빛 파쇄퇴', '은주 성검', '백야의 지팡이', '여우불 단도', '천공의 창'
+    ],
+    equipment: [
+        '철벽 투구', '서리서린 왕관', '달빛 후드', '흑요석 판금 갑옷', '성역 로브',
+        '방랑자 외투', '화염 건틀릿', '수호자 팔목보호대', '질풍 장화', '철갑 각반',
+        '이슬빛 면갑', '비단 수의', '은사슬 흉갑', '사막 붕대장갑', '구름밟이 신발', '초원 망토'
+    ],
+    accessory: [
+        '루비 인장반지', '군주 봉인반지', '서리 마나링', '여신 눈물 펜던트', '태양 부적',
+        '생명 덩굴 팔찌', '바람 뱅글', '새벽 호박반지', '조약돌 목걸이', '별빛 매듭팔찌',
+        '수정 귀걸이', '은화 노리개', '청금석 인장', '기억의 브로치'
+    ]
+};
+
+const LOOT_TEMPLATES = {
+    weapon: [
+        { id: 'drop_sword',       slot: 'weapon', baseAtk: 11, baseDef: 1, baseHp: 0,  trait: '결의', price: 85 },
+        { id: 'drop_greatsword',  slot: 'weapon', baseAtk: 16, baseDef: 0, baseHp: 12, trait: '약탈', price: 125 },
+        { id: 'drop_staff',       slot: 'weapon', baseAtk: 13, baseDef: 0, baseHp: 8,  trait: '지혜', price: 105 },
+        { id: 'drop_wand',        slot: 'weapon', baseAtk: 12, baseDef: 2, baseHp: 14, trait: '순환', price: 110 },
+        { id: 'drop_axe',         slot: 'weapon', baseAtk: 15, baseDef: 0, baseHp: 5,  trait: '약탈', price: 115 },
+        { id: 'drop_dagger',      slot: 'weapon', baseAtk: 12, baseDef: 1, baseHp: 0,  trait: '결의', price: 95 },
+        { id: 'drop_scythe',      slot: 'weapon', baseAtk: 17, baseDef: 2, baseHp: 10, trait: '재생', price: 140 },
+        { id: 'drop_halberd',     slot: 'weapon', baseAtk: 16, baseDef: 3, baseHp: 8,  trait: '수호', price: 135 },
+        { id: 'drop_rapier',      slot: 'weapon', baseAtk: 13, baseDef: 1, baseHp: 6,  trait: '순환', price: 112 }
+    ],
+    equipment: [
+        { id: 'drop_helm',        slot: 'helm',   baseAtk: 0, baseDef: 7,  baseHp: 24, trait: '수호', price: 80 },
+        { id: 'drop_crown',       slot: 'helm',   baseAtk: 3, baseDef: 8,  baseHp: 30, trait: '지혜', price: 120 },
+        { id: 'drop_hood',        slot: 'helm',   baseAtk: 2, baseDef: 6,  baseHp: 22, trait: '순환', price: 92 },
+        { id: 'drop_armor',       slot: 'armor',  baseAtk: 0, baseDef: 12, baseHp: 42, trait: '재생', price: 115 },
+        { id: 'drop_robe',        slot: 'armor',  baseAtk: 4, baseDef: 9,  baseHp: 38, trait: '순환', price: 125 },
+        { id: 'drop_coat',        slot: 'armor',  baseAtk: 2, baseDef: 10, baseHp: 34, trait: '약탈', price: 105 },
+        { id: 'drop_gloves',      slot: 'gloves', baseAtk: 3, baseDef: 6,  baseHp: 14, trait: '약탈', price: 78 },
+        { id: 'drop_bracer',      slot: 'gloves', baseAtk: 1, baseDef: 8,  baseHp: 20, trait: '수호', price: 88 },
+        { id: 'drop_boots',       slot: 'boots',  baseAtk: 2, baseDef: 7,  baseHp: 20, trait: '순환', price: 86 },
+        { id: 'drop_greaves',     slot: 'boots',  baseAtk: 1, baseDef: 10, baseHp: 28, trait: '수호', price: 98 }
+    ],
+    accessory: [
+        { id: 'drop_ring',        slot: 'ring',     baseAtk: 5, baseDef: 2, baseHp: 12, trait: '결의', price: 95 },
+        { id: 'drop_signet',      slot: 'ring',     baseAtk: 4, baseDef: 5, baseHp: 18, trait: '수호', price: 115 },
+        { id: 'drop_band',        slot: 'ring',     baseAtk: 3, baseDef: 3, baseHp: 20, trait: '지혜', price: 102 },
+        { id: 'drop_necklace',    slot: 'necklace', baseAtk: 6, baseDef: 3, baseHp: 18, trait: '지혜', price: 120 },
+        { id: 'drop_amulet',      slot: 'necklace', baseAtk: 7, baseDef: 4, baseHp: 22, trait: '약탈', price: 135 },
+        { id: 'drop_bracelet',    slot: 'bracelet', baseAtk: 2, baseDef: 5, baseHp: 26, trait: '재생', price: 105 },
+        { id: 'drop_bangle',      slot: 'bracelet', baseAtk: 4, baseDef: 4, baseHp: 14, trait: '순환', price: 100 }
+    ]
+};
+
+const CONSUMABLE_DROPS = [
+    { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 45, price: 25, color: '#cbd5e1', mult: 1.0 },
+    { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 30, price: 25, color: '#cbd5e1', mult: 1.0 },
+    { id: 'hp_pot_big', name: '고급 회복 포션', rarity: 'uncommon', type: 'potion', healHp: 95, price: 55, color: '#4ade80', mult: 1.35 },
+    { id: 'mp_pot_big', name: '고급 마나 포션', rarity: 'uncommon', type: 'potion', healMp: 65, price: 55, color: '#4ade80', mult: 1.35 },
+    { id: 'dew_spring', name: '샘물 이슬병', rarity: 'rare', type: 'potion', healHp: 135, healMp: 45, price: 95, color: '#60a5fa', mult: 1.8 },
+    { id: 'elixir_full', name: '여신의 엘릭서', rarity: 'epic', type: 'potion', healHp: 180, healMp: 120, price: 160, color: '#c084fc', mult: 2.4 },
+    { id: 'legend_elixir', name: '태양의 정수 물약', rarity: 'legendary', type: 'potion', healHp: 260, healMp: 180, price: 320, color: '#fb923c', mult: 3.2 },
+    { id: 'ancient_dew', name: '고대 수호자 영약', rarity: 'ancient', type: 'potion', healHp: 380, healMp: 260, price: 540, color: '#22d3ee', mult: 4.2 },
+    { id: 'mythic_nectar', name: '신화 여신주', rarity: 'mythic', type: 'potion', healHp: 550, healMp: 400, price: 900, color: '#f87171', mult: 5.5 }
+];
 
 function rollLootRarity() {
     const total = LOOT_RARITY_TABLE.reduce((s, r) => s + Math.max(0, r.weight), 0);
@@ -679,7 +1300,78 @@ function rollLootRarity() {
     return LOOT_RARITY_TABLE[0];
 }
 
+function pickLootName(category) {
+    const pool = LOOT_NAME_POOLS[category] || LOOT_NAME_POOLS.weapon;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function rollStagePotionRarity() {
+    const cfg = getStageConfig(game.stage);
+    const allowed = LOOT_RARITY_TABLE.filter(r => cfg.rarities.includes(r.rarity));
+    const table = allowed.length ? allowed : [LOOT_RARITY_TABLE[0]];
+    const total = table.reduce((s, r) => s + Math.max(0, r.weight), 0);
+    let roll = Math.random() * total;
+    for (const r of table) {
+        roll -= Math.max(0, r.weight);
+        if (roll <= 0) return r;
+    }
+    return table[0];
+}
+
+function pickConsumableByRarity(rarityInfo) {
+    const cfg = getStageConfig(game.stage);
+    const stageScale = 0.85 + (game.stage - 1) * 0.18;
+    const matching = CONSUMABLE_DROPS.filter(c => c.rarity === rarityInfo.rarity);
+    const pool = matching.length ? matching : CONSUMABLE_DROPS;
+    const cTpl = pool[Math.floor(Math.random() * pool.length)];
+    const scale = (rarityInfo.mult / (cTpl.mult || 1.0)) * stageScale;
+    return {
+        ...cTpl,
+        rarity: rarityInfo.rarity,
+        color: rarityInfo.color,
+        healHp: cTpl.healHp ? Math.round(cTpl.healHp * scale) : undefined,
+        healMp: cTpl.healMp ? Math.round(cTpl.healMp * scale) : undefined,
+        price: Math.max(15, Math.round((cTpl.price || 25) * rarityInfo.mult * (0.8 + game.stage * 0.1))),
+        stageReq: game.stage,
+        count: 1
+    };
+}
+
 function spawnGroundLoot(x, y) {
+    const st = getCombatStats();
+    const equipDropChance = 0.05;
+    const potionDropChance = 0.05;
+    const roll = Math.random();
+
+    if (roll >= equipDropChance && roll < equipDropChance + potionDropChance) {
+        const rarityInfo = rollStagePotionRarity();
+        const item = pickConsumableByRarity(rarityInfo);
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 20 + Math.random() * 32;
+        game.groundDrops.push({
+            x, y,
+            vx: Math.cos(angle) * (dist * 0.07),
+            vy: Math.sin(angle) * (dist * 0.07),
+            z: 16, vz: 4.2,
+            category: 'consumable',
+            rarity: rarityInfo.rarity,
+            rarityLabel: rarityInfo.label,
+            color: rarityInfo.color,
+            beam: rarityInfo.beam,
+            item,
+            life: 1800,
+            bobPhase: Math.random() * Math.PI * 2
+        });
+        return;
+    }
+
+    if (roll >= equipDropChance + potionDropChance) {
+        const bonusGold = Math.round((8 + Math.random() * 14) * (1 + st.goldBonus / 100));
+        game.gold += bonusGold;
+        addText(x, y - 46, `+${bonusGold} G (보너스)`, '#fde047');
+        return;
+    }
+
     const rarityInfo = rollLootRarity();
     const cats = ['weapon', 'equipment', 'accessory'];
     const category = cats[Math.floor(Math.random() * cats.length)];
@@ -688,7 +1380,7 @@ function spawnGroundLoot(x, y) {
 
     const item = {
         id: `${tpl.id}_${rarityInfo.rarity}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
-        name: `${rarityInfo.label} ${tpl.name}`,
+        name: pickLootName(category),
         rarity: rarityInfo.rarity,
         category,
         type: 'equip',
@@ -758,6 +1450,10 @@ function drawGroundLootModel(drop) {
         ctx.moveTo(-10, -10); ctx.lineTo(10, -10); ctx.lineTo(12, 2);
         ctx.lineTo(0, 12); ctx.lineTo(-12, 2); ctx.closePath();
         ctx.fill(); ctx.stroke();
+    } else if (drop.category === 'consumable') {
+        ctx.beginPath(); ctx.roundRect(-8, -9, 16, 18, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-4, -12, 8, 4);
     } else {
         ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#1f2937';
@@ -796,31 +1492,39 @@ function updateGroundDrops() {
 }
 
 function getZoneAt(x, y) {
-    const dx = x - CENTER_X, dy = y - CENTER_Y;
+    const dx = x - CENTER_X;
+    const dy = y - CENTER_Y;
     if (Math.hypot(dx, dy) <= TOWN_RADIUS) return 'TOWN';
     if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? 'NORTH' : 'SOUTH';
     return dx < 0 ? 'WEST' : 'EAST';
 }
 
 function resolveTownBoundary(entity, radius = 16) {
-    const dx = entity.x - CENTER_X, dy = entity.y - CENTER_Y;
+    const dx = entity.x - CENTER_X;
+    const dy = entity.y - CENTER_Y;
     const dist = Math.hypot(dx, dy);
     const prevDx = (entity.prevX ?? entity.x) - CENTER_X;
     const prevDy = (entity.prevY ?? entity.y) - CENTER_Y;
     const prevDist = Math.hypot(prevDx, prevDy);
+
     const wasInside = prevDist <= TOWN_RADIUS - 4;
-    if (Math.abs(dist - TOWN_RADIUS) < radius + 12) {
-        const inGate = (dy < 0 && Math.abs(dx) <= GATE_HALF_WIDTH) ||
-                       (dy > 0 && Math.abs(dx) <= GATE_HALF_WIDTH) ||
-                       (dx < 0 && Math.abs(dy) <= GATE_HALF_WIDTH) ||
-                       (dx > 0 && Math.abs(dy) <= GATE_HALF_WIDTH);
+    const isNearWall = Math.abs(dist - TOWN_RADIUS) < radius + 12;
+
+    if (isNearWall) {
+        const inGate =
+            (dy < 0 && Math.abs(dx) <= GATE_HALF_WIDTH) ||
+            (dy > 0 && Math.abs(dx) <= GATE_HALF_WIDTH) ||
+            (dx < 0 && Math.abs(dy) <= GATE_HALF_WIDTH) ||
+            (dx > 0 && Math.abs(dy) <= GATE_HALF_WIDTH);
+
         if (!inGate) {
             const clampedDist = wasInside ? TOWN_RADIUS - radius - 4 : TOWN_RADIUS + radius + 4;
             entity.x = CENTER_X + (dx / (dist || 1)) * clampedDist;
             entity.y = CENTER_Y + (dy / (dist || 1)) * clampedDist;
         }
     }
-    entity.prevX = entity.x; entity.prevY = entity.y;
+    entity.prevX = entity.x;
+    entity.prevY = entity.y;
 }
 
 for (let i = 0; i < 85; i++) {
@@ -833,23 +1537,34 @@ for (let i = 0; i < 85; i++) {
 }
 
 const zoneMonsterSpecs = [
-    { zone: 'NORTH', name: '설원골렘', hp: 240, exp: 48, gold: 16, minR: TOWN_RADIUS + 130, angleCenter: -Math.PI / 2 },
-    { zone: 'EAST',  name: '숲골렘',   hp: 216, exp: 42, gold: 14, minR: TOWN_RADIUS + 130, angleCenter: 0 },
-    { zone: 'SOUTH', name: '바위골렘', hp: 216, exp: 40, gold: 12, minR: TOWN_RADIUS + 130, angleCenter: Math.PI / 2 },
-    { zone: 'WEST',  name: '화산골렘', hp: 260, exp: 55, gold: 20, minR: TOWN_RADIUS + 130, angleCenter: Math.PI }
+    { zone: 'NORTH', name: '서리수정골렘', hp: 255, exp: 52, gold: 18, minR: TOWN_RADIUS + 130, maxR: 1030, angleCenter: -Math.PI / 2 },
+    { zone: 'EAST',  name: '고목정령',     hp: 205, exp: 44, gold: 15, minR: TOWN_RADIUS + 130, maxR: 1030, angleCenter: 0 },
+    { zone: 'SOUTH', name: '철갑요새골렘', hp: 245, exp: 42, gold: 13, minR: TOWN_RADIUS + 130, maxR: 1030, angleCenter: Math.PI / 2 },
+    { zone: 'WEST',  name: '마그마파괴자', hp: 285, exp: 64, gold: 24, minR: TOWN_RADIUS + 130, maxR: 1030, angleCenter: Math.PI }
 ];
 
 let golemId = 1;
 zoneMonsterSpecs.forEach(spec => {
     for (let i = 0; i < 15; i++) {
-        const angle = spec.angleCenter + ((i / 14) - 0.5) * Math.PI * 0.72 + (Math.random() - 0.5) * 0.14;
+        const spread = Math.PI * 0.36;
+        const angle = spec.angleCenter + ((i / 14) - 0.5) * spread * 2 + (Math.random() - 0.5) * 0.14;
         const r = spec.minR + ((i % 3) * 210) + Math.random() * 140;
-        const gx = Math.max(120, Math.min(WORLD_W - 120, CENTER_X + Math.cos(angle) * r));
-        const gy = Math.max(120, Math.min(WORLD_H - 120, CENTER_Y + Math.sin(angle) * r));
+        let gx = Math.max(120, Math.min(WORLD_W - 120, CENTER_X + Math.cos(angle) * r));
+        let gy = Math.max(120, Math.min(WORLD_H - 120, CENTER_Y + Math.sin(angle) * r));
+        if (Math.hypot(gx - CENTER_X, gy - CENTER_Y) <= TOWN_RADIUS + 90) {
+            gx = CENTER_X + Math.cos(angle) * (TOWN_RADIUS + 160);
+            gy = CENTER_Y + Math.sin(angle) * (TOWN_RADIUS + 160);
+        }
         game.golems.push({
-            id: golemId++, zone: spec.zone, x: gx, y: gy, sx: gx, sy: gy,
-            hp: spec.hp, maxHp: spec.hp, exp: spec.exp, gold: spec.gold,
-            name: spec.name, tx: gx, ty: gy, timer: Math.floor(Math.random() * 80), hit: 0
+            id: golemId++,
+            zone: spec.zone,
+            x: gx, y: gy, sx: gx, sy: gy,
+            hp: spec.hp, maxHp: spec.hp,
+            exp: spec.exp, gold: spec.gold,
+            name: spec.name,
+            tx: gx, ty: gy,
+            timer: Math.floor(Math.random() * 80),
+            hit: 0
         });
     }
 });
@@ -858,56 +1573,98 @@ const confettiColors = ['#ffb3c1', '#ffe066', '#ffffff', '#ff9f43', '#c7ecee', '
 function spawnConfetti(x, y, count, speed = 1.2) {
     for (let i = 0; i < count; i++) {
         game.particles.push({
-            x: x + (Math.random() - 0.5) * 160, y: y + (Math.random() - 0.5) * 160,
-            vx: (Math.random() - 0.5) * speed, vy: (Math.random() - 0.5) * speed,
-            r: 2 + Math.random() * 2.5, color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
-            life: 1, decay: 0.008 + Math.random() * 0.012
+            x: x + (Math.random() - 0.5) * 160,
+            y: y + (Math.random() - 0.5) * 160,
+            vx: (Math.random() - 0.5) * speed,
+            vy: (Math.random() - 0.5) * speed,
+            r: 2 + Math.random() * 2.5,
+            color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+            life: 1,
+            decay: 0.008 + Math.random() * 0.012
         });
     }
 }
 spawnConfetti(CENTER_X, CENTER_Y - 20, 120, 0.5);
+
 function addText(x, y, text, color) { game.texts.push({ x, y, text, color, life: 1 }); }
 
 window.addEventListener('keydown', e => {
-    initAudio(); game.keys[e.key.toLowerCase()] = true;
+    initAudio();
+    game.keys[e.key.toLowerCase()] = true;
     if (e.key === ' ') pray();
 });
 window.addEventListener('keyup', e => game.keys[e.key.toLowerCase()] = false);
+
 prayBtn.addEventListener('click', pray);
 function pray() {
     if (Math.hypot(game.player.x - game.goddess.x, game.player.y - game.goddess.y) < 120) {
         game.player.hp = game.player.maxHp;
-        playSound('heal'); spawnConfetti(game.player.x, game.player.y, 45, 2.4);
+        playSound('heal');
+        spawnConfetti(game.player.x, game.player.y, 45, 2.4);
         addText(game.player.x, game.player.y - 45, 'HP 모두 회복!', '#2ecc71');
     }
 }
 
+canvas.addEventListener('pointerdown', e => {
+    initAudio();
+    if (!gameStarted || !game.jobSanctuary) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = ((e.clientX - rect.left) / rect.width) * VIEW_W + game.camX;
+    const sy = ((e.clientY - rect.top) / rect.height) * VIEW_H + game.camY;
+    if (Math.hypot(sx - game.jobSanctuary.x, sy - game.jobSanctuary.y) <= 95) {
+        openJobSanctuaryModal();
+    }
+});
+
 const SAVE_KEY = 'the_world_save_v1';
 const ACCOUNTS_KEY = 'the_world_accounts_v1';
-let activeSlotIndex = 0, pendingCreateSlot = 0, gameStarted = false;
+let activeSlotIndex = 0;
+let pendingCreateSlot = 0;
+let gameStarted = false;
 
 function normalizeName(name) { return (name || '').trim().toLowerCase(); }
+
 function getSlotsData() {
     try {
         const raw = localStorage.getItem(ACCOUNTS_KEY);
-        if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr) && arr.length === 3) return arr; }
+        if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length === 3) return arr;
+        }
     } catch (e) {}
-    return [null, null, null];
+    const slots = [null, null, null];
+    try {
+        const legacy = localStorage.getItem(SAVE_KEY);
+        if (legacy) {
+            const parsed = JSON.parse(legacy);
+            slots[0] = { name: parsed?.player?.name || '메이', createdAt: Date.now(), save: parsed };
+        }
+    } catch (e) {}
+    return slots;
 }
-function setSlotsData(slots) { try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(slots)); } catch (e) {} }
+
+function setSlotsData(slots) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(slots)); } catch (e) {}
+}
+
 function isDuplicateName(candidate, ignoreSlot = -1) {
     const target = normalizeName(candidate);
     if (!target) return false;
     return getSlotsData().some((s, idx) => idx !== ignoreSlot && s && normalizeName(s.name) === target);
 }
+
 function applySaveDataToGame(data, slotIdx) {
     if (!data) return;
     game.gold = typeof data.gold === 'number' ? data.gold : 0;
     if (data.currentZone) game.currentZone = data.currentZone;
+    if (typeof data.stage === 'number') game.stage = Math.max(1, Math.min(10, data.stage));
+    if (typeof data.jobTier === 'number') game.jobTier = Math.max(0, Math.min(2, data.jobTier));
+    if (data.baseJob) game.baseJob = data.baseJob;
     if (data.invFilter) game.invFilter = data.invFilter;
     if (data.player) {
         Object.assign(game.player, data.player);
-        game.player.prevX = game.player.x; game.player.prevY = game.player.y;
+        game.player.prevX = game.player.x;
+        game.player.prevY = game.player.y;
         game.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, game.player.x - VIEW_W / 2));
         game.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, game.player.y - VIEW_H / 2));
     }
@@ -921,87 +1678,147 @@ function applySaveDataToGame(data, slotIdx) {
     }
     activeSlotIndex = slotIdx;
 }
+
 function openCharSelect() {
     initAudio();
     document.getElementById('title-screen').style.display = 'none';
     document.getElementById('char-select-screen').style.display = 'flex';
     renderCharSlots();
 }
+
 function returnToTitle() {
-    saveGame(false); game.activeUiTab = null;
-    menuBtns.forEach(b => b.classList.remove('active')); renderModal();
+    saveGame(false);
+    game.activeUiTab = null;
+    menuBtns.forEach(b => b.classList.remove('active'));
+    renderModal();
     if (typeof resetPad === 'function') resetPad();
     gameStarted = false;
     document.getElementById('char-select-screen').style.display = 'none';
     document.getElementById('cs-create-modal').style.display = 'none';
     document.getElementById('title-screen').style.display = 'flex';
 }
+
 function backToTitle() {
     gameStarted = false;
     document.getElementById('char-select-screen').style.display = 'none';
     document.getElementById('title-screen').style.display = 'flex';
 }
+
 function renderCharSlots() {
     const slots = getSlotsData();
-    document.getElementById('cs-slots').innerHTML = slots.map((s, idx) => {
-        if (!s) return `<div class="cs-slot"><div><div class="cs-name">슬롯 ${idx + 1} · 빈 자리</div><div class="cs-meta">새 캐릭터를 생성할 수 있습니다.</div></div><div class="cs-btns"><button class="cs-btn create" onclick="openCreateModal(${idx})">생성</button></div></div>`;
-        const lv = s.save?.player?.level || 1, job = s.save?.player?.job || '노비스', gold = s.save?.gold || 0;
+    const wrap = document.getElementById('cs-slots');
+    wrap.innerHTML = slots.map((s, idx) => {
+        if (!s) {
+            return `<div class="cs-slot"><div><div class="cs-name">슬롯 ${idx + 1} · 빈 자리</div><div class="cs-meta">새 캐릭터를 생성할 수 있습니다.</div></div><div class="cs-btns"><button class="cs-btn create" onclick="openCreateModal(${idx})">생성</button></div></div>`;
+        }
+        const lv = s.save?.player?.level || 1;
+        const job = s.save?.player?.job || '노비스';
+        const gold = s.save?.gold || 0;
         return `<div class="cs-slot ${idx === activeSlotIndex ? 'selected' : ''}"><div><div class="cs-name">슬롯 ${idx + 1} · ${s.name}</div><div class="cs-meta">${job} Lv.${lv} · 골드 ${gold}g</div></div><div class="cs-btns"><button class="cs-btn play" onclick="enterWithSlot(${idx})">시작</button><button class="cs-btn del" onclick="deleteSlot(${idx})">삭제</button></div></div>`;
     }).join('');
 }
+
 function openCreateModal(slotIdx) {
     pendingCreateSlot = slotIdx;
     document.getElementById('cs-create-slot-num').textContent = String(slotIdx + 1);
-    document.getElementById('cs-name-input').value = '';
+    const input = document.getElementById('cs-name-input');
+    input.value = '';
     document.getElementById('cs-name-err').textContent = '';
     document.getElementById('cs-create-modal').style.display = 'flex';
+    setTimeout(() => input.focus(), 50);
 }
+
 function closeCreateModal() { document.getElementById('cs-create-modal').style.display = 'none'; }
+
 function confirmCreateCharacter() {
-    const input = document.getElementById('cs-name-input'), err = document.getElementById('cs-name-err');
+    const input = document.getElementById('cs-name-input');
+    const err = document.getElementById('cs-name-err');
     const name = (input.value || '').trim();
     if (name.length < 2 || name.length > 10) { err.textContent = '이름은 2자 이상 10자 이하로 입력해주세요.'; return; }
-    if (isDuplicateName(name, pendingCreateSlot)) { err.textContent = '이미 사용 중인 이름입니다.'; return; }
+    if (isDuplicateName(name, pendingCreateSlot)) { err.textContent = '이미 사용 중인 이름입니다. 다른 이름을 입력해주세요.'; return; }
+
     const p = game.player;
     p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y;
-    p.level = 1; p.hp = 90; p.maxHp = 90; p.mp = 50; p.maxMp = 50; p.exp = 0; p.nextExp = 100;
-    p.statPoints = 5; p.skillPoints = 1; p.kills = 0; p.str = 0; p.dex = 0; p.intStat = 0; p.luk = 0; p.vit = 0;
-    p.job = '노비스'; p.name = name; game.gold = 0; game.currentZone = 'TOWN';
+    p.level = 1; p.hp = 90; p.maxHp = 90; p.mp = 50; p.maxMp = 50;
+    p.exp = 0; p.nextExp = 100; p.statPoints = 5; p.skillPoints = 1; p.kills = 0;
+    p.str = 0; p.dex = 0; p.intStat = 0; p.luk = 0; p.vit = 0;
+    p.job = '노비스'; game.jobTier = 0; game.baseJob = '노비스'; p.name = name;
+    game.gold = 0; game.currentZone = 'TOWN';
     game.skills.forEach(s => { s.level = 1; s.cd = 0; });
+
     activeSlotIndex = pendingCreateSlot;
     const slots = getSlotsData();
     slots[activeSlotIndex] = { name, createdAt: Date.now(), save: buildSavePayload() };
-    setSlotsData(slots); closeCreateModal(); enterWithSlot(activeSlotIndex);
+    setSlotsData(slots);
+    closeCreateModal();
+    enterWithSlot(activeSlotIndex);
 }
+
 function enterWithSlot(slotIdx) {
-    const s = getSlotsData()[slotIdx];
+    const slots = getSlotsData();
+    const s = slots[slotIdx];
     if (!s || !s.save) return;
-    applySaveDataToGame(s.save, slotIdx); game.player.name = s.name;
+    applySaveDataToGame(s.save, slotIdx);
+    game.player.name = s.name;
     document.getElementById('char-select-screen').style.display = 'none';
     document.getElementById('title-screen').style.display = 'none';
-    gameStarted = true; renderQuickSlots(); saveGame(false);
+    gameStarted = true;
+    renderQuickSlots();
+    saveGame(false);
 }
-function deleteSlot(slotIdx) { const slots = getSlotsData(); slots[slotIdx] = null; setSlotsData(slots); renderCharSlots(); }
+
+function deleteSlot(slotIdx) {
+    const slots = getSlotsData();
+    slots[slotIdx] = null;
+    setSlotsData(slots);
+    renderCharSlots();
+}
+
 function buildSavePayload() {
     const p = game.player;
     return {
-        gold: game.gold, currentZone: game.currentZone, invFilter: game.invFilter,
-        player: { x: p.x, y: p.y, level: p.level, hp: p.hp, maxHp: p.maxHp, mp: p.mp, maxMp: p.maxMp, exp: p.exp, nextExp: p.nextExp, statPoints: p.statPoints, skillPoints: p.skillPoints, kills: p.kills, str: p.str, dex: p.dex, intStat: p.intStat, luk: p.luk, vit: p.vit, job: p.job, facingLeft: p.facingLeft },
-        equipment: game.equipment, bag: game.bag, skills: game.skills.map(s => ({ id: s.id, level: s.level, cd: s.cd }))
+        gold: game.gold,
+        currentZone: game.currentZone,
+        stage: game.stage,
+        jobTier: game.jobTier,
+        baseJob: game.baseJob,
+        invFilter: game.invFilter,
+        player: {
+            x: p.x, y: p.y, level: p.level, hp: p.hp, maxHp: p.maxHp,
+            mp: p.mp, maxMp: p.maxMp, exp: p.exp, nextExp: p.nextExp,
+            statPoints: p.statPoints, skillPoints: p.skillPoints, kills: p.kills,
+            str: p.str, dex: p.dex, intStat: p.intStat, luk: p.luk, vit: p.vit,
+            job: p.job, facingLeft: p.facingLeft
+        },
+        equipment: game.equipment,
+        bag: game.bag,
+        skills: game.skills.map(s => ({ id: s.id, level: s.level, cd: s.cd }))
     };
 }
+
 function saveGame(showToast = false) {
     try {
-        const payload = buildSavePayload(); payload.player.name = game.player.name;
+        const payload = buildSavePayload();
+        payload.player.name = game.player.name;
         const slots = getSlotsData();
-        if (slots[activeSlotIndex]) { slots[activeSlotIndex].name = game.player.name; slots[activeSlotIndex].save = payload; setSlotsData(slots); }
+        if (slots[activeSlotIndex]) {
+            slots[activeSlotIndex].name = game.player.name;
+            slots[activeSlotIndex].save = payload;
+            setSlotsData(slots);
+        }
         localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
         if (showToast) addText(game.player.x, game.player.y - 64, '저장 완료!', '#4ade80');
     } catch (e) {}
 }
+
 function loadGame() {
-    const slots = getSlotsData(), first = slots.findIndex(s => s && s.save);
-    if (first >= 0) { applySaveDataToGame(slots[first].save, first); game.player.name = slots[first].name; return true; }
+    const slots = getSlotsData();
+    const first = slots.findIndex(s => s && s.save);
+    if (first >= 0) {
+        applySaveDataToGame(slots[first].save, first);
+        game.player.name = slots[first].name;
+        return true;
+    }
     return false;
 }
 
@@ -1014,40 +1831,52 @@ function getCombatStats() {
     const magAtk = Math.round(p.intStat * 1.0 + wAtk * 0.5);
     const atk = physAtk + magAtk;
     const def = Math.round(3 + p.vit * 1.2 + wDef);
-    const crit = Math.min(100, Number((4 + p.dex * 0.3).toFixed(1)));
-    const critDmg = 190;
-    return { physAtk, magAtk, atk, def, crit, critDmg, goldBonus: p.luk, expBonus: p.luk, dropRate: 5 + Math.round(p.luk * 0.5), moveBonus: Math.min(40, p.dex), atkSpdBonus: Math.min(50, p.dex), autoRange: 92 + Math.min(48, p.dex * 2) };
+    const critRaw = 4 + p.dex * 0.3;
+    const crit = Math.min(100, Number(critRaw.toFixed(1)));
+    const critDmg = 190 + Math.max(0, Math.round((critRaw - 100) * 0.5));
+    const goldBonus = 0;
+    const expBonus = 0;
+    const dropRate = 5;
+    const moveBonus = 0;
+    const atkSpdBonus = 0;
+    const autoRange = 92;
+    return { physAtk, magAtk, atk, def, crit, critDmg, goldBonus, expBonus, dropRate, moveBonus, atkSpdBonus, autoRange };
 }
 
 function handleMonsterDeath(g) {
-    const p = game.player, st = getCombatStats();
+    const p = game.player;
+    const st = getCombatStats();
     p.kills++;
     const exp = Math.round((g.exp || 40) * (1 + st.expBonus / 100));
     const gold = Math.round(((g.gold || 12) + Math.floor(Math.random() * 10)) * (1 + st.goldBonus / 100));
-    p.exp += exp; game.gold += gold;
+    p.exp += exp;
+    game.gold += gold;
     playSound('coin');
     addText(g.x, g.y - 52, `+${exp} EXP`, '#3498db');
     addText(g.x, g.y - 32, `+${gold} G`, '#f1c40f');
     spawnGroundLoot(g.x, g.y);
-    if (Math.random() < 0.35) {
-        const pot = game.bag.find(i => i.id === 'hp_pot');
-        if (pot) pot.count++;
-        addText(g.x, g.y - 70, '+회복 포션', '#4ade80');
-    }
-    setTimeout(() => { g.hp = g.maxHp; g.x = g.sx; g.y = g.sy; g.tx = g.sx; g.ty = g.sy; g.aggro = false; }, 3500);
+
+    setTimeout(() => {
+        g.hp = g.maxHp; g.x = g.sx; g.y = g.sy; g.tx = g.sx; g.ty = g.sy; g.aggro = false;
+    }, 3500);
     if (p.exp >= p.nextExp) {
         p.level++; p.exp -= p.nextExp; p.nextExp = Math.floor(p.nextExp * 1.35);
-        p.statPoints += 5; p.skillPoints += 1; p.maxHp += 18; p.maxMp += 8; p.hp = p.maxHp; p.mp = p.maxMp;
-        playSound('levelup'); spawnConfetti(p.x, p.y, 55, 3.2);
+        p.statPoints += 5; p.skillPoints += 1;
+        p.maxHp += 18; p.maxMp += 8; p.hp = p.maxHp; p.mp = p.maxMp;
+        playSound('levelup');
+        spawnConfetti(p.x, p.y, 55, 3.2);
         addText(p.x, p.y - 58, `LEVEL UP! Lv.${p.level}`, '#f39c12');
     }
 }
 
 function attack(g, mult = 1) {
-    const p = game.player, st = getCombatStats();
+    const p = game.player;
+    const st = getCombatStats();
     p.attackTimer = 14; g.hit = 8; g.aggro = true;
     const isCrit = Math.random() * 100 < st.crit;
-    const dmg = Math.max(1, Math.round((st.atk * (0.85 + Math.random() * 0.3)) * mult * (isCrit ? 1.5 : 1)));
+    const monDef = g.def || 0;
+    const raw = Math.max(2, (st.atk * (0.85 + Math.random() * 0.3)) * mult - monDef * 0.35);
+    const dmg = Math.max(1, Math.round(raw * (isCrit ? 1.5 : 1)));
     g.hp = Math.max(0, g.hp - dmg);
     playSound('hit');
     addText(g.x, g.y - 36, isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#fbbf24' : '#e74c3c');
@@ -1059,10 +1888,12 @@ function monsterAttackPlayer(g) {
     const p = game.player;
     if (p.invincibleTimer > 0) return;
     const st = getCombatStats();
-    const baseDmg = g.zone === 'WEST' ? 24 : g.zone === 'NORTH' ? 20 : 16;
+    const baseDmg = g.atk || (g.zone === 'WEST' ? 24 : g.zone === 'NORTH' ? 20 : 16);
     const dmg = Math.max(2, Math.round(baseDmg - st.def * 0.55 + (Math.random() * 6 - 3)));
-    p.hp = Math.max(0, p.hp - dmg); p.invincibleTimer = 26; g.atkCd = 68;
-    playSound('hit'); addText(p.x, p.y - 68, `-${dmg}`, '#ff6b6b');
+    p.hp = Math.max(0, p.hp - dmg);
+    p.invincibleTimer = 26; g.atkCd = 68;
+    playSound('hit');
+    addText(p.x, p.y - 68, `-${dmg}`, '#ff6b6b');
     if (p.hp <= 0) {
         p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y;
         p.hp = Math.round(p.maxHp * 0.6); p.mp = p.maxMp;
@@ -1071,7 +1902,8 @@ function monsterAttackPlayer(g) {
 }
 
 function useSkill(skillId) {
-    const p = game.player, sk = game.skills.find(s => s.id === skillId);
+    const p = game.player;
+    const sk = game.skills.find(s => s.id === skillId);
     if (!sk || sk.cd > 0 || p.mp < sk.mp) return;
     p.mp -= sk.mp; sk.cd = sk.cdMax;
     const lvScale = 1 + (sk.level - 1) * 0.22;
@@ -1083,7 +1915,9 @@ function useSkill(skillId) {
         addText(p.x, p.y - 54, `+${healAmt} HP / 무적`, '#4ade80');
     } else {
         let hitCount = 0;
-        game.golems.forEach(g => { if (g.hp > 0 && Math.hypot(g.x - p.x, g.y - p.y) <= sk.radius) { attack(g, sk.mult * lvScale); hitCount++; } });
+        game.golems.forEach(g => {
+            if (g.hp > 0 && Math.hypot(g.x - p.x, g.y - p.y) <= sk.radius) { attack(g, sk.mult * lvScale); hitCount++; }
+        });
         spawnConfetti(p.x, p.y, 26, 3.0);
         addText(p.x, p.y - 58, hitCount ? `${sk.name}! (${hitCount}타격)` : `${sk.name}!`, '#38bdf8');
     }
@@ -1092,23 +1926,28 @@ function useSkill(skillId) {
 }
 
 function upgradeSkill(skillId) {
-    const p = game.player, sk = game.skills.find(s => s.id === skillId);
+    const p = game.player;
+    const sk = game.skills.find(s => s.id === skillId);
     if (!sk || p.skillPoints <= 0) return;
-    p.skillPoints--; sk.level++; renderQuickSlots(); renderModal(); saveGame(false);
+    p.skillPoints--; sk.level++;
+    renderQuickSlots(); renderModal(); saveGame(false);
 }
 
 const quickSlotEl = document.getElementById('skill-quickslot');
 function renderQuickSlots() {
     const p = game.player;
     quickSlotEl.innerHTML = game.skills.map(sk => {
-        const cdSec = (sk.cd / 60).toFixed(1), disabled = sk.cd > 0 || p.mp < sk.mp;
+        const cdSec = (sk.cd / 60).toFixed(1);
+        const disabled = sk.cd > 0 || p.mp < sk.mp;
         return `<button class="quick-btn" onpointerdown="event.stopPropagation(); useSkill('${sk.id}');" onclick="event.stopPropagation();" ${disabled ? 'disabled' : ''}><span class="quick-icon">${sk.icon || '✦'}</span><span class="quick-name">${sk.name.split(' ')[0]}</span>${sk.cd > 0 ? `<div class="quick-cd">${cdSec}</div>` : ''}</button>`;
     }).join('');
 }
 
 function allocateStat(key, amount = 1) {
-    const p = game.player; if (p.statPoints <= 0) return;
-    const add = Math.min(amount, p.statPoints); p.statPoints -= add; p[key] += add;
+    const p = game.player;
+    if (p.statPoints <= 0) return;
+    const add = Math.min(amount, p.statPoints);
+    p.statPoints -= add; p[key] += add;
     if (key === 'vit') { p.maxHp += 5 * add; p.hp = Math.min(p.maxHp, p.hp + 5 * add); }
     if (key === 'str') { p.maxHp += 1 * add; p.hp = Math.min(p.maxHp, p.hp + 1 * add); }
     if (key === 'intStat') { p.maxMp += 6 * add; p.mp = Math.min(p.maxMp, p.mp + 6 * add); }
@@ -1116,34 +1955,46 @@ function allocateStat(key, amount = 1) {
 }
 
 function useBagItem(idx) {
-    const item = game.bag[idx]; if (!item || item.count <= 0) return;
+    const item = game.bag[idx];
+    if (!item || item.count <= 0) return;
     const p = game.player;
     if (item.type === 'potion') {
         if (item.healHp) { p.hp = Math.min(p.maxHp, p.hp + item.healHp); playSound('heal'); addText(p.x, p.y - 50, `+${item.healHp} HP`, '#4ade80'); }
         if (item.healMp) { p.mp = Math.min(p.maxMp, p.mp + item.healMp); playSound('heal'); addText(p.x, p.y - 50, `+${item.healMp} MP`, '#38bdf8'); }
-        item.count--; if (item.count <= 0) game.bag.splice(idx, 1);
+        item.count--;
+        if (item.count <= 0) game.bag.splice(idx, 1);
     } else if (item.type === 'equip') {
-        const slot = item.slot, prev = game.equipment[slot];
+        const slot = item.slot;
+        const prev = game.equipment[slot];
         game.equipment[slot] = { id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', price: item.price || 0, slot, atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0 };
         if (item.hp) { p.maxHp += item.hp; p.hp = Math.min(p.maxHp, p.hp + item.hp); }
         game.bag.splice(idx, 1);
-        if (prev && prev.id) { if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp); game.bag.push({ ...prev, type: 'equip', count: 1 }); }
+        if (prev && prev.id) {
+            if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp);
+            game.bag.push({ ...prev, type: 'equip', count: 1 });
+        }
         playSound('coin');
     }
     renderModal();
 }
 
 function unequipSlot(slotKey) {
-    const eq = game.equipment, item = eq[slotKey]; if (!item || !item.id) return;
-    const p = game.player; if (item.hp) p.maxHp = Math.max(50, p.maxHp - item.hp);
+    const eq = game.equipment;
+    const item = eq[slotKey];
+    if (!item || !item.id) return;
+    const p = game.player;
+    if (item.hp) p.maxHp = Math.max(50, p.maxHp - item.hp);
     game.bag.push({ ...item, type: 'equip', count: 1 });
     eq[slotKey] = { id: null, name: '비어 있음', rarity: 'common', atk: 0, def: 0, hp: 0, slot: item.slot || slotKey };
     playSound('coin'); renderModal();
 }
 
 function sellBagItem(idx) {
-    const item = game.bag[idx]; if (!item) return;
-    game.gold += (item.price || 25) * item.count; game.bag.splice(idx, 1); playSound('coin'); renderModal();
+    const item = game.bag[idx];
+    if (!item) return;
+    game.gold += (item.price || 25) * item.count;
+    game.bag.splice(idx, 1);
+    playSound('coin'); renderModal();
 }
 
 function sellRarityBulk(rarity) {
@@ -1158,39 +2009,54 @@ function sellRarityBulk(rarity) {
 
 function getRarityMeta(rarity) {
     const map = {
-        worn:      { cls: 'rarity-name-worn', label: '낡은', rank: 0 },
-        common:    { cls: 'rarity-name-common', label: '일반', rank: 1 },
-        uncommon:  { cls: 'rarity-name-uncommon', label: '고급', rank: 2 },
-        rare:      { cls: 'rarity-name-rare', label: '희귀', rank: 3 },
-        unique:    { cls: 'rarity-name-unique', label: '유니크', rank: 4 },
-        epic:      { cls: 'rarity-name-epic', label: '영웅', rank: 5 },
-        legend:    { cls: 'rarity-name-legend', label: '전설', rank: 6 },
-        legendary: { cls: 'rarity-name-legendary', label: '전설', rank: 6 },
-        ancient:   { cls: 'rarity-name-ancient', label: '고대', rank: 7 },
-        myth:      { cls: 'rarity-name-myth', label: '신화', rank: 8 },
-        mythic:    { cls: 'rarity-name-mythic', label: '신화', rank: 8 }
+        worn:      { cls: 'rarity-name-worn', label: '낡은' },
+        common:    { cls: 'rarity-name-common', label: '일반' },
+        uncommon:  { cls: 'rarity-name-uncommon', label: '고급' },
+        rare:      { cls: 'rarity-name-rare', label: '희귀' },
+        unique:    { cls: 'rarity-name-unique', label: '유니크' },
+        epic:      { cls: 'rarity-name-epic', label: '영웅' },
+        legend:    { cls: 'rarity-name-legend', label: '전설' },
+        legendary: { cls: 'rarity-name-legendary', label: '전설' },
+        ancient:   { cls: 'rarity-name-ancient', label: '고대' },
+        myth:      { cls: 'rarity-name-myth', label: '신화' },
+        mythic:    { cls: 'rarity-name-mythic', label: '신화' }
     };
     return map[rarity] || map.common;
 }
 
+function getCompareSlotKey(slot) {
+    if (slot === 'ring') {
+        if (!game.equipment.ring2?.id) return 'ring2';
+        if (!game.equipment.ring3?.id) return 'ring3';
+        return 'ring1';
+    }
+    return slot;
+}
+
 function renderEquipBagBody(mode) {
-    const p = game.player, eq = game.equipment;
+    const p = game.player;
+    const eq = game.equipment;
     const tabsHtml = `<div class="inv-tabs"><button class="inv-tab-btn ${mode==='equip'?'active':''}" onclick="game.activeUiTab='equip';renderModal();">⊞ 장비</button><button class="inv-tab-btn ${mode==='bag'?'active':''}" onclick="game.activeUiTab='bag';renderModal();">🎒 인벤토리</button></div>`;
     if (mode === 'equip') {
         const slotMeta = [
             { key: 'weapon', label: '무기' }, { key: 'helm', label: '투구' }, { key: 'armor', label: '갑옷' },
             { key: 'gloves', label: '장갑' }, { key: 'boots', label: '부츠' }, { key: 'necklace', label: '목걸이' },
-            { key: 'ring1', label: '반지 1' }, { key: 'ring2', label: '반지 2' }, { key: 'ring3', label: '반지 3' }, { key: 'bracelet', label: '팔찌' }
+            { key: 'ring1', label: '반지 1' }, { key: 'ring2', label: '반지 2' }, { key: 'ring3', label: '반지 3' },
+            { key: 'bracelet', label: '팔찌' }
         ];
-        return tabsHtml + slotMeta.map(m => {
-            const it = eq[m.key], hasItem = Boolean(it && it.id);
-            return `<div class="eq-card ${hasItem ? 'rarity-' + it.rarity : ''}"><div><div class="eq-title ${hasItem ? getRarityMeta(it.rarity).cls : ''}">★ ${hasItem ? it.name : m.label + ' (비어 있음)'} ${hasItem ? '<span style="font-size:10px;opacity:0.85">[' + getRarityMeta(it.rarity).label + ']</span>' : ''}</div><div class="eq-sub">${hasItem ? `ATK +${it.atk||0} · DEF +${it.def||0} · HP +${it.hp||0}` : '인벤토리에서 장비를 장착하세요.'}</div></div><div class="eq-actions">${hasItem ? `<button class="eq-btn primary" onclick="unequipSlot('${m.key}')">해제</button>` : ''}</div></div>`;
+        const rows = slotMeta.map(m => {
+            const it = eq[m.key];
+            const hasItem = Boolean(it && it.id);
+            const isComp = game.compareId === m.key;
+            return `<div class="eq-card ${it?.rarity ? 'rarity-'+it.rarity : ''}"><div><div class="eq-title ${hasItem ? getRarityMeta(it.rarity).cls : ''}">★ ${hasItem ? it.name : m.label + ' (비어 있음)'} ${hasItem ? '<span style="font-size:10px;opacity:0.85">[' + getRarityMeta(it.rarity).label + ']</span>' : '✦'}</div><div class="eq-sub">${hasItem ? `ATK +${it.atk||0} · DEF +${it.def||0} · HP +${it.hp||0}${it.trait ? ' · ✦ '+it.trait : ''}` : '인벤토리에서 장비를 장착하세요.'}</div>${isComp && hasItem ? `<div class="ref-sub" style="margin:4px 0 0;color:#3b7f7c;font-weight:800">비교: 판매가 ${it.price||0}g · 슬롯 ${m.label}</div>` : ''}</div><div class="eq-actions">${hasItem ? `<button class="eq-btn primary" onclick="unequipSlot('${m.key}')">해제</button><button class="eq-btn ghost" onclick="game.compareId=game.compareId==='${m.key}'?null:'${m.key}';renderModal();">비교</button>` : ''}</div></div>`;
         }).join('');
+        return tabsHtml + `<div class="ref-sub">착용 중인 장비예요. 해제를 누르면 인벤토리로 돌아가요.</div><div class="ref-sec">착용 중</div>` + rows;
     }
+
     const filter = game.invFilter || 'all';
     const chips = [
         { k: 'all', label: '전체' }, { k: 'weapon', label: '무기' }, { k: 'armor', label: '방어구' },
-        { k: 'accessory', label: '악세' }, { k: 'potion', label: '포션' }
+        { k: 'accessory', label: '악세' }, { k: 'potion', label: '재료' }
     ];
     const filtered = game.bag.map((it, idx) => ({ it, idx })).filter(({ it }) => {
         if (filter === 'all') return true;
@@ -1200,11 +2066,40 @@ function renderEquipBagBody(mode) {
         if (filter === 'accessory') return ['necklace','ring','bracelet'].includes(it.slot);
         return true;
     });
+
     const cards = filtered.length ? filtered.map(({ it, idx }) => {
-        const meta = getRarityMeta(it.rarity);
-        return `<div class="inv-item-card rarity-${it.rarity || 'common'}"><div><div class="eq-title ${meta.cls}">✦ ${it.name} <span style="font-size:10px">[${meta.label}]</span></div><div class="eq-sub">ATK +${it.atk||0} · DEF +${it.def||0} · HP +${it.hp||0}</div></div><div class="eq-sub">수량 ${it.count}개</div><div class="eq-actions"><button class="eq-btn primary" onclick="useBagItem(${idx})">${it.type==='equip'?'착용':'사용'}</button><button class="eq-btn ghost" onclick="sellBagItem(${idx})">${(it.price||25)*it.count}g</button></div></div>`;
+        const cmpKey = getCompareSlotKey(it.slot);
+        const cur = eq[cmpKey] || { atk: 0, def: 0, hp: 0, name: '없음' };
+        const dAtk = (it.atk || 0) - (cur.atk || 0);
+        const dHp = (it.hp || 0) - (cur.hp || 0);
+        const diffHtml = it.type === 'equip'
+            ? `<div class="eq-sub">ATK ${it.atk||0} <span class="${dAtk>=0?'inv-diff-up':'inv-diff-dn'}">${dAtk>=0?'▲'+dAtk:'▼'+Math.abs(dAtk)}</span> · HP ${it.hp||0} <span class="${dHp>=0?'inv-diff-up':'inv-diff-dn'}">${dHp>=0?'▲'+dHp:'▼'+Math.abs(dHp)}</span><br>현재 ${cur.name||'없음'}</div>`
+            : `<div class="eq-sub">회복 효과 보유 · 수량 ${it.count}개</div>`;
+        return `<div class="inv-item-card ${it.rarity ? 'rarity-'+it.rarity : ''}"><div><div class="eq-title ${getRarityMeta(it.rarity).cls}">✦ ${it.name} <span style="font-size:10px;opacity:0.85">[${getRarityMeta(it.rarity).label}]</span></div><div class="eq-sub">ATK +${it.atk||0} · DEF +${it.def||0}${it.trait ? ' · ✦ '+it.trait : ''}</div></div>${diffHtml}<div class="eq-actions"><button class="eq-btn primary" onclick="useBagItem(${idx})">${it.type==='equip'?'착용':'사용'}</button><button class="eq-btn ghost" onclick="sellBagItem(${idx})">${(it.price||25)*it.count}g에 팔기</button></div></div>`;
     }).join('') : '<div class="ref-sub">해당 필터의 아이템이 없습니다.</div>';
-    return tabsHtml + `<div class="inv-filters">${chips.map(c => `<button class="inv-chip ${filter===c.k?'active':''}" onclick="game.invFilter='${c.k}';renderModal();">${c.label}</button>`).join('')}</div>` + cards + `<div class="inv-footer-note">보유 골드 ${game.gold}g · 체력 ${p.hp}/${p.maxHp}</div>`;
+
+    const counts = {
+        worn: game.bag.filter(i => i.type==='equip' && i.rarity==='worn').length,
+        rare: game.bag.filter(i => i.type==='equip' && i.rarity==='rare').length,
+        unique: game.bag.filter(i => i.type==='equip' && i.rarity==='unique').length,
+        epic: game.bag.filter(i => i.type==='equip' && i.rarity==='epic').length,
+        legend: game.bag.filter(i => i.type==='equip' && i.rarity==='legend').length
+    };
+
+    return tabsHtml + `
+        <div class="ref-sub">눌러서 착용, 팔기 버튼을 누르면 골드로 바뀌어요.</div>
+        <div class="inv-filters">${chips.map(c => `<button class="inv-chip ${filter===c.k?'active':''}" onclick="game.invFilter='${c.k}';renderModal();">${c.label}</button>`).join('')}</div>
+        ${cards}
+        <div class="ref-sec">등급별 일괄 판매 — 누르면 그 등급을 한 번에 팔아요</div>
+        <div class="inv-bulk">
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('worn')">낡은 ${counts.worn}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('rare')">레어 ${counts.rare}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('unique')">유니크 ${counts.unique}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('epic')">에픽 ${counts.epic}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('legend')">전설 ${counts.legend}개</button>
+        </div>
+        <div class="inv-footer-note">보유 골드 ${game.gold}g · 체력 ${p.hp}/${p.maxHp}</div>
+    `;
 }
 
 const modalPanel = document.getElementById('modal-panel');
@@ -1217,89 +2112,248 @@ menuBtns.forEach(btn => {
         renderModal();
     });
 });
+
 function renderModal() {
     if (!game.activeUiTab) { modalPanel.style.display = 'none'; return; }
     modalPanel.style.display = 'block';
-    const p = game.player, st = getCombatStats();
+    const p = game.player;
+    const st = getCombatStats();
     let body = '';
+
     if (game.activeUiTab === 'stats') {
         const cards = [
-            { key: 'str', label: '힘', icon: '💪', bg: '#fde8d7', sub: '물리 공격력 +1' },
+            { key: 'str', label: '힘', icon: '💪', bg: '#fde8d7', sub: '물리 공격력 +1 · 최대 체력 +1' },
             { key: 'dex', label: '민첩', icon: '⚡', bg: '#fef3c7', sub: '치명타 +0.3%' },
-            { key: 'intStat', label: '지력', icon: '✳', bg: '#ede9fe', sub: '마법 공격력 +1' },
-            { key: 'luk', label: '행운', icon: '🍀', bg: '#dcfce7', sub: '골드/경험치 +1%' },
+            { key: 'intStat', label: '지력', icon: '✳', bg: '#ede9fe', sub: '마법 공격력 +1 · 최대 마나 +6' },
             { key: 'vit', label: '체력', icon: '❤', bg: '#fee2e2', sub: '최대 체력 +5' }
         ];
-        body = `<div class="ref-points">남은 포인트 : ${p.statPoints}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${p[c.key]}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}',1)" ${p.statPoints<=0?'disabled':''}>+1</button></div></div>`).join('') + `<div class="ref-table"><div class="ref-row"><span>공격력</span><span class="ref-row-val">${st.atk}</span></div><div class="ref-row"><span>방어력</span><span class="ref-row-val">${st.def}</span></div></div>`;
-    } else if (game.activeUiTab === 'equip') body = renderEquipBagBody('equip');
-    else if (game.activeUiTab === 'bag') body = renderEquipBagBody('bag');
-    else if (game.activeUiTab === 'skill') {
-        body = `<div class="ref-points">남은 스킬 포인트 : ${p.skillPoints}</div>` + game.skills.map(sk => `<div class="slot-row"><div><b>${sk.icon} ${sk.name}</b> Lv.${sk.level}</div><button class="inc-btn" onclick="upgradeSkill('${sk.id}')" ${p.skillPoints<=0?'disabled':''}>강화</button></div>`).join('');
+        body = `<div class="ref-sub">레벨 업마다 5포인트가 쌓여요.</div><div class="ref-points">남은 포인트 : ${p.statPoints}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${p[c.key]}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}', 1)" ${p.statPoints<=0?'disabled':''}>+1</button><button class="inc-btn" onclick="allocateStat('${c.key}', 5)" ${p.statPoints<=0?'disabled':''}>+5</button></div></div>`).join('') + `<div class="ref-sec">지금 능력</div><div class="ref-table"><div class="ref-row"><span>물리 공격력</span><span class="ref-row-val">${st.physAtk}</span></div><div class="ref-row"><span>마법 공격력</span><span class="ref-row-val">${st.magAtk}</span></div><div class="ref-row"><span>최대 체력</span><span class="ref-row-val">${p.maxHp}</span></div><div class="ref-row"><span>치명타 확률</span><span class="ref-row-val">${st.crit}%</span></div><div class="ref-row"><span>치명타 피해</span><span class="ref-row-val">${st.critDmg}%</span></div><div class="ref-row"><span>이동 속도</span><span class="ref-row-val">+${st.moveBonus}%</span></div><div class="ref-row"><span>공격 속도</span><span class="ref-row-val">+${st.atkSpdBonus}%</span></div><div class="ref-row"><span>골드 획득</span><span class="ref-row-val">+${st.goldBonus}%</span></div><div class="ref-row"><span>경험치 획득</span><span class="ref-row-val">+${st.expBonus}%</span></div><div class="ref-row"><span>아이템 드랍 확률</span><span class="ref-row-val">${st.dropRate}%</span></div><div class="ref-row"><span>자동 공격 거리</span><span class="ref-row-val">${st.autoRange}</span></div></div><div class="ref-sec">전직의성소 안내</div>
+<div class="ref-sub">전직은 중앙 마을 서쪽 <b>전직의성소</b>에 다가가서 진행할 수 있습니다. (현재 ${isNearJobSanctuary() ? '<b style="color:#16a34a">성소 내부</b>' : '성소 밖'})</div>
+<button class="ref-cta indigo" style="margin-bottom:8px" onclick="openJobSanctuaryModal()" ${isNearJobSanctuary() ? '' : 'disabled'}>🏛 전직의성소 열기</button>
+<div class="ref-sec">스테이지 선택 (1~10 · 물약 드랍 연동)</div>
+<div class="inv-bulk" style="margin-top:0">
+    ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button class="inv-bulk-btn" style="${game.stage===n?'background:#e69d35;color:#fff;border-color:#e69d35;':''}" onclick="setStage(${n});renderModal();">ST ${n}</button>`).join('')}
+</div>
+<div class="ref-sub">현재: 스테이지 ${game.stage} (${getStageConfig(game.stage).name}) · 드랍 물약 등급: ${getStageConfig(game.stage).rarities.map(r=>getRarityMeta(r).label).join(', ')}</div>
+<button class="ref-cta teal" onclick="game.activeUiTab='skill';menuBtns.forEach(b=>b.classList.toggle('active',b.dataset.tab==='skill'));renderModal();">⚔ 스킬 창 · 남은 스킬 포인트 ${p.skillPoints}</button><div class="ref-sub" style="text-align:center">총 레벨 ${p.level} · 처치 ${p.kills} · 방어력 ${st.def} · 자동 저장 켜짐</div><div style="display:flex;gap:8px;margin-top:4px"><button class="ref-cta indigo" style="margin:0;flex:1" onclick="saveGame(true)">💾 지금 저장</button></div>`;
+    } else if (game.activeUiTab === 'equip') {
+        body = renderEquipBagBody('equip');
+    } else if (game.activeUiTab === 'bag') {
+        body = renderEquipBagBody('bag');
+    } else if (game.activeUiTab === 'job') {
+        if (!isNearJobSanctuary()) {
+            body = `<div class="ref-sub">전직의성소에서 벗어나 창을 닫았습니다. 마을의 <b>전직의성소</b>로 이동하세요.</div>`;
+        } else {
+            body = `<div class="ref-sub">마을의 <b>전직의성소</b>입니다. 1차 전직(Lv.20, 노비스 전용)과 2차 전직(Lv.100, 직업별 2택)을 진행할 수 있습니다.</div>` + renderJobChangeSection();
+        }
+    } else if (game.activeUiTab === 'skill') {
+        const detailMap = {
+            nova: '주변 135px 반경 몬스터에게 광역 마법 피해를 줍니다.',
+            heal_light: '즉시 HP를 회복하고 짧은 시간 동안 무적 상태가 됩니다.',
+            dash_strike: '주변 105px 반경 대상에게 강한 물리 베기 피해를 줍니다.'
+        };
+        body = `<div class="ref-sub">레벨이 오를수록 위력(+22%/Lv)과 회복량이 강화됩니다.</div><div class="ref-points">남은 스킬 포인트 : ${p.skillPoints}</div>` + game.skills.map(sk => {
+            const cdSec = (sk.cd / 60).toFixed(1);
+            const cdTotal = (sk.cdMax / 60).toFixed(1);
+            const canUse = sk.cd <= 0 && p.mp >= sk.mp;
+            const lvScale = 1 + (sk.level - 1) * 0.22;
+            const effText = sk.heal
+                ? `회복량 ${Math.round(sk.heal * lvScale)} HP · 무적 ${((65 + (sk.level - 1) * 15) / 60).toFixed(1)}초`
+                : `위력 ${Math.round(sk.mult * lvScale * 100)}% · 범위 ${sk.radius}px`;
+            return `<div class="slot-row"><div style="flex:1;padding-right:8px"><b>${sk.icon} ${sk.name}</b> <span style="font-size:11px;color:#b56812;font-weight:800">Lv.${sk.level}</span> <span style="font-size:10.5px;color:#6e5b47">(MP ${sk.mp} · 쿨 ${cdTotal}s)</span><div class="ref-sub" style="margin:3px 0 2px;color:#3a2a1b">${detailMap[sk.id] || sk.desc}</div><div style="font-size:10.5px;font-weight:800;color:#3b7f7c">${effText}</div></div><div class="ref-btns"><button class="action-btn skill" onclick="useSkill('${sk.id}')" ${!canUse?'disabled':''}>${sk.cd>0?cdSec+'s':'사용'}</button><button class="inc-btn" onclick="upgradeSkill('${sk.id}')" ${p.skillPoints<=0?'disabled':''}>강화</button></div></div>`;
+        }).join('');
     }
-    const titles = { stats: '상태창', equip: '장비창', bag: '가방', skill: '스킬창' };
+
+    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', job: '전직의성소' };
     modalPanel.innerHTML = `<div class="modal-head"><span class="modal-title">${titles[game.activeUiTab]}</span><button class="modal-close" onclick="game.activeUiTab=null;menuBtns.forEach(b=>b.classList.remove('active'));renderModal();">닫기</button></div>${body}`;
+    if (game.activeUiTab === 'job') hydrateJobPreviewCanvases();
 }
 
-const padZone = document.getElementById('pad-zone'), stickArea = document.getElementById('joystick-area'), stick = document.getElementById('joystick-stick'), padHint = document.getElementById('pad-hint');
+const padZone = document.getElementById('pad-zone');
+const stickArea = document.getElementById('joystick-area');
+const stick = document.getElementById('joystick-stick');
+const padHint = document.getElementById('pad-hint');
 let joyActive = false, activePointerId = null, joyStartX = 0, joyStartY = 0, joyX = 0, joyY = 0;
 const PAD_MAX = 44;
-function resetPad() { joyActive = false; activePointerId = null; joyX = 0; joyY = 0; stick.style.transform = 'translate(0,0)'; stickArea.style.display = 'none'; }
+
+function resetPad() {
+    joyActive = false; activePointerId = null; joyX = 0; joyY = 0;
+    stick.style.transform = 'translate(0, 0)'; stickArea.style.display = 'none';
+}
+
 padZone.addEventListener('pointerdown', e => {
-    if (e.target === prayBtn) return; initAudio(); joyActive = true; activePointerId = e.pointerId; joyStartX = e.clientX; joyStartY = e.clientY;
-    stickArea.style.left = `${e.clientX}px`; stickArea.style.top = `${e.clientY}px`; stickArea.style.display = 'flex'; padHint.style.opacity = '0.25';
+    if (e.target === prayBtn) return;
+    initAudio(); joyActive = true; activePointerId = e.pointerId;
+    joyStartX = e.clientX; joyStartY = e.clientY; joyX = 0; joyY = 0;
+    stickArea.style.left = `${e.clientX}px`; stickArea.style.top = `${e.clientY}px`;
+    stickArea.style.display = 'flex'; stick.style.transform = 'translate(0, 0)';
+    padHint.style.opacity = '0.25'; padZone.setPointerCapture?.(e.pointerId);
 });
+
 window.addEventListener('pointermove', e => {
     if (!joyActive || e.pointerId !== activePointerId) return;
-    let dx = e.clientX - joyStartX, dy = e.clientY - joyStartY; const d = Math.hypot(dx, dy);
+    let dx = e.clientX - joyStartX, dy = e.clientY - joyStartY;
+    const d = Math.hypot(dx, dy);
     if (d > PAD_MAX) { dx = (dx / d) * PAD_MAX; dy = (dy / d) * PAD_MAX; }
-    stick.style.transform = `translate(${dx}px, ${dy}px)`; joyX = d > 5 ? dx / PAD_MAX : 0; joyY = d > 5 ? dy / PAD_MAX : 0;
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyX = d > 5 ? dx / PAD_MAX : 0; joyY = d > 5 ? dy / PAD_MAX : 0;
 });
+
 window.addEventListener('pointerup', e => { if (e.pointerId === activePointerId) resetPad(); });
+window.addEventListener('pointercancel', e => { if (e.pointerId === activePointerId) resetPad(); });
 
 function update() {
-    game.frame++; const p = game.player;
+    game.frame++;
+    const p = game.player;
     let mx = 0, my = 0;
     if (game.keys['w'] || game.keys['arrowup']) my -= 1;
     if (game.keys['s'] || game.keys['arrowdown']) my += 1;
     if (game.keys['a'] || game.keys['arrowleft']) mx -= 1;
     if (game.keys['d'] || game.keys['arrowright']) mx += 1;
+
     p.moving = false;
     if (mx || my) {
-        const l = Math.hypot(mx, my); p.x += (mx / l) * p.speed; p.y += (my / l) * p.speed;
-        p.facingLeft = mx < 0 ? true : mx > 0 ? false : p.facingLeft; p.moving = true;
+        const l = Math.hypot(mx, my);
+        p.x += (mx / l) * p.speed; p.y += (my / l) * p.speed;
+        if (mx < 0) p.facingLeft = true; if (mx > 0) p.facingLeft = false;
+        p.moving = true;
     } else if (joyActive) {
         const mag = Math.hypot(joyX, joyY);
         if (mag > 0.08) {
             p.x += (joyX / Math.max(1, mag)) * p.speed * Math.min(1, mag * 1.25);
             p.y += (joyY / Math.max(1, mag)) * p.speed * Math.min(1, mag * 1.25);
-            p.facingLeft = joyX < -0.08 ? true : joyX > 0.08 ? false : p.facingLeft; p.moving = true;
+            if (joyX < -0.08) p.facingLeft = true; if (joyX > 0.08) p.facingLeft = false;
+            p.moving = true;
         }
     }
-    p.x = Math.max(40, Math.min(WORLD_W - 40, p.x)); p.y = Math.max(40, Math.min(WORLD_H - 40, p.y));
-    resolveTownBoundary(p, 16); game.currentZone = getZoneAt(p.x, p.y);
-    if (p.attackTimer > 0) p.attackTimer--; if (p.invincibleTimer > 0) p.invincibleTimer--;
+
+    p.x = Math.max(40, Math.min(WORLD_W - 40, p.x));
+    p.y = Math.max(40, Math.min(WORLD_H - 40, p.y));
+    resolveTownBoundary(p, 16);
+    game.currentZone = getZoneAt(p.x, p.y);
+    if (p.attackTimer > 0) p.attackTimer--;
+    if (p.invincibleTimer > 0) p.invincibleTimer--;
     game.skills.forEach(sk => { if (sk.cd > 0) sk.cd--; });
-    const stNow = getCombatStats(), atkInterval = Math.max(12, Math.round(26 * (100 / (100 + stNow.atkSpdBonus))));
+
+    const stNow = getCombatStats();
+    const atkInterval = Math.max(12, Math.round(26 * (100 / (100 + stNow.atkSpdBonus))));
     if (game.frame % 6 === 0) renderQuickSlots();
     if (p.attackTimer === 0 && game.frame % atkInterval === 0) {
-        let nearest = null, bestDist = stNow.autoRange;
-        for (const g of game.golems) { if (g.hp <= 0) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d <= bestDist) { bestDist = d; nearest = g; } }
-        if (nearest) { p.facingLeft = nearest.x < p.x - 4; attack(nearest); }
+        let nearest = null, bestDist = stNow.autoRange, isBoss = false;
+        for (const g of game.golems) {
+            if (g.hp <= 0) continue;
+            const d = Math.hypot(g.x - p.x, g.y - p.y);
+            if (d <= bestDist) { bestDist = d; nearest = g; isBoss = false; }
+        }
+        const b = game.northBoss;
+        if (b && b.active && b.hp > 0) {
+            const db = Math.hypot(b.x - p.x, b.y - p.y);
+            if (db <= bestDist + 24) { bestDist = db; nearest = b; isBoss = true; }
+        }
+        if (nearest) {
+            if (nearest.x < p.x - 4) p.facingLeft = true;
+            if (nearest.x > p.x + 4) p.facingLeft = false;
+            if (isBoss) {
+                const bossDef = b.def || 0;
+                const dmg = Math.max(1, Math.round(stNow.atk * (0.85 + Math.random() * 0.3) - bossDef * 0.35));
+                b.hp = Math.max(0, b.hp - dmg);
+                b.hit = 8;
+                p.attackTimer = 14;
+                playSound('hit');
+                addText(b.x, b.y - 52, `-${dmg}`, '#fbbf24');
+                if (b.hp <= 0) handleNorthBossDeath();
+            } else {
+                attack(nearest);
+            }
+        }
     }
+
     const tx = Math.max(0, Math.min(WORLD_W - VIEW_W, p.x - VIEW_W / 2));
     const ty = Math.max(0, Math.min(WORLD_H - VIEW_H, p.y - VIEW_H / 2));
-    game.camX += (tx - game.camX) * 0.12; game.camY += (ty - game.camY) * 0.12;
-    prayBtn.style.display = Math.hypot(p.x - game.goddess.x, p.y - game.goddess.y) < 120 ? 'block' : 'none';
+    game.camX += (tx - game.camX) * 0.12;
+    game.camY += (ty - game.camY) * 0.12;
+
+    const nearGoddess = Math.hypot(p.x - game.goddess.x, p.y - game.goddess.y) < 120;
+    const nearSanctuary = isNearJobSanctuary();
+    prayBtn.style.display = nearGoddess ? 'block' : 'none';
+    sanctuaryBtn.style.display = (!nearGoddess && nearSanctuary && game.activeUiTab !== 'job') ? 'block' : 'none';
+    if (nearSanctuary && !game._sanctuaryAutoOpened) {
+        game._sanctuaryAutoOpened = true;
+        openJobSanctuaryModal();
+    } else if (!nearSanctuary) {
+        game._sanctuaryAutoOpened = false;
+    }
+    if (game.activeUiTab === 'job' && !isNearJobSanctuary()) {
+        game.activeUiTab = null;
+        renderModal();
+    }
+
     game.golems.forEach(g => {
         if (g.hp <= 0) return;
-        if (g.hit > 0) g.hit--; if (g.atkCd > 0) g.atkCd--;
-        const d = Math.hypot(p.x - g.x, p.y - g.y), inTown = Math.hypot(p.x - CENTER_X, p.y - CENTER_Y) <= TOWN_RADIUS;
-        if (!inTown && (g.aggro || d < 170)) {
-            g.aggro = true;
-            if (d > 54) { g.x += ((p.x - g.x) / (d || 1)) * 1.18; g.y += ((p.y - g.y) / (d || 1)) * 1.18; resolveTownBoundary(g, 18); }
-            if (d <= 66 && (!g.atkCd || g.atkCd <= 0)) monsterAttackPlayer(g);
-        } else { g.aggro = false; }
+        if (g.hit > 0) g.hit--;
+        if (g.atkCd > 0) g.atkCd--;
+        const distToPlayer = Math.hypot(p.x - g.x, p.y - g.y);
+        const playerInTown = Math.hypot(p.x - CENTER_X, p.y - CENTER_Y) <= TOWN_RADIUS;
+        if (!playerInTown && (g.aggro || distToPlayer < 170)) {
+            g.aggro = true; g.tx = p.x; g.ty = p.y;
+            if (distToPlayer > 54) {
+                g.x += ((p.x - g.x) / (distToPlayer || 1)) * 1.18;
+                g.y += ((p.y - g.y) / (distToPlayer || 1)) * 1.18;
+                resolveTownBoundary(g, 18);
+            }
+            if (distToPlayer <= 66 && (!g.atkCd || g.atkCd <= 0)) monsterAttackPlayer(g);
+        } else {
+            g.aggro = false; g.timer--;
+            if (g.timer <= 0) {
+                g.timer = 70 + Math.floor(Math.random() * 90);
+                const a = Math.random() * Math.PI * 2;
+                g.tx = g.sx + Math.cos(a) * 55; g.ty = g.sy + Math.sin(a) * 55;
+            }
+            const dx = g.tx - g.x, dy = g.ty - g.y, d = Math.hypot(dx, dy);
+            if (d > 3) { g.x += (dx / d) * 0.55; g.y += (dy / d) * 0.55; resolveTownBoundary(g, 18); }
+        }
     });
+
+    const b = game.northBoss;
+    if (b && b.active && b.hp > 0) {
+        if (b.hit > 0) b.hit--;
+        if (b.atkCd > 0) b.atkCd--;
+        const distBoss = Math.hypot(p.x - b.x, p.y - b.y);
+        const playerInTown = Math.hypot(p.x - CENTER_X, p.y - CENTER_Y) <= TOWN_RADIUS;
+        if (!playerInTown && distBoss < 280) {
+            if (distBoss > 76) {
+                b.x += ((p.x - b.x) / (distBoss || 1)) * 0.95;
+                b.y += ((p.y - b.y) / (distBoss || 1)) * 0.95;
+            }
+            if (distBoss <= 88 && b.atkCd <= 0 && p.invincibleTimer <= 0) {
+                const bossAtk = b.atk || (28 + game.stage * 5);
+                const dmg = Math.max(8, Math.round(bossAtk - stNow.def * 0.5));
+                p.hp = Math.max(0, p.hp - dmg);
+                p.invincibleTimer = 30;
+                b.atkCd = 75;
+                playSound('hit');
+                addText(p.x, p.y - 72, `보스 -${dmg}`, '#ff4d4d');
+            }
+        }
+    }
+
+    const portal = game.stagePortal;
+    if (portal && portal.active) {
+        if (Math.hypot(p.x - portal.x, p.y - portal.y) <= portal.radius + 14) {
+            portal.active = false;
+            const nextSt = game.stage < game.maxStage ? game.stage + 1 : 1;
+            setStage(nextSt);
+            p.x = CENTER_X;
+            p.y = CENTER_Y + 20;
+            p.prevX = p.x;
+            p.prevY = p.y;
+            playSound('levelup');
+            spawnConfetti(p.x, p.y, 45, 2.8);
+            addText(p.x, p.y - 65, `스테이지 ${nextSt} 이동!`, '#4ade80');
+            if (game.activeUiTab === 'stats') renderModal();
+        }
+    }
+
     updateGroundDrops();
     if (game.particles.length < 95 && game.frame % 3 === 0) spawnConfetti(CENTER_X, CENTER_Y - 10, 2, 0.4);
     game.particles.forEach((pt, i) => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; if (pt.life <= 0) game.particles.splice(i, 1); });
@@ -1308,45 +2362,252 @@ function update() {
 
 function draw() {
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
-    ctx.save(); ctx.translate(-Math.floor(game.camX), -Math.floor(game.camY));
+    ctx.save();
+    ctx.translate(-Math.floor(game.camX), -Math.floor(game.camY));
+
     ctx.fillStyle = ZONES.NORTH.color; ctx.fillRect(0, 0, WORLD_W, CENTER_Y);
     ctx.fillStyle = ZONES.SOUTH.color; ctx.fillRect(0, CENTER_Y, WORLD_W, CENTER_Y);
     ctx.fillStyle = ZONES.WEST.color; ctx.fillRect(0, 0, CENTER_X, WORLD_H);
-    ctx.fillStyle = ZONES.EAST.color; ctx.fillRect(CENTER_X, 0, CENTER_X, WORLD_H);
+    ctx.fillStyle = ZONES.EAST.color; ctx.globalAlpha = 0.72; ctx.fillRect(CENTER_X, 0, CENTER_X, WORLD_H); ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = 'rgba(65, 55, 45, 0.35)'; ctx.lineWidth = 6; ctx.setLineDash([18, 14]);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(WORLD_W, WORLD_H); ctx.moveTo(WORLD_W, 0); ctx.lineTo(0, WORLD_H); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(237, 228, 210, 0.55)';
+    ctx.fillRect(CENTER_X - GATE_HALF_WIDTH, 0, GATE_HALF_WIDTH * 2, WORLD_H);
+    ctx.fillRect(0, CENTER_Y - GATE_HALF_WIDTH, WORLD_W, GATE_HALF_WIDTH * 2);
+
     ctx.fillStyle = '#e5dac3'; ctx.beginPath(); ctx.arc(CENTER_X, CENTER_Y, TOWN_RADIUS, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#dfe5e5'; ctx.fillRect(game.goddess.x - 12, game.goddess.y - 32, 24, 38);
-    game.trees.forEach(t => { ctx.fillStyle = '#7fa668'; ctx.beginPath(); ctx.arc(t.x, t.y - 24 * t.s, 24 * t.s, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#ede4d2'; ctx.beginPath(); ctx.arc(CENTER_X, CENTER_Y, 220, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#6d5d4b'; ctx.lineWidth = 14;
+    [
+        [-Math.PI / 2 + 0.21, -0.21], [0.21, Math.PI / 2 - 0.21],
+        [Math.PI / 2 + 0.21, Math.PI - 0.21], [Math.PI + 0.21, Math.PI * 1.5 - 0.21]
+    ].forEach(([s, e]) => { ctx.beginPath(); ctx.arc(CENTER_X, CENTER_Y, TOWN_RADIUS, s, e); ctx.stroke(); });
+
+    [
+        { x: CENTER_X, y: CENTER_Y - TOWN_RADIUS, label: '북문' },
+        { x: CENTER_X + TOWN_RADIUS, y: CENTER_Y, label: '동문' },
+        { x: CENTER_X, y: CENTER_Y + TOWN_RADIUS, label: '남문' },
+        { x: CENTER_X - TOWN_RADIUS, y: CENTER_Y, label: '서문' }
+    ].forEach(m => {
+        ctx.fillStyle = 'rgba(58, 38, 17, 0.82)'; ctx.beginPath(); ctx.roundRect(m.x - 24, m.y - 12, 48, 24, 8); ctx.fill();
+        ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(m.label, m.x, m.y + 4);
+    });
+
+    ctx.fillStyle = '#9aaeb5'; ctx.beginPath(); ctx.arc(game.fountain.x, game.fountain.y, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#bce0ee'; ctx.beginPath(); ctx.arc(game.fountain.x, game.fountain.y, 24 + Math.sin(game.frame * 0.1) * 2, 0, Math.PI * 2); ctx.fill();
+
+    game.lamps.forEach(l => {
+        ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(l.x, l.y + 30, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7c6b58'; ctx.fillRect(l.x - 3, l.y, 6, 30);
+        ctx.fillStyle = '#ffe299'; ctx.beginPath(); ctx.arc(l.x, l.y - 3, 7, 0, Math.PI * 2); ctx.fill();
+    });
+
+    const gx = game.goddess.x, gy = game.goddess.y;
+    ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.beginPath(); ctx.ellipse(gx, gy + 24, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c5cbcc'; ctx.fillRect(gx - 28, gy + 6, 56, 18);
+    ctx.fillStyle = '#dfe5e5'; ctx.fillRect(gx - 12, gy - 32, 24, 38);
+    ctx.beginPath(); ctx.arc(gx, gy - 42, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f9e79f'; ctx.beginPath(); ctx.arc(gx, gy - 48, 18, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+
+    // 전직의성소 (중앙 마을 서쪽)
+    const js = game.jobSanctuary;
+    if (js) {
+        const nearJs = isNearJobSanctuary();
+        ctx.save();
+        ctx.strokeStyle = nearJs ? '#38bdf8' : 'rgba(139, 92, 246, 0.55)';
+        ctx.lineWidth = nearJs ? 3.5 : 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(js.x, js.y, js.radius * 0.58, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = nearJs ? 'rgba(56, 189, 248, 0.18)' : 'rgba(139, 92, 246, 0.12)';
+        ctx.beginPath(); ctx.arc(js.x, js.y, js.radius * 0.58, 0, Math.PI * 2); ctx.fill();
+        // 제단 기둥 & 문양
+        ctx.fillStyle = '#5b4b6e';
+        ctx.fillRect(js.x - 30, js.y - 12, 60, 24);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+        ctx.strokeRect(js.x - 30, js.y - 12, 60, 24);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('✦', js.x, js.y + 6);
+        ctx.fillStyle = 'rgba(30, 20, 45, 0.85)';
+        ctx.beginPath(); ctx.roundRect(js.x - 42, js.y - 40, 84, 20, 8); ctx.fill();
+        ctx.fillStyle = '#f3e8ff'; ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('전직의성소', js.x, js.y - 26);
+        ctx.restore();
+    }
+
+    game.trees.forEach(t => {
+        ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.beginPath(); ctx.ellipse(t.x, t.y + 10, 22 * t.s, 8 * t.s, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#8b684c'; ctx.fillRect(t.x - 5 * t.s, t.y - 10 * t.s, 10 * t.s, 20 * t.s);
+        ctx.fillStyle = '#7fa668'; ctx.beginPath(); ctx.arc(t.x, t.y - 24 * t.s, 24 * t.s, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#97be7e'; ctx.beginPath(); ctx.arc(t.x - 6 * t.s, t.y - 30 * t.s, 16 * t.s, 0, Math.PI * 2); ctx.fill();
+    });
+
     game.golems.forEach(g => {
         if (g.hp <= 0) return;
-        ctx.fillStyle = g.hit > 0 ? '#e74c3c' : '#858e8e';
-        ctx.beginPath(); ctx.arc(g.x, g.y - 10, 20, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e74c3c'; ctx.fillRect(g.x - 24, g.y - 30, 48 * (g.hp / g.maxHp), 5);
+        const zp = ZONE_PROFILE[g.zone] || ZONE_PROFILE.EAST;
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(g.x, g.y + 10, 23, 7, 0, 0, Math.PI * 2); ctx.fill();
+        const bodyColor = g.hit > 0 ? '#ef4444' : zp.core;
+        const rimColor = g.hit > 0 ? '#7f1d1d' : zp.rim;
+
+        ctx.save();
+        ctx.translate(g.x, g.y - 10);
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = bodyColor;
+
+        if (zp.shape === 'crystal') {
+            // 북쪽: 육각 수정 결정 실루엣 + 좌우 얼음 파편
+            ctx.beginPath();
+            ctx.moveTo(0, -26); ctx.lineTo(19, -8); ctx.lineTo(14, 17);
+            ctx.lineTo(-14, 17); ctx.lineTo(-19, -8); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = zp.accent;
+            ctx.fillRect(-26, -14, 8, 16); ctx.fillRect(18, -14, 8, 16);
+        } else if (zp.shape === 'treant') {
+            // 동쪽: 나무 정령 실루엣 + 잎사귀 왕관
+            ctx.beginPath();
+            ctx.roundRect(-17, -16, 34, 31, 11);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.arc(-9, -20, 9, 0, Math.PI * 2); ctx.arc(9, -20, 9, 0, Math.PI * 2); ctx.fill();
+        } else if (zp.shape === 'fortress') {
+            // 남쪽: 철갑 요새 골렘 (각진 방패 어깨)
+            ctx.fillRect(-19, -18, 38, 33); ctx.strokeRect(-19, -18, 38, 33);
+            ctx.fillStyle = '#78716c';
+            ctx.fillRect(-27, -14, 9, 24); ctx.fillRect(18, -14, 9, 24);
+        } else {
+            // 서쪽: 마그마 파괴자 (가시 뿔 + 용암 코어)
+            ctx.beginPath();
+            ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.moveTo(-14, -14); ctx.lineTo(-24, -29); ctx.lineTo(-4, -19); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(24, -29); ctx.lineTo(4, -19); ctx.closePath(); ctx.fill();
+        }
+
+        ctx.fillStyle = zp.accent;
+        ctx.fillRect(-8, -4, 5, 5); ctx.fillRect(3, -4, 5, 5);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(g.x - 28, g.y - 47, 56, 12);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(g.name, g.x, g.y - 38);
+        ctx.fillStyle = '#333'; ctx.fillRect(g.x - 28, g.y - 33, 56, 5);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(g.x - 28, g.y - 33, 56 * (g.hp / g.maxHp), 5);
     });
+
+    const b = game.northBoss;
+    if (b && b.active && b.hp > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(b.x, b.y + 18, 42, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = b.hit > 0 ? '#ff6b6b' : '#3b4d6b';
+        ctx.beginPath(); ctx.arc(b.x, b.y - 16, 36, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(b.x - 16, b.y - 24, 8, 8); ctx.fillRect(b.x + 8, b.y - 24, 8, 8);
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(b.x - 46, b.y - 72, 92, 16);
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`★ ${b.name}`, b.x, b.y - 60);
+        ctx.fillStyle = '#222'; ctx.fillRect(b.x - 46, b.y - 54, 92, 7);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 46, b.y - 54, 92 * (b.hp / b.maxHp), 7);
+    }
+
+    const portal = game.stagePortal;
+    if (portal && portal.active) {
+        const pulse = 1 + Math.sin(game.frame * 0.12) * 0.12;
+        ctx.save();
+        ctx.translate(portal.x, portal.y);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, portal.radius * pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.beginPath(); ctx.arc(0, 0, portal.radius * 0.78 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`다음 스테이지 포탈 (ST.${game.stage < game.maxStage ? game.stage + 1 : 1})`, 0, -portal.radius - 10);
+        ctx.restore();
+    }
+
     game.groundDrops.forEach(drawGroundLootModel);
+    game.particles.forEach(pt => { ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1;
+
     const p = game.player;
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.floor(p.x), Math.floor(p.y));
+    const bob = p.moving ? Math.abs(Math.sin(game.frame * 0.25)) * -4 : Math.sin(game.frame * 0.08) * -1.2;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 22, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.floor(p.x), Math.floor(p.y + bob));
     if (p.facingLeft) ctx.scale(-1, 1);
-    ctx.drawImage(meiSprite, -26, -50, 52, 76); ctx.restore();
+    drawJobSprite(ctx, p.job, 0, -12, 1.45, game.frame);
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(p.x - 22, p.y - 72 + bob, 44, 18, 9); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.name, p.x, p.y - 59 + bob);
+
     game.texts.forEach(t => { ctx.globalAlpha = t.life; ctx.fillStyle = t.color; ctx.font = 'bold 13px sans-serif'; ctx.fillText(t.text, t.x, t.y); });
-    ctx.globalAlpha = 1; ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.roundRect(14, 16, 130, 28, 14); ctx.fill();
-    ctx.fillStyle = '#333'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(`${ZONES[game.currentZone].name} · ${game.gold}G`, 24, 34);
-    ctx.beginPath(); ctx.roundRect(216, 16, 200, 52, 16); ctx.fill();
-    ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(`${p.job} Lv.${p.level} · HP ${p.hp}/${p.maxHp}`, 230, 44);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.roundRect(14, 16, 108, 28, 14); ctx.fill();
+    ctx.fillStyle = '#333'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`ST.${game.stage} ${(ZONES[game.currentZone]?.name) || '중앙 마을'}`, 26, 34);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.roundRect(14, 52, 78, 24, 12); ctx.fill();
+    ctx.fillStyle = '#f5b041'; ctx.beginPath(); ctx.arc(27, 64, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#333'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(`${game.gold}`, 40, 68);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.roundRect(216, 16, 200, 52, 16); ctx.fill();
+    ctx.fillStyle = '#1f7a6e'; ctx.beginPath(); ctx.arc(242, 42, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', 242, 47);
+    ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`${p.job} Lv.${p.level}`, 266, 36);
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.roundRect(266, 42, 134, 9, 4); ctx.fill();
+    ctx.fillStyle = '#e67e5e'; ctx.beginPath(); ctx.roundRect(266, 42, 134 * (p.hp / p.maxHp), 9, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${p.hp}/${p.maxHp}`, 333, 50);
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.roundRect(266, 54, 134, 5, 2); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.roundRect(266, 54, 134 * (p.mp / p.maxMp), 5, 2); ctx.fill();
+
+    const mmX = 326, mmY = 78, mmS = 90;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(mmX, mmY, mmS, mmS, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(235,222,195,0.75)'; ctx.beginPath(); ctx.arc(mmX + mmS / 2, mmY + mmS / 2, (TOWN_RADIUS / WORLD_W) * mmS, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(mmX + (game.goddess.x / WORLD_W) * mmS, mmY + (game.goddess.y / WORLD_H) * mmS, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(mmX + (game.jobSanctuary.x / WORLD_W) * mmS, mmY + (game.jobSanctuary.y / WORLD_H) * mmS, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e74c3c'; game.golems.forEach(g => { if (g.hp > 0) ctx.fillRect(mmX + (g.x / WORLD_W) * mmS - 1.5, mmY + (g.y / WORLD_H) * mmS - 1.5, 3, 3); });
+    ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(mmX + (p.x / WORLD_W) * mmS, mmY + (p.y / WORLD_H) * mmS, 3.5, 0, Math.PI * 2); ctx.fill();
 }
 
-function drawTitleScene() {
-    const tc = document.getElementById('title-canvas'); if (!tc) return;
-    const tctx = tc.getContext('2d');
-    tctx.fillStyle = '#fce4be'; tctx.fillRect(0, 0, tc.width, tc.height);
-    tctx.fillStyle = '#86b05f'; tctx.fillRect(0, tc.height * 0.52, tc.width, tc.height * 0.48);
-    tctx.drawImage(meiSprite, tc.width * 0.5 - 56, tc.height * 0.50, 112, 168);
-}
-
-loadGame(); renderQuickSlots();
+loadGame();
+applyStageToMonsters();
+renderQuickSlots();
 document.getElementById('title-touch-btn').addEventListener('click', openCharSelect);
 document.getElementById('cs-name-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') confirmCreateCharacter(); });
+
 setInterval(() => { if (gameStarted) saveGame(false); }, 5000);
+window.addEventListener('beforeunload', () => { if (gameStarted) saveGame(false); });
+window.addEventListener('pagehide', () => { if (gameStarted) saveGame(false); });
+
+function drawTitleScene() {
+    const tc = document.getElementById('title-canvas');
+    if (!tc) return;
+    const tctx = tc.getContext('2d');
+    const w = tc.width, h = tc.height, t = performance.now() * 0.001;
+    const sky = tctx.createLinearGradient(0, 0, 0, h * 0.68);
+    sky.addColorStop(0, '#9fd3e8'); sky.addColorStop(0.55, '#fce4be'); sky.addColorStop(1, '#f8d29c');
+    tctx.fillStyle = sky; tctx.fillRect(0, 0, w, h);
+    tctx.fillStyle = '#fff5cf'; tctx.beginPath(); tctx.arc(w * 0.5, h * 0.34, 84, 0, Math.PI * 2); tctx.fill();
+    const ground = tctx.createLinearGradient(0, h * 0.52, 0, h);
+    ground.addColorStop(0, '#a8cb7c'); ground.addColorStop(1, '#5d8544');
+    tctx.fillStyle = ground; tctx.fillRect(0, h * 0.52, w, h * 0.48);
+    if (typeof meiSprite !== 'undefined') {
+        const bob = Math.sin(t * 2.4) * 5;
+        tctx.save(); tctx.imageSmoothingEnabled = false;
+        tctx.drawImage(meiSprite, w * 0.5 - 56, h * 0.50 + bob, 112, 168);
+        tctx.restore();
+    }
+}
+
 function loop() { if (!gameStarted) drawTitleScene(); else { update(); draw(); } requestAnimationFrame(loop); }
 loop();
 </script>
