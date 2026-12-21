@@ -318,10 +318,22 @@
             padding: 10px 12px; margin-bottom: 9px;
             display: flex; justify-content: space-between; align-items: center; gap: 8px;
         }
+        .eq-card.rarity-worn { border-color: #a8a29e; }
+        .eq-card.rarity-common { border-color: #9aa5b4; }
         .eq-card.rarity-rare { border-color: #3b82f6; }
+        .eq-card.rarity-unique { border-color: #eab308; }
         .eq-card.rarity-epic { border-color: #a855f7; }
+        .eq-card.rarity-legend { border-color: #f97316; }
         .eq-card.rarity-myth { border-color: #ef4444; }
         .eq-title { font-size: 13px; font-weight: 900; color: #2a1e14; }
+        .eq-title.rarity-name-worn, .rarity-name-worn { color: #78716c !important; }
+        .eq-title.rarity-name-common, .rarity-name-common { color: #3f3326 !important; }
+        .eq-title.rarity-name-rare, .rarity-name-rare { color: #2563eb !important; }
+        .eq-title.rarity-name-unique, .rarity-name-unique { color: #ca8a04 !important; }
+        .eq-title.rarity-name-epic, .rarity-name-epic { color: #9333ea !important; }
+        .eq-title.rarity-name-legend, .rarity-name-legend { color: #ea580c !important; }
+        .eq-title.rarity-name-myth, .rarity-name-myth { color: #dc2626 !important; }
+
         .eq-sub { font-size: 10.5px; color: #6e5b47; margin-top: 2px; line-height: 1.35; }
         .eq-actions { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
         .eq-btn {
@@ -334,6 +346,13 @@
             padding: 10px 11px; margin-bottom: 8px;
             display: grid; grid-template-columns: 1.15fr 1fr auto; gap: 8px; align-items: center;
         }
+        .inv-item-card.rarity-worn { border-color: #a8a29e; }
+        .inv-item-card.rarity-common { border-color: #9aa5b4; }
+        .inv-item-card.rarity-rare { border-color: #3b82f6; }
+        .inv-item-card.rarity-unique { border-color: #eab308; }
+        .inv-item-card.rarity-epic { border-color: #a855f7; }
+        .inv-item-card.rarity-legend { border-color: #f97316; }
+        .inv-item-card.rarity-myth { border-color: #ef4444; }
         .inv-diff-up { color: #16a34a; font-weight: 800; }
         .inv-diff-dn { color: #dc2626; font-weight: 800; }
         .inv-bulk {
@@ -790,6 +809,8 @@ const game = {
         { id: 'abyss_boots', name: '심연의 군화', rarity: 'epic', type: 'equip', slot: 'boots', atk: 6, def: 14, hp: 75, trait: '재생', price: 429, count: 1 },
         { id: 'abyss_neck', name: '심연의 목걸이', rarity: 'epic', type: 'equip', slot: 'necklace', atk: 12, def: 6, hp: 20, trait: '지혜', price: 224, count: 1 },
         { id: 'saph_ring', name: '사파이어 반지', rarity: 'rare', type: 'equip', slot: 'ring', atk: 11, def: 7, hp: 25, trait: '결의', price: 176, count: 1 },
+        { id: 'sun_ring', name: '태양의 반지', rarity: 'unique', type: 'equip', slot: 'ring', atk: 15, def: 9, hp: 35, trait: '결의', price: 310, count: 1 },
+        { id: 'dragon_helm', name: '용린 투구', rarity: 'legend', type: 'equip', slot: 'helm', atk: 10, def: 18, hp: 90, trait: '수호', price: 480, count: 1 },
         { id: 'star_staff', name: '별빛 지팡이', rarity: 'myth', type: 'equip', slot: 'weapon', atk: 24, def: 2, hp: 15, trait: '결의', price: 540, count: 1 },
         { id: 'old_gauntlet', name: '낡은 건틀릿', rarity: 'worn', type: 'equip', slot: 'gloves', atk: 3, def: 2, hp: 18, trait: '약탈', price: 48, count: 1 },
         { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 45, price: 25, count: 5 },
@@ -1444,7 +1465,7 @@ function useBagItem(idx) {
         const slot = item.slot;
         const prev = game.equipment[slot];
         game.equipment[slot] = {
-            id: item.id, name: item.name, slot,
+            id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', price: item.price || 0, slot,
             atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0
         };
         if (item.hp) {
@@ -1499,6 +1520,19 @@ function sellRarityBulk(rarity) {
     renderModal();
 }
 
+function getRarityMeta(rarity) {
+    const map = {
+        worn:   { cls: 'rarity-name-worn', label: '낡은', rank: 0 },
+        common: { cls: 'rarity-name-common', label: '일반', rank: 1 },
+        rare:   { cls: 'rarity-name-rare', label: '레어', rank: 2 },
+        unique: { cls: 'rarity-name-unique', label: '유니크', rank: 3 },
+        epic:   { cls: 'rarity-name-epic', label: '에픽', rank: 4 },
+        legend: { cls: 'rarity-name-legend', label: '전설', rank: 5 },
+        myth:   { cls: 'rarity-name-myth', label: '신화', rank: 6 }
+    };
+    return map[rarity] || map.common;
+}
+
 function getCompareSlotKey(slot) {
     if (slot === 'ring') {
         if (!game.equipment.ring2?.id) return 'ring2';
@@ -1532,13 +1566,13 @@ function renderEquipBagBody(mode) {
         ];
         const rows = slotMeta.map(m => {
             const it = eq[m.key];
-            const rarityClass = it?.rarity === 'myth' ? 'rarity-myth' : it?.rarity === 'epic' ? 'rarity-epic' : it?.rarity === 'rare' ? 'rarity-rare' : '';
+            const rarityClass = it?.rarity ? `rarity-${it.rarity}` : '';
             const hasItem = Boolean(it && it.id);
             const isComp = game.compareId === m.key;
             return `
                 <div class="eq-card ${rarityClass}">
                     <div>
-                        <div class="eq-title">★ ${hasItem ? it.name : m.label + ' (비어 있음)'} ✦</div>
+                        <div class="eq-title ${hasItem ? getRarityMeta(it.rarity).cls : ''}">★ ${hasItem ? it.name : m.label + ' (비어 있음)'} ${hasItem ? '<span style="font-size:10px;opacity:0.85">[' + getRarityMeta(it.rarity).label + ']</span>' : '✦'}</div>
                         <div class="eq-sub">${hasItem ? `ATK +${it.atk||0} · DEF +${it.def||0} · HP +${it.hp||0}${it.trait ? ' · ✦ '+it.trait : ''}` : '인벤토리에서 장비를 장착하세요.'}</div>
                         ${isComp && hasItem ? `<div class="ref-sub" style="margin:4px 0 0;color:#3b7f7c;font-weight:800">비교: 판매가 ${it.price||0}g · 슬롯 ${m.label}</div>` : ''}
                     </div>
@@ -1578,14 +1612,14 @@ function renderEquipBagBody(mode) {
         const cur = eq[cmpKey] || { atk: 0, def: 0, hp: 0, name: '없음' };
         const dAtk = (it.atk || 0) - (cur.atk || 0);
         const dHp = (it.hp || 0) - (cur.hp || 0);
-        const rarityClass = it.rarity === 'myth' ? 'rarity-myth' : it.rarity === 'epic' ? 'rarity-epic' : it.rarity === 'rare' ? 'rarity-rare' : '';
+        const rarityClass = it.rarity ? `rarity-${it.rarity}` : '';
         const diffHtml = it.type === 'equip'
             ? `<div class="eq-sub">ATK ${it.atk||0} <span class="${dAtk>=0?'inv-diff-up':'inv-diff-dn'}">${dAtk>=0?'▲'+dAtk:'▼'+Math.abs(dAtk)}</span> · HP ${it.hp||0} <span class="${dHp>=0?'inv-diff-up':'inv-diff-dn'}">${dHp>=0?'▲'+dHp:'▼'+Math.abs(dHp)}</span><br>현재 ${cur.name||'없음'}</div>`
             : `<div class="eq-sub">회복 효과 보유 · 수량 ${it.count}개</div>`;
         return `
             <div class="inv-item-card ${rarityClass}">
                 <div>
-                    <div class="eq-title">✦ ${it.name} ✦</div>
+                    <div class="eq-title ${getRarityMeta(it.rarity).cls}">✦ ${it.name} <span style="font-size:10px;opacity:0.85">[${getRarityMeta(it.rarity).label}]</span></div>
                     <div class="eq-sub">ATK +${it.atk||0} · DEF +${it.def||0}${it.trait ? ' · ✦ '+it.trait : ''}</div>
                 </div>
                 ${diffHtml}
@@ -1599,7 +1633,9 @@ function renderEquipBagBody(mode) {
 
     const wornCnt = game.bag.filter(i => i.type==='equip' && i.rarity==='worn').length;
     const rareCnt = game.bag.filter(i => i.type==='equip' && i.rarity==='rare').length;
+    const uniqueCnt = game.bag.filter(i => i.type==='equip' && i.rarity==='unique').length;
     const epicCnt = game.bag.filter(i => i.type==='equip' && i.rarity==='epic').length;
+    const legendCnt = game.bag.filter(i => i.type==='equip' && i.rarity==='legend').length;
 
     return tabsHtml + `
         <div class="ref-sub">눌러서 착용, 팔기 버튼을 누르면 골드로 바뀌어요. 지금 착용 중인 장비는 이 목록에서 빠져요.</div>
@@ -1610,8 +1646,10 @@ function renderEquipBagBody(mode) {
         <div class="ref-sec">등급별 일괄 판매 — 누르면 그 등급을 한 번에 팔아요</div>
         <div class="inv-bulk">
             <button class="inv-bulk-btn" onclick="sellRarityBulk('worn')">낡은 ${wornCnt}개</button>
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('rare')">빛나는 ${rareCnt}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('rare')">레어 ${rareCnt}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('unique')">유니크 ${uniqueCnt}개</button>
             <button class="inv-bulk-btn" onclick="sellRarityBulk('epic')">에픽 ${epicCnt}개</button>
+            <button class="inv-bulk-btn" onclick="sellRarityBulk('legend')">전설 ${legendCnt}개</button>
         </div>
         <div class="inv-footer-note">보유 골드 ${game.gold}g · 체력 ${p.hp}/${p.maxHp}</div>
     `;
