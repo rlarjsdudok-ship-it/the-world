@@ -878,7 +878,7 @@
         .inv-icon-tile.selected { border-color:#f0a13c !important; background:#fdf0dc !important; box-shadow:0 0 0 3px rgba(240,161,60,.4) !important; }
         .ref-kv { border-bottom:1.5px dashed #e7dcc6 !important; }
 
-        #chat-box { position:absolute; left:10px; bottom:calc(150px + env(safe-area-inset-bottom,0px)); width:min(250px,62vw); z-index:26; font-family:inherit; }
+        #chat-box { position:absolute; left:10px; bottom:calc(150px + env(safe-area-inset-bottom,0px)); width:min(250px,62vw); z-index:9998; font-family:inherit; }
         #chat-log { max-height:118px; overflow-y:auto; display:flex; flex-direction:column; gap:3px; margin-bottom:6px; pointer-events:none; }
         .chat-msg { background:rgba(30,22,14,.72); color:#fff7e8; font-size:12.5px; font-weight:700; padding:5px 9px; border-radius:10px; width:fit-content; max-width:100%; word-break:break-all; }
         .chat-msg b { color:#fbbf24; }
@@ -2489,7 +2489,11 @@ const JOB_SKILLS = {
 function syncJobSkills() {
     // 현재 스킬 레벨/쿨다운을 보관함에 넣고, 현재 직업 스킬로 교체
     game.skills.forEach(sk => { game.skillState[sk.id] = { level: sk.level || 1, cd: sk.cd || 0 }; });
-    const defs = JOB_SKILLS[game.player.job] || JOB_SKILLS['노비스'];
+    const _chain = [];
+    if (game.jobTier >= 2 && game.baseJob && game.baseJob !== '노비스') _chain.push(game.baseJob);
+    if (game.jobTier >= 3 && typeof THIRD_JOB_PARENT !== 'undefined' && THIRD_JOB_PARENT[game.player.job]) _chain.push(THIRD_JOB_PARENT[game.player.job]);
+    _chain.push(game.player.job);
+    const defs = [...new Set(_chain)].flatMap(j => JOB_SKILLS[j] || []);
     game.skills = defs.map(def => ({
         ...def,
         level: (game.skillState[def.id] && game.skillState[def.id].level) || 1,
@@ -2509,17 +2513,10 @@ function getTotalSkillLevels() {
 function resetStatsAndSkillsForJobChange() {
     const p = game.player;
 
-    // 포인트 반환 없이 스탯·스킬만 초기화
-    p.str = 0;
-    p.dex = 0;
-    p.intStat = 0;
-    p.vit = 0;
+    // 전직해도 스탯·스킬 유지, 대신 스탯초기화권 1개 지급
+    addItemToBag({ id: 'stat_reset_ticket', name: '🎫 스탯초기화권', type: 'ticket', category: 'consumable', rarity: 'rare', count: 1, price: 0 });
 
-    game.skills.forEach(sk => {
-        sk.level = 1;
-        sk.cd = 0;
-        game.skillState[sk.id] = { level: 1, cd: 0 };
-    });
+    // 전직해도 이전 차수 스킬과 레벨은 그대로 유지
 
     // Recalculate base HP/MP cleanly from level
     p.maxHp = 90 + (p.level - 1) * 18;
@@ -2615,7 +2612,7 @@ function changeThirdJob(thirdJobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 90, 4.0);
-    addText(p.x, p.y - 74, `3차 전직: ${thirdJobName}! 강화 스킬 해금 (스탯 초기화, 포인트 미반환)`, '#c084fc');
+    addText(p.x, p.y - 74, `3차 전직: ${thirdJobName}! 강화 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#c084fc');
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -2650,7 +2647,7 @@ function changeFirstJob(jobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 55, 3.2);
-    addText(p.x, p.y - 74, `1차 전직: ${jobObj.name}! 전용 스킬 해금 (스탯 초기화, 포인트 미반환)`, '#4ade80');
+    addText(p.x, p.y - 74, `1차 전직: ${jobObj.name}! 전용 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#4ade80');
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -2688,7 +2685,7 @@ function changeSecondJob(secondJobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 70, 3.6);
-    addText(p.x, p.y - 74, `2차 전직: ${secondJobName}! 전용 스킬 해금 (스탯 초기화, 포인트 미반환)`, '#38bdf8');
+    addText(p.x, p.y - 74, `2차 전직: ${secondJobName}! 전용 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#38bdf8');
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -2730,7 +2727,7 @@ function renderJobChangeSection() {
         }).join('');
         return `
             <div class="ref-sec">전직 외형 미리보기 (노비스 → 1차 전직 · Lv.20)</div>
-            <div class="ref-sub">${unlocked ? '원하는 직업 외형을 확인하고 전직하세요. (스탯·스킬 초기화, 포인트 미반환)' : `현재 Lv.${p.level} · 외형을 미리 보고 Lv.20 달성 시 전직할 수 있습니다.`}</div>
+            <div class="ref-sub">${unlocked ? '원하는 직업 외형을 확인하고 전직하세요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · 외형을 미리 보고 Lv.20 달성 시 전직할 수 있습니다.`}</div>
             <div class="job-preview-grid">${cards}</div>
         `;
     }
@@ -2749,7 +2746,7 @@ function renderJobChangeSection() {
         }).join('');
         return `
             <div class="ref-sec">2차 전직 외형 미리보기 (${baseObj.name} · Lv.100)</div>
-            <div class="ref-sub">${unlocked ? '2차 전직 외형을 확인하고 선택하세요. (스탯·스킬 초기화, 포인트 미반환)' : `현재 Lv.${p.level} · Lv.100 달성 시 ${baseObj.secondJobs.join(' / ')} 중 선택`}</div>
+            <div class="ref-sub">${unlocked ? '2차 전직 외형을 확인하고 선택하세요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.100 달성 시 ${baseObj.secondJobs.join(' / ')} 중 선택`}</div>
             <div class="job-preview-grid">${cards}</div>
         `;
     }
@@ -2765,7 +2762,7 @@ function renderJobChangeSection() {
             </div>`).join('');
         return `
             <div class="ref-sec">3차 전직 (${p.job} · Lv.150)</div>
-            <div class="ref-sub">${unlocked ? '두 갈래 중 하나를 선택하세요. 스킬이 강화판으로 바뀌어요. (스탯·스킬 초기화, 포인트 미반환)' : `현재 Lv.${p.level} · Lv.150 달성 시 ${THIRD_JOBS[p.job].join(' / ')} 중 선택`}</div>
+            <div class="ref-sub">${unlocked ? '두 갈래 중 하나를 선택하세요. 스킬이 강화판으로 바뀌어요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.150 달성 시 ${THIRD_JOBS[p.job].join(' / ')} 중 선택`}</div>
             <div class="job-preview-grid">${cards3}</div>
         `;
     }
@@ -2813,7 +2810,7 @@ function syncOperatorButton() {
 function toggleDevMode() {
     if (!game.devMode && localStorage.getItem('the_world_dev_owner') !== '1') {
         const pw = prompt('개발자모드는 주인만 사용할 수 있어요. 비밀번호를 입력하세요');
-        if (pw !== '은주1234') { addText(game.player.x, game.player.y - 74, '비밀번호가 틀렸어요', '#f87171'); return; }
+        if (pw !== '은주1130') { addText(game.player.x, game.player.y - 74, '비밀번호가 틀렸어요', '#f87171'); return; }
         localStorage.setItem('the_world_dev_owner', '1');
     }
     game.devMode = !game.devMode;
@@ -3246,6 +3243,25 @@ const LOOT_TEMPLATES = {
     ]
 };
 
+
+// 물약: 체력 10종 / 마나 10종, 스테이지마다 다른 물약이 나온다 (상점 전용 물약 없음)
+const HP_POTIONS = [
+ ['초원 회복 물약',80],['이슬 회복 물약',150],['고목 회복 물약',250],['안개 회복 물약',400],['협곡 회복 물약',600],
+ ['서리 회복 물약',900],['폐허 회복 물약',1300],['용암 회복 물약',1900],['심연 회복 물약',2700],['성소 회복 물약',3800]];
+const MP_POTIONS = [
+ ['초원 마나 물약',50],['이슬 마나 물약',90],['고목 마나 물약',150],['안개 마나 물약',240],['협곡 마나 물약',360],
+ ['서리 마나 물약',540],['폐허 마나 물약',800],['용암 마나 물약',1150],['심연 마나 물약',1650],['성소 마나 물약',2300]];
+function stagePotion(kind, stage) {
+    const s = stage || game.stage;
+    const idx = Math.min(9, Math.max(0, s - 1));
+    const t = (kind === 'mp' ? MP_POTIONS : HP_POTIONS)[idx];
+    const mult = s >= 11 ? 1.5 : 1;
+    const heal = Math.round(t[1] * mult);
+    return { id: kind + '_pot_' + (idx + 1), name: s >= 11 ? '정령계 ' + t[0] : t[0], type: 'potion', category: 'consumable',
+        rarity: ['common','uncommon','rare','rare','epic','epic','legendary','legendary','ancient','mythic'][idx],
+        healHp: kind === 'hp' ? heal : 0, healMp: kind === 'mp' ? heal : 0, count: 1, price: 100 * s };
+}
+
 const CONSUMABLE_DROPS = [
     { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 45, price: 25, color: '#cbd5e1', mult: 0.8 },
     { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 30, price: 25, color: '#cbd5e1', mult: 0.8 },
@@ -3296,24 +3312,7 @@ function rollStagePotionRarity() {
     return table[0];
 }
 
-function pickConsumableByRarity(rarityInfo) {
-    const cfg = getStageConfig(game.stage);
-    const stageScale = 0.85 + (game.stage - 1) * 0.18;
-    const matching = CONSUMABLE_DROPS.filter(c => c.rarity === rarityInfo.rarity);
-    const pool = matching.length ? matching : CONSUMABLE_DROPS;
-    const cTpl = pool[Math.floor(Math.random() * pool.length)];
-    const scale = (rarityInfo.mult / (cTpl.mult || 1.0)) * stageScale;
-    return {
-        ...cTpl,
-        rarity: rarityInfo.rarity,
-        color: rarityInfo.color,
-        healHp: cTpl.healHp ? Math.round(cTpl.healHp * scale) : undefined,
-        healMp: cTpl.healMp ? Math.round(cTpl.healMp * scale) : undefined,
-        price: Math.max(15, Math.round((cTpl.price || 25) * rarityInfo.mult * (0.8 + game.stage * 0.1))),
-        stageReq: game.stage,
-        count: 1
-    };
-}
+function pickConsumableByRarity(rarityInfo) { return stagePotion(Math.random() < 0.5 ? 'hp' : 'mp'); }
 
 
 // ===== 아이템 특수능력 =====
@@ -3412,7 +3411,7 @@ function nameSeededRng(name) {
     };
 }
 
-function rollItemSpecials(name, tier) {
+function rollItemSpecials(name, tier, slot) {
     if (tier <= 0) return [];
     const rng = nameSeededRng(name);
     let count = 0;
@@ -3537,12 +3536,12 @@ function spawnGroundLoot(x, y, equipChance, fromBoss) {
         category,
         type: 'equip',
         slot: tpl.slot,
-        atk: Math.max(0, Math.round(tpl.baseAtk * rarityInfo.mult * stageMult)),
-        def: Math.max(0, Math.round(tpl.baseDef * rarityInfo.mult * stageMult)),
-        hp: Math.max(0, Math.round(tpl.baseHp * rarityInfo.mult * stageMult)),
+        atk: tpl.slot === 'weapon' ? Math.max(0, Math.round(tpl.baseAtk * rarityInfo.mult * stageMult)) : Math.round(Math.random() * tpl.baseAtk * rarityInfo.mult * stageMult),
+        def: ['necklace','ring','bracelet'].includes(tpl.slot) ? 0 : Math.max(0, Math.round(tpl.baseDef * rarityInfo.mult * stageMult)),
+        hp: ['necklace','ring','bracelet'].includes(tpl.slot) ? Math.round(Math.random() * tpl.baseHp * 0.5 * rarityInfo.mult * stageMult) : Math.max(0, Math.round(tpl.baseHp * rarityInfo.mult * stageMult)), mp: ['necklace','ring','bracelet'].includes(tpl.slot) ? Math.min(5000, Math.max(1, Math.round(tpl.baseHp * 1.93 * rarityInfo.mult * Math.pow(1.265, Math.log2(stageMult))))) : 0,
         trait: tpl.trait,
-        specials: rollItemSpecials(picked.name, LOOT_RARITY_TABLE.indexOf(rarityInfo)),
-        bonus: rollBonusStats(LOOT_RARITY_TABLE.indexOf(rarityInfo), stageMult),
+        specials: rollItemSpecials(picked.name, LOOT_RARITY_TABLE.indexOf(rarityInfo), tpl.slot),
+        bonus: (() => { const b = rollBonusStats(LOOT_RARITY_TABLE.indexOf(rarityInfo), stageMult); if (['necklace','ring','bracelet'].includes(tpl.slot) && !Object.keys(b).length) { const ks=['str','dex','int','vit']; b[ks[Math.floor(Math.random()*4)]] = Math.max(1, Math.round((2 + LOOT_RARITY_TABLE.indexOf(rarityInfo) * 3) * stageMult)); } return b; })(),
         setId: (fromBoss && Math.random() < 0.05) ? SET_DEFS[Math.floor(Math.random() * SET_DEFS.length)].id : null,
         price: Math.max(15, Math.round(tpl.price * rarityInfo.mult * stageMult)),
         count: 1
@@ -4417,7 +4416,7 @@ function craftItem(id) {
         if (idx === undefined) { addText(game.player.x, game.player.y - 84, '재료가 부족해요!', '#ef4444'); return; }
         spendMat(idx, 5);
         const isHp = id === 'craft_potion';
-        addItemToBag({ id: isHp ? 'craft_hp' : 'craft_mp', name: isHp ? '제작 체력 물약' : '제작 마나 물약', type: 'potion', category: 'consumable', rarity: 'rare', healHp: isHp ? 300 * game.stage : 0, healMp: isHp ? 0 : 200 * game.stage, count: 1, price: 100 });
+        addItemToBag(stagePotion(isHp ? 'hp' : 'mp'));
         addText(game.player.x, game.player.y - 84, '🔨 물약 제작!', '#f59e0b');
     }
     playSound('levelup'); saveGame(false); renderModal();
@@ -4559,8 +4558,8 @@ function dungeonKill() {
 }
 function renderShopBody() {
     const items = [
-        { id: 'shop_hp', name: '체력 물약', price: 200 * game.stage },
-        { id: 'shop_mp', name: '마나 물약', price: 200 * game.stage },
+        { id: 'shop_hp', name: stagePotion('hp').name + ' (HP +' + stagePotion('hp').healHp + ')', price: 200 * game.stage },
+        { id: 'shop_mp', name: stagePotion('mp').name + ' (MP +' + stagePotion('mp').healMp + ')', price: 200 * game.stage },
         { id: 'shop_mat', name: '랜덤 재료 상자', price: 1000 * game.stage }
     ];
     let html = `<div class="ref-sub">보유 골드 ${game.gold}G · 재료는 개당 ${30 * game.stage}G에 팔 수 있어요.</div>`;
@@ -4574,7 +4573,7 @@ function buyShopItem(id) {
     if (game.gold < price) { addText(game.player.x, game.player.y - 84, '골드가 부족해요!', '#ef4444'); return; }
     game.gold -= price;
     if (id === 'shop_mat') { const idx = stageMatIdxs()[Math.floor(Math.random() * 4)]; addItemToBag({ id: 'material_' + idx, name: MATERIAL_NAMES[idx], type: 'material', category: 'material', rarity: 'common', stage: game.stage, matIdx: idx, count: 3, price: 30 * game.stage }); }
-    else addItemToBag({ id, name: id === 'shop_hp' ? '체력 물약' : '마나 물약', type: 'potion', category: 'consumable', rarity: 'rare', healHp: id === 'shop_hp' ? 300 * game.stage : 0, healMp: id === 'shop_mp' ? 200 * game.stage : 0, count: 1, price });
+    else addItemToBag(stagePotion(id === 'shop_hp' ? 'hp' : 'mp'));
     playSound('coin'); saveGame(false); renderModal();
 }
 function sellMaterial(idx) {
@@ -4649,12 +4648,12 @@ function makeQuestRewardItem(q) {
         id: `${tpl.id}_quest_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
         name: `${name} [T${q.stage}]`, stage: q.stage, rarity: rarityInfo.rarity,
         category, type: 'equip', slot: tpl.slot,
-        atk: Math.max(0, Math.round(tpl.baseAtk * rarityInfo.mult * stageMult)),
-        def: Math.max(0, Math.round(tpl.baseDef * rarityInfo.mult * stageMult)),
-        hp: Math.max(0, Math.round(tpl.baseHp * rarityInfo.mult * stageMult)),
+        atk: tpl.slot === 'weapon' ? Math.max(0, Math.round(tpl.baseAtk * rarityInfo.mult * stageMult)) : Math.round(Math.random() * tpl.baseAtk * rarityInfo.mult * stageMult),
+        def: ['necklace','ring','bracelet'].includes(tpl.slot) ? 0 : Math.max(0, Math.round(tpl.baseDef * rarityInfo.mult * stageMult)),
+        hp: ['necklace','ring','bracelet'].includes(tpl.slot) ? Math.round(Math.random() * tpl.baseHp * 0.5 * rarityInfo.mult * stageMult) : Math.max(0, Math.round(tpl.baseHp * rarityInfo.mult * stageMult)), mp: ['necklace','ring','bracelet'].includes(tpl.slot) ? Math.min(5000, Math.max(1, Math.round(tpl.baseHp * 1.93 * rarityInfo.mult * Math.pow(1.265, Math.log2(stageMult))))) : 0,
         trait: tpl.trait,
-        specials: rollItemSpecials(name, tierIdx),
-        bonus: rollBonusStats(tierIdx, stageMult),
+        specials: rollItemSpecials(name, tierIdx, tpl.slot),
+        bonus: (() => { const b = rollBonusStats(tierIdx, stageMult); if (['necklace','ring','bracelet'].includes(tpl.slot) && !Object.keys(b).length) { const ks=['str','dex','int','vit']; b[ks[Math.floor(Math.random()*4)]] = Math.max(1, Math.round((2 + tierIdx * 3) * stageMult)); } return b; })(),
         setId: (q.type === 'boss') ? SET_DEFS[Math.floor(Math.random() * SET_DEFS.length)].id : null,
         price: Math.max(15, Math.round(tpl.price * rarityInfo.mult * stageMult)),
         count: 1
@@ -6253,7 +6252,14 @@ function addItemToBag(item) {
     if (!item) return;
     if (item.type === 'material') { const ex = game.bag.find(it => it && it.type === 'material' && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
     if (item.type === 'title') { game.title = item.titleId; addText(p.x, p.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
-    if (item.type === 'potion') {
+    if (item.type === 'ticket') {
+        const refund = (p.str||0)+(p.dex||0)+(p.intStat||0)+(p.vit||0)+(p.luk||0);
+        p.str = 0; p.dex = 0; p.intStat = 0; p.vit = 0; p.luk = 0;
+        p.statPoints += refund;
+        item.count--; if (item.count <= 0) game.bag.splice(idx, 1);
+        addText(p.x, p.y - 60, `🎫 스탯 초기화! 포인트 ${refund} 반환`, '#fde047');
+        playSound('levelup'); saveGame(false);
+    } else if (item.type === 'potion') {
         const existing = game.bag.find(it =>
             it && it.type === 'potion' &&
             it.id === item.id &&
@@ -6337,11 +6343,11 @@ function useBagItem(idx) {
     } else if (item.type === 'equip') {
         const slot = item.slot;
         const prev = game.equipment[slot];
-        game.equipment[slot] = { id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', setId: item.setId || null, bonus: item.bonus || null, specials: item.specials || [], price: item.price || 0, slot, atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0 };
-        if (item.hp) { p.maxHp += item.hp; p.hp = Math.min(p.maxHp, p.hp + item.hp); }
+        game.equipment[slot] = { id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', setId: item.setId || null, bonus: item.bonus || null, specials: item.specials || [], price: item.price || 0, slot, atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0, mp: item.mp || 0 };
+        if (item.hp) { p.maxHp += item.hp; p.hp = Math.min(p.maxHp, p.hp + item.hp); } if (item.mp) { p.maxMp += item.mp; p.mp = Math.min(p.maxMp, p.mp + item.mp); }
         game.bag.splice(idx, 1);
         if (prev && prev.id) {
-            if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp);
+            if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp); if (prev.mp) p.maxMp = Math.max(20, p.maxMp - prev.mp);
             addItemToBag({ ...prev, type: 'equip', count: 1 });
         }
         playSound('coin');
@@ -6355,7 +6361,7 @@ function unequipSlot(slotKey) {
     const item = eq[slotKey];
     if (!item || !item.id) return;
     const p = game.player;
-    if (item.hp) p.maxHp = Math.max(50, p.maxHp - item.hp);
+    if (item.hp) p.maxHp = Math.max(50, p.maxHp - item.hp); if (item.mp) p.maxMp = Math.max(20, p.maxMp - item.mp);
     addItemToBag({ ...item, type: 'equip', count: 1 });
     eq[slotKey] = { id: null, name: '비어 있음', rarity: 'common', atk: 0, def: 0, hp: 0, slot: item.slot || slotKey };
     refreshGrantedSkills(); renderQuickSlots();
@@ -6421,11 +6427,11 @@ function equipFromEquipWindow(idx, slotKey) {
     const item = game.bag[idx]; if (!item) return;
     const p = game.player;
     const prev = game.equipment[slotKey];
-    game.equipment[slotKey] = { id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', setId: item.setId || null, bonus: item.bonus || null, specials: item.specials || [], price: item.price || 0, slot: item.slot, atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0 };
-    if (item.hp) { p.maxHp += item.hp; p.hp = Math.min(p.maxHp, p.hp + item.hp); }
+    game.equipment[slotKey] = { id: item.id, name: item.name, rarity: item.rarity || 'common', trait: item.trait || '', setId: item.setId || null, bonus: item.bonus || null, specials: item.specials || [], price: item.price || 0, slot: item.slot, atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0, mp: item.mp || 0 };
+    if (item.hp) { p.maxHp += item.hp; p.hp = Math.min(p.maxHp, p.hp + item.hp); } if (item.mp) { p.maxMp += item.mp; p.mp = Math.min(p.maxMp, p.mp + item.mp); }
     game.bag.splice(idx, 1);
     if (prev && prev.id) {
-        if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp);
+        if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp); if (prev.mp) p.maxMp = Math.max(20, p.maxMp - prev.mp);
         addItemToBag({ ...prev, type: 'equip', count: 1 });
     }
     playSound('heal'); saveGame(); renderModal(); renderQuickSlots();
@@ -6451,7 +6457,7 @@ function bagCompareBadge(it) {
 
 function renderEquipBagBody(mode) {
     syncTitlesToBag();
-    [...Object.values(game.equipment||{}), ...(game.bag||[])].forEach(it => { if (it && it.specials) { const tier = LOOT_RARITY_TABLE.findIndex(r => r.rarity === it.rarity); if (tier > 0) it.specials = rollItemSpecials((it.name || '').replace(/ \[(?:ST\.|T)\d+\]$/, ''), tier); if (!it.bonus && it.type === 'equip') it.bonus = rollBonusStats(Math.max(0, tier), Math.pow(2, (it.stage || 1) - 1)); } });
+    [...Object.values(game.equipment||{}), ...(game.bag||[])].forEach(it => { if (it && it.specials) { const tier = LOOT_RARITY_TABLE.findIndex(r => r.rarity === it.rarity); if (tier > 0) it.specials = rollItemSpecials((it.name || '').replace(/ \[(?:ST\.|T)\d+\]$/, ''), tier, it.slot); if (!it.bonus && it.type === 'equip') it.bonus = rollBonusStats(Math.max(0, tier), Math.pow(2, (it.stage || 1) - 1)); } });
     const p = game.player;
     const eq = game.equipment;
     const _curTitle = (TITLE_DEFS.find(t => t.id === game.title) || {}).name || '없음';
@@ -6483,7 +6489,7 @@ function renderEquipBagBody(mode) {
         const sel = eq[game.equipSelected];
         const selHas = Boolean(sel && sel.id);
         const detail = selHas
-            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · DEF +${sel.def||0} · HP +${sel.hp||0}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${sp.label}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${sel.price||0}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="unequipSlot('${game.equipSelected}')">해제</button></div></div>`
+            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · DEF +${sel.def||0} · HP +${sel.hp||0}${sel.mp ? ' · MP +' + sel.mp : ''}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${sp.label}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${sel.price||0}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="unequipSlot('${game.equipSelected}')">해제</button></div></div>`
             : `<div class="inv-detail"><div class="eq-title" style="font-size:15px">${selMeta.label} (비어 있음)</div><div class="eq-sub" style="margin-top:5px">인벤토리에서 ${selMeta.label} 장비를 장착하세요.</div></div>`;
         const cmpBest = bestBagItemForSlot(game.equipSelected);
         let cmpHtml = '';
@@ -6502,7 +6508,7 @@ function renderEquipBagBody(mode) {
 
     const bagCategory = (it) => {
         if (it.type === 'equip') return 'equip';
-        if (it.type === 'potion' || it.type === 'consumable') return 'consumable';
+        if (it.type === 'potion' || it.type === 'consumable' || it.type === 'ticket') return 'consumable';
         if (it.type === 'material') return 'material';
         if (it.type === 'skin' || it.type === 'costume' || it.type === 'appearance') return 'appearance';
         if (it.type === 'title') return 'title';
@@ -6553,7 +6559,7 @@ function renderEquipBagBody(mode) {
         const slotLabel = { weapon: '무기', helm: '투구', armor: '갑옷', gloves: '장갑', boots: '부츠', necklace: '목걸이', ring: '반지', bracelet: '팔찌' }[it.slot] || '';
         const descLines = [];
         if (it.type === 'equip') {
-            descLines.push(`${slotLabel} · ${weaponAtkLabel(it)} · DEF +${it.def || 0} · HP +${it.hp || 0}`);
+            descLines.push(`${slotLabel} · ${weaponAtkLabel(it)} · DEF +${it.def || 0} · HP +${it.hp || 0}${it.mp ? ' · MP +' + it.mp : ''}`);
             descLines.push(`현재 착용: ${cur.name || '없음'} (ATK <span class="${dAtk >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dAtk >= 0 ? '▲' + dAtk : '▼' + Math.abs(dAtk)}</span> · DEF <span class="${dDef >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dDef >= 0 ? '▲' + dDef : '▼' + Math.abs(dDef)}</span> · HP <span class="${dHp >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dHp >= 0 ? '▲' + dHp : '▼' + Math.abs(dHp)}</span>)`);
         } else if (bagCategory(it) === 'consumable') {
             descLines.push(`사용하면 ${it.healHp ? `HP +${it.healHp}` : ''}${it.healHp && it.healMp ? ' · ' : ''}${it.healMp ? `MP +${it.healMp}` : ''} 회복해요.`);
@@ -6693,8 +6699,8 @@ function renderCodexBody() {
                 return lo === hi ? `${formatKoreanNum(lo)}` : `${formatKoreanNum(lo)}~${formatKoreanNum(hi)}`;
             };
             const rows = names.map(([name]) => {
-                const specials = rollItemSpecials(name, gradeIdx).map(sp => sp.label).join('<br>');
-                return `<div class="codex-kv-row"><div style="display:flex;gap:9px;align-items:center">${itemIconByName({ name, slot, rarity: grade.rarity }, 34)}<div><div style="font-weight:900">${name} [T${tierStage}]</div><div class="codex-kv-sub">공격력 ${rng('baseAtk')} · 방어력 ${rng('baseDef')} · 체력 ${rng('baseHp')} · 판매가 ${rng('price')}g</div>${specials ? `<div class="codex-kv-sub" style="color:#b56812;font-weight:800">${specials}</div>` : ''}</div></div></div>`;
+                const specials = rollItemSpecials(name, gradeIdx, slot).map(sp => sp.label).join('<br>');
+                return `<div class="codex-kv-row"><div style="display:flex;gap:9px;align-items:center">${itemIconByName({ name, slot, rarity: grade.rarity }, 34)}<div><div style="font-weight:900">${name} [T${tierStage}]</div><div class="codex-kv-sub">${slot === 'weapon' ? '공격력 ' + rng('baseAtk') : '공격력 0~' + rng('baseAtk').split('~').pop()} · ${['necklace','ring','bracelet'].includes(slot) ? '방어력 0 · 랜덤 스탯(힘/민첩/지능/체력 중) 무조건' : '방어력 ' + rng('baseDef')} · ${['necklace','ring','bracelet'].includes(slot) ? '체력 0~' + formatKoreanNum(Math.round(Math.max(...tpls.map(t=>t.baseHp)) * 0.5 * grade.mult * tierMult)) + ' · 마나 ' + formatKoreanNum(Math.min(5000, Math.round(Math.min(...tpls.map(t=>t.baseHp)) * 1.93 * grade.mult * Math.pow(1.265, tierStage - 1)))) + '~' + formatKoreanNum(Math.min(5000, Math.round(Math.max(...tpls.map(t=>t.baseHp)) * 1.93 * grade.mult * Math.pow(1.265, tierStage - 1)))) : '체력 ' + rng('baseHp')} · 판매가 ${rng('price')}g</div>${specials ? `<div class="codex-kv-sub" style="color:#b56812;font-weight:800">${specials}</div>` : ''}</div></div></div>`;
             }).join('');
             sections += `<div class="codex-card"><div class="codex-sec-title">${slotLabels[slot]} (${names.length}개)</div>${rows}</div>`;
         });
@@ -8941,6 +8947,7 @@ window.addEventListener('popstate', () => {
     d.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(43,33,24,.92);color:#fff;padding:10px 18px;border-radius:999px;font-weight:900;z-index:9999';
     document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
 });
+
 </script>
 </body>
 </html>
