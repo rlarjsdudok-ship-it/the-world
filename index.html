@@ -899,15 +899,27 @@
     <div id="joystick-area">
         <div id="joystick-stick"></div>
     </div>
-    <div id="zoom-controls">
-        <button class="zoom-btn" onclick="setZoom((game.zoom||1)*1.18)" title="줌 인">＋</button>
-        <button class="zoom-btn zoom-reset" onclick="setZoom(1)" title="줌 초기화">⌂</button>
-        <button class="zoom-btn" onclick="setZoom((game.zoom||1)/1.18)" title="줌 아웃">－</button>
-    </div>
     <div id="skill-quickslot"></div>
     <div id="pad-hint">아무 곳이나 길게 누르고 슬라이드해서 이동</div>
 </div>
 
+<script>
+window.addEventListener('error', function(e){
+  var d=document.getElementById('err-box');
+  if(!d){d=document.createElement('div');d.id='err-box';
+    d.style.cssText='position:fixed;inset:auto 12px 12px 12px;z-index:9999;background:#7f1d1d;color:#fff;padding:12px;border-radius:10px;font:13px sans-serif;white-space:pre-wrap';
+    document.body.appendChild(d);}
+  d.textContent='오류: '+(e.message||e.error||'알 수 없음');
+});
+try{localStorage.setItem('__t','1');localStorage.removeItem('__t');}
+catch(err){
+  var mem={};
+  Object.defineProperty(window,'localStorage',{value:{
+    getItem:function(k){return mem[k]||null},
+    setItem:function(k,v){mem[k]=String(v)},
+    removeItem:function(k){delete mem[k]}}});
+}
+</script>
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -3382,13 +3394,16 @@ const activePointers = new Map();
 let pinchStartDist = 0;
 let pinchStartZoom = 1;
 let devDragging = false;
-canvas.addEventListener('pointerdown', e => {
+window.addEventListener('pointerdown', e => {
+    const onGameSurface = e.target === canvas || (e.target && e.target.id === 'pad-zone');
+    if (!onGameSurface) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 2) {
         const pts = [...activePointers.values()];
         pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
         pinchStartZoom = game.zoom || 1;
         devDragging = false;
+        if (typeof resetPad === 'function') resetPad();
     } else if (game.devMode && gameStarted) {
         devDragging = true;
         const w = screenToWorld(e.clientX, e.clientY);
@@ -3398,7 +3413,7 @@ canvas.addEventListener('pointerdown', e => {
         game.player.prevY = game.player.y;
     }
 });
-canvas.addEventListener('pointermove', e => {
+window.addEventListener('pointermove', e => {
     if (!activePointers.has(e.pointerId)) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 2 && pinchStartDist > 0) {
@@ -3413,7 +3428,7 @@ canvas.addEventListener('pointermove', e => {
         game.player.prevY = game.player.y;
     }
 });
-['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, e => {
+['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, e => {
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) pinchStartDist = 0;
     if (activePointers.size === 0) devDragging = false;
@@ -5237,6 +5252,7 @@ function resetPad() {
 }
 
 padZone.addEventListener('pointerdown', e => {
+    if (joyActive && e.pointerId !== activePointerId) return;
     if (e.target === prayBtn) return;
     initAudio(); joyActive = true; activePointerId = e.pointerId;
     joyStartX = e.clientX; joyStartY = e.clientY; joyX = 0; joyY = 0;
@@ -5447,7 +5463,6 @@ function drawRemotePlayers() {
 
 function update() {
     game.frame++;
-    if (gameStarted) updateBots();
     const p = game.player;
     const stMove = getCombatStats();
     const moveSpd = p.speed * (1 + (stMove.moveSpeed || 0) / 100);
@@ -6407,7 +6422,6 @@ function draw() {
     });
     ctx.globalAlpha = 1;
     drawSkillEffects();
-    drawBots();
     drawRemotePlayers();
     drawStageAmbient();
 
