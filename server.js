@@ -9,6 +9,7 @@ const GAME_FILE = fs.existsSync(path.join(__dirname, 'game.html'))
     : path.join(__dirname, 'index.html');
 const players = new Map();
 const clients = new Set();
+const takenNames = new Map(); // name -> owner id
 
 function broadcast() {
     const now = Date.now();
@@ -50,6 +51,23 @@ const server = http.createServer((req, res) => {
                 }
             } catch (e) {}
             res.writeHead(204); res.end();
+        });
+    } else if (url === '/name' && req.method === 'POST') {
+        let body = '';
+        req.on('data', c => { body += c; if (body.length > 1024) req.destroy(); });
+        req.on('end', () => {
+            let ok = false;
+            try {
+                const m = JSON.parse(body);
+                const name = String(m.name || '').trim().slice(0, 16);
+                const id = String(m.id || '').slice(0, 40);
+                if (name && id) {
+                    const owner = takenNames.get(name);
+                    if (!owner || owner === id) { takenNames.set(name, id); ok = true; }
+                }
+            } catch (e) {}
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok }));
         });
     } else if (url === '/chat' && req.method === 'POST') {
         let body = '';
