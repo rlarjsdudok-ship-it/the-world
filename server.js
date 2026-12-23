@@ -10,6 +10,11 @@ const GAME_FILE = fs.existsSync(path.join(__dirname, 'game.html'))
 const players = new Map();
 const clients = new Set();
 const takenNames = new Map(); // name -> owner id
+// 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
+const FARM_CROP_GROW = { carrot:1, tomato:2, corn:3, pumpkin:5, strawberry:8, watermelon:12 };
+const farmPlots = Array.from({ length: 20 }, () => null);
+function farmClean() { const now = Date.now(); for (let i = 0; i < farmPlots.length; i++) if (farmPlots[i] && farmPlots[i].rentUntil < now) farmPlots[i] = null; }
+function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random() * 100; for (let i = 0; i < 7; i++) { r -= w[i]; if (r <= 0) return i; } return 0; }
 
 function broadcast() {
     const now = Date.now();
@@ -83,6 +88,45 @@ const server = http.createServer((req, res) => {
                 }
             } catch (e) {}
             res.writeHead(204); res.end();
+        });
+    } else if (url === '/farm' && req.method === 'GET') {
+        farmClean();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ plots: farmPlots }));
+    } else if (url === '/farm' && req.method === 'POST') {
+        let body = '';
+        req.on('data', c => { body += c; if (body.length > 2048) req.destroy(); });
+        req.on('end', () => {
+            farmClean();
+            let out = { ok: false, msg: '잘못된 요청' };
+            try {
+                const m = JSON.parse(body);
+                const idx = Math.floor(+m.plot), id = String(m.id || '').slice(0, 40), name = String(m.name || '플레이어').slice(0, 16);
+                const pl = farmPlots[idx];
+                if (idx >= 0 && idx < 20 && id) {
+                    if (m.action === 'claim') {
+                        if (pl) out = { ok: false, msg: '이미 다른 사람이 대여한 텃밭이에요' };
+                        else if (farmPlots.filter(x => x && x.ownerId === id).length >= 3) out = { ok: false, msg: '텃밭은 최대 3개까지 대여할 수 있어요' };
+                        else { farmPlots[idx] = { ownerId: id, ownerName: name, rentUntil: Date.now() + 7 * 24 * 3600 * 1000, crop: null, readyAt: 0 }; out = { ok: true }; }
+                    } else if (m.action === 'plant') {
+                        if (!pl || pl.ownerId !== id) out = { ok: false, msg: '내 텃밭이 아니에요' };
+                        else if (pl.crop) out = { ok: false, msg: '이미 작물이 자라고 있어요' };
+                        else if (!FARM_CROP_GROW[m.crop]) out = { ok: false, msg: '씨앗이 없어요' };
+                        else { pl.crop = m.crop; pl.readyAt = Date.now() + FARM_CROP_GROW[m.crop] * 60000; out = { ok: true }; }
+                    } else if (m.action === 'harvest') {
+                        if (!pl || pl.ownerId !== id) out = { ok: false, msg: '내 텃밭이 아니에요' };
+                        else if (!pl.crop) out = { ok: false, msg: '심은 작물이 없어요' };
+                        else if (Date.now() < pl.readyAt) out = { ok: false, msg: '아직 다 자라지 않았어요' };
+                        else { const crop = pl.crop; pl.crop = null; pl.readyAt = 0; out = { ok: true, crop, grade: rollCropGrade() }; }
+                    } else if (m.action === 'release') {
+                        if (!pl || pl.ownerId !== id) out = { ok: false, msg: '내 텃밭이 아니에요' };
+                        else { farmPlots[idx] = null; out = { ok: true }; }
+                    }
+                }
+            } catch (e) {}
+            out.plots = farmPlots;
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(out));
         });
     } else if (url === '/events') {
         res.writeHead(200, {
