@@ -884,6 +884,11 @@
         #chat-row { display:flex; gap:6px; }
         #chat-input { flex:1; min-width:0; height:38px; border-radius:12px; border:1.5px solid #e7dcc6; background:rgba(255,253,248,.95); padding:0 10px; font-size:14px; font-weight:700; color:#2b2118; outline:none; }
         #chat-send { height:38px; padding:0 14px; border:none; border-radius:12px; background:#f0a13c; color:#2b2118; font-weight:900; font-size:14px; }
+
+        #chat-toggle { position:absolute; left:10px; bottom:calc(150px + env(safe-area-inset-bottom,0px)); z-index:27; width:52px; height:52px; border-radius:16px; border:1.5px solid #e7dcc6; background:rgba(255,253,248,.95); font-size:24px; box-shadow:0 4px 12px rgba(60,40,20,.25); }
+        #chat-badge { position:absolute; top:-5px; right:-5px; min-width:20px; height:20px; padding:0 5px; border-radius:999px; background:#ef4444; color:#fff; border:1.5px solid #fff; font-size:11px; font-weight:900; display:none; align-items:center; justify-content:center; }
+        #chat-box { display:none; bottom:calc(210px + env(safe-area-inset-bottom,0px)) !important; background:rgba(248,241,228,.96); border:1.5px solid #e7dcc6; border-radius:16px; padding:10px; box-shadow:0 8px 24px rgba(60,40,20,.3); }
+        #chat-log { pointer-events:auto !important; max-height:180px !important; }
     </style>
 </head>
 <body>
@@ -963,6 +968,7 @@
     <div id="joystick-area">
         <div id="joystick-stick"></div>
     </div>
+    <button id="chat-toggle" onclick="toggleChat()">💬<span id="chat-badge">0</span></button>
     <div id="chat-box">
         <div id="chat-log"></div>
         <div id="chat-row">
@@ -5683,6 +5689,25 @@ function addChatMsg(name, text, id) {
         log.scrollTop = log.scrollHeight;
     }
     if (id) game.chatBubbles[id] = { text, until: Date.now() + 4000 };
+    if (!chatOpen && id !== MULTI_ID) {
+        chatUnread++;
+        const badge = document.getElementById('chat-badge');
+        badge.textContent = chatUnread > 99 ? '99+' : chatUnread;
+        badge.style.display = 'flex';
+    }
+}
+
+let chatOpen = false, chatUnread = 0;
+function toggleChat() {
+    chatOpen = !chatOpen;
+    document.getElementById('chat-box').style.display = chatOpen ? 'block' : 'none';
+    if (chatOpen) {
+        chatUnread = 0;
+        const badge = document.getElementById('chat-badge');
+        badge.style.display = 'none';
+        const log = document.getElementById('chat-log');
+        log.scrollTop = log.scrollHeight;
+    }
 }
 function sendChat() {
     const input = document.getElementById('chat-input');
