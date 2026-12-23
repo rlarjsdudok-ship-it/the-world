@@ -909,23 +909,6 @@
 </div>
 
 <script>
-window.addEventListener('error', function(e){
-  var d=document.getElementById('err-box');
-  if(!d){d=document.createElement('div');d.id='err-box';
-    d.style.cssText='position:fixed;inset:auto 12px 12px 12px;z-index:9999;background:#7f1d1d;color:#fff;padding:12px;border-radius:10px;font:13px sans-serif;white-space:pre-wrap';
-    document.body.appendChild(d);}
-  d.textContent='오류: '+(e.message||e.error||'알 수 없음');
-});
-try{localStorage.setItem('__t','1');localStorage.removeItem('__t');}
-catch(err){
-  var mem={};
-  Object.defineProperty(window,'localStorage',{value:{
-    getItem:function(k){return mem[k]||null},
-    setItem:function(k,v){mem[k]=String(v)},
-    removeItem:function(k){delete mem[k]}}});
-}
-</script>
-<script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const prayBtn = document.getElementById('pray-btn');
@@ -5326,7 +5309,7 @@ function updateBots() {
         let target = null;
         if (bot.state === 'hunt') {
             let best = 1e9;
-            game.monsters.forEach(m => {
+            game.golems.forEach(m => {
                 if (m.hp <= 0) return;
                 const d = Math.hypot(m.x - bot.x, m.y - bot.y);
                 if (d < best) { best = d; target = m; }
