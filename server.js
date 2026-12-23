@@ -1,12 +1,14 @@
-// 더월드 멀티플레이 서버 - 설치 없이 node server.js 로 실행
+// 더월드 멀티플레이 서버 - game.html이 없으면 index.html을 게임으로 사용
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const GAME_FILE = path.join(__dirname, 'game.html');
-const players = new Map(); // id -> {state, lastSeen}
-const clients = new Set(); // SSE 응답들
+const GAME_FILE = fs.existsSync(path.join(__dirname, 'game.html'))
+    ? path.join(__dirname, 'game.html')
+    : path.join(__dirname, 'index.html');
+const players = new Map();
+const clients = new Set();
 
 function broadcast() {
     const now = Date.now();
@@ -18,13 +20,14 @@ function broadcast() {
 setInterval(broadcast, 120);
 
 const server = http.createServer((req, res) => {
-    if (req.url === '/' || req.url === '/game.html') {
+    const url = req.url.split('?')[0];
+    if (url === '/' || url === '/game.html' || url === '/index.html') {
         fs.readFile(GAME_FILE, (err, buf) => {
-            if (err) { res.writeHead(500); return res.end('game.html 없음'); }
+            if (err) { res.writeHead(500); return res.end('game.html/index.html 없음'); }
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(buf);
         });
-    } else if (req.url === '/state' && req.method === 'POST') {
+    } else if (url === '/state' && req.method === 'POST') {
         let body = '';
         req.on('data', c => { body += c; if (body.length > 4096) req.destroy(); });
         req.on('end', () => {
@@ -48,7 +51,7 @@ const server = http.createServer((req, res) => {
             } catch (e) {}
             res.writeHead(204); res.end();
         });
-    } else if (req.url === '/events') {
+    } else if (url === '/events') {
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',
@@ -61,7 +64,4 @@ const server = http.createServer((req, res) => {
         res.writeHead(404); res.end();
     }
 });
-server.listen(PORT, () => {
-    console.log(`더월드 멀티 서버 실행 중: http://localhost:${PORT}`);
-    console.log('같은 와이파이의 다른 기기에서는 이 컴퓨터의 IP 주소로 접속하세요. 예: http://192.168.0.10:' + PORT);
-});
+server.listen(PORT, () => console.log(`더월드 멀티 서버 실행 중: http://localhost:${PORT}`));
