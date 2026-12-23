@@ -51,6 +51,21 @@ const server = http.createServer((req, res) => {
             } catch (e) {}
             res.writeHead(204); res.end();
         });
+    } else if (url === '/chat' && req.method === 'POST') {
+        let body = '';
+        req.on('data', c => { body += c; if (body.length > 2048) req.destroy(); });
+        req.on('end', () => {
+            try {
+                const m = JSON.parse(body);
+                const text = String(m.text || '').trim().slice(0, 80);
+                if (text) {
+                    const msg = { id: String(m.id || '').slice(0, 40), name: String(m.name || '플레이어').slice(0, 16), text };
+                    const data = `event: chat\ndata: ${JSON.stringify(msg)}\n\n`;
+                    for (const res of clients) res.write(data);
+                }
+            } catch (e) {}
+            res.writeHead(204); res.end();
+        });
     } else if (url === '/events') {
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
