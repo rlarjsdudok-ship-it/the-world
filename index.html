@@ -972,8 +972,8 @@
                 <button class="tool-popover-item" data-tab="pet" role="menuitem">🐾 펫</button>
                 <button class="tool-popover-item" data-tab="quest" role="menuitem">📜 퀘스트</button>
                 <button class="tool-popover-item" data-tab="shop" role="menuitem">🛒 상점</button>
-                <button class="tool-popover-item" data-tab="title" role="menuitem">🏅 칭호</button>
-                                <button class="tool-popover-item" id="dev-mode-btn" style="display:none" role="menuitem" onclick="toggleDevMode()">🛠 개발자모드 OFF</button>
+                
+                                
                 <div id="dev-menu-items">
                     <div class="dev-menu-label">개발자 메뉴</div>
                     <button class="tool-popover-item dev-menu-item" data-dev-section="character" role="menuitem" onclick="openDevMenu('character')">👤 캐릭터 선택</button>
@@ -2809,7 +2809,7 @@ function syncOperatorButton() {
     const b = document.getElementById('dev-mode-btn');
     if (b) b.style.display = (isOperatorChar() || game.devMode) ? '' : 'none';
 }
-setInterval(syncOperatorButton, 1000);
+
 function toggleDevMode() {
     if (!game.devMode && localStorage.getItem('the_world_dev_owner') !== '1') {
         const pw = prompt('개발자모드는 주인만 사용할 수 있어요. 비밀번호를 입력하세요');
@@ -2819,7 +2819,6 @@ function toggleDevMode() {
     game.devMode = !game.devMode;
     if (game.devMode) {
         // 툴바를 열어둔 채 개발자 메뉴 항목들을 보여준다
-        const _dbtn = document.getElementById('dev-mode-btn'); if (_dbtn) _dbtn.style.display = '';
         toolbarPopover?.classList.add('open');
         toolbarToggleBtn?.setAttribute('aria-expanded', 'true');
         addText(game.player.x, game.player.y - 74, '🛠 개발자모드 ON', '#fbbf24');
@@ -4385,6 +4384,7 @@ function getCombatStats() {
         p._hpPctApplied = hpPctBonus;
     }
     p._baseMaxHp = p.maxHp - (p._hpPctApplied || 0);
+    if (!(p.maxHp >= 50)) { p.maxHp = 90 + (p.level - 1) * 18; p.hp = p.maxHp; p._hpPctApplied = 0; p._baseMaxHp = p.maxHp; }
     const dropRate = 5;
     const moveBonus = 0;
     const atkSpdBonus = 0;
@@ -4508,6 +4508,19 @@ const TITLE_DEFS = [
     { id: 't_lv150', name: '👑 전설의 영웅', check: () => game.player.level >= 150 },
     { id: 't_quest', name: '📜 퀘스트 마스터', check: () => QUEST_DEFS.filter(q => questState(q.id).claimed).length >= 10 }
 ];
+
+['슬라임킹','이슬여왕','고목왕','안개군주','협곡거인','서리용왕','폐허의 왕','용암군주','심연군주','성소 수호자','정령왕'].forEach((bn, i) => {
+    TITLE_DEFS.push({ id: 't_boss' + (i + 1), name: '🏆 ' + bn + ' 토벌자', check: () => questState('q' + (i + 1) + '_boss').claimed });
+});
+
+function syncTitlesToBag() {
+    TITLE_DEFS.forEach(t => {
+        if (t.check() && !game.bag.some(it => it.type === 'title' && it.titleId === t.id)) {
+            game.bag.push({ id: t.id, titleId: t.id, type: 'title', category: 'title', name: t.name, rarity: 'legend', price: 0, count: 1 });
+            addText(game.player.x, game.player.y - 90, '🏅 칭호 획득: ' + t.name, '#f59e0b');
+        }
+    });
+}
 function setTitle(id) { game.title = id; saveGame(false); renderModal(); }
 function renderTitleBody() {
     let html = `<div class="ref-sub">업적을 달성하면 칭호를 달 수 있어요. 이름 위에 표시돼요.</div>`;
@@ -4596,10 +4609,10 @@ function questMaterial(item) {
 // ===== 퀘스트 =====
 const QUEST_DEFS = [];
 for (let st = 1; st <= 11; st++) {
-    QUEST_DEFS.push({ id: `q${st}_normal`, stage: st, type: 'normal', goal: 100, title: `ST.${st} 몬스터 100마리 처치`, rewardTier: 1, rewardLabel: '고급 이상 장비 + 골드 많이' });
-    QUEST_DEFS.push({ id: `q${st}_elite`, stage: st, type: 'elite', goal: 10, title: `ST.${st} 정예 몬스터 10마리 처치`, rewardTier: 2, rewardLabel: '희귀 이상 장비 + 골드 많이' });
-    QUEST_DEFS.push({ id: `q${st}_material`, stage: st, type: 'material', goal: 50, title: `ST.${st} 재료 50개 모으기`, rewardTier: 1, rewardLabel: '고급 이상 장비 + 골드 많이' });
-    QUEST_DEFS.push({ id: `q${st}_boss`, stage: st, type: 'boss', goal: 3, title: `ST.${st} 보스 3번 처치`, rewardTier: 3, rewardLabel: '영웅 이상 장비 (세트 15%) + 골드 많이' });
+    QUEST_DEFS.push({ id: `q${st}_normal`, stage: st, type: 'normal', goal: 10000, title: `ST.${st} 몬스터 10000마리 처치`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_elite`, stage: st, type: 'elite', goal: 1000, title: `ST.${st} 정예 몬스터 1000마리 처치`, rewardTier: 4, rewardLabel: '전설 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_material`, stage: st, type: 'material', goal: 5000, title: `ST.${st} 재료 5000개 모으기`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_boss`, stage: st, type: 'boss', goal: 300, title: `ST.${st} 보스 300번 처치`, rewardTier: 5, rewardLabel: '고대 이상 장비 (세트 확정) + 칭호 + 골드 엄청 많이' });
 }
 function questState(id) {
     if (!game.quests) game.quests = {};
@@ -4642,7 +4655,7 @@ function makeQuestRewardItem(q) {
         trait: tpl.trait,
         specials: rollItemSpecials(name, tierIdx),
         bonus: rollBonusStats(tierIdx, stageMult),
-        setId: (q.type === 'boss' && Math.random() < 0.15) ? SET_DEFS[Math.floor(Math.random() * SET_DEFS.length)].id : null,
+        setId: (q.type === 'boss') ? SET_DEFS[Math.floor(Math.random() * SET_DEFS.length)].id : null,
         price: Math.max(15, Math.round(tpl.price * rarityInfo.mult * stageMult)),
         count: 1
     };
@@ -4655,7 +4668,7 @@ function claimQuest(id) {
     s.claimed = true;
     const item = makeQuestRewardItem(q);
     addItemToBag(item);
-    const gold = 3000 * q.stage * (q.type === 'boss' ? 5 : q.type === 'elite' ? 2 : 1);
+    const gold = 300000 * q.stage * (q.type === 'boss' ? 5 : q.type === 'elite' ? 2 : 1);
     game.gold += gold;
     addText(game.player.x, game.player.y - 84, `🎁 ${item.name} 획득! +${gold}G`, '#f59e0b');
     spawnConfetti(game.player.x, game.player.y - 30, 40, 3);
@@ -6239,6 +6252,7 @@ const quickSlotEl = document.getElementById('skill-quickslot');
 function addItemToBag(item) {
     if (!item) return;
     if (item.type === 'material') { const ex = game.bag.find(it => it && it.type === 'material' && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
+    if (item.type === 'title') { game.title = item.titleId; addText(p.x, p.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
     if (item.type === 'potion') {
         const existing = game.bag.find(it =>
             it && it.type === 'potion' &&
@@ -6436,9 +6450,12 @@ function bagCompareBadge(it) {
 }
 
 function renderEquipBagBody(mode) {
+    syncTitlesToBag();
     [...Object.values(game.equipment||{}), ...(game.bag||[])].forEach(it => { if (it && it.specials) { const tier = LOOT_RARITY_TABLE.findIndex(r => r.rarity === it.rarity); if (tier > 0) it.specials = rollItemSpecials((it.name || '').replace(/ \[(?:ST\.|T)\d+\]$/, ''), tier); if (!it.bonus && it.type === 'equip') it.bonus = rollBonusStats(Math.max(0, tier), Math.pow(2, (it.stage || 1) - 1)); } });
     const p = game.player;
     const eq = game.equipment;
+    const _curTitle = (TITLE_DEFS.find(t => t.id === game.title) || {}).name || '없음';
+    const titleSlotHtml = mode === 'equip' ? `<div class="ref-card" style="display:block;text-align:center;padding:12px;margin-bottom:10px"><div style="font-size:13px;color:#8a6d3b;font-weight:900">🏅 칭호 장착칸</div><div style="font-size:17px;font-weight:900;margin:4px 0">${_curTitle}</div><button class="action-btn" onclick="game.activeUiTab='bag';game.invFilter='title';renderModal()">가방 칭호칸에서 바꾸기</button></div>` : '';
     const tabsHtml = `<div class="inv-tabs"><button class="inv-tab-btn ${mode==='equip'?'active':''}" onclick="game.activeUiTab='equip';renderModal();">⊞ 장비</button><button class="inv-tab-btn ${mode==='bag'?'active':''}" onclick="game.activeUiTab='bag';renderModal();">🎒 인벤토리</button></div>`;
     if (mode === 'equip') {
         const slotMeta = [
@@ -6480,7 +6497,7 @@ function renderEquipBagBody(mode) {
         } else {
             cmpHtml = `<div class="inv-detail" style="margin-top:10px"><div class="eq-sub">🎒 인벤토리에 ${selMeta.label} 장비가 없어요.</div></div>`;
         }
-        return tabsHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${p.name || '모험가'}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${totAtk}</span><span class="eqdoll-stat">🛡 방어 +${totDef}</span><span class="eqdoll-stat">❤ 체력 +${totHp}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>` + detail;
+        return tabsHtml + titleSlotHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${p.name || '모험가'}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${totAtk}</span><span class="eqdoll-stat">🛡 방어 +${totDef}</span><span class="eqdoll-stat">❤ 체력 +${totHp}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>` + detail;
     }
 
     const bagCategory = (it) => {
@@ -6966,7 +6983,7 @@ function renderModal() {
     let body = '';
 
     if (game.activeUiTab === 'dungeonAsk') {
-        body = `<div class="ref-card" style="text-align:center;padding:28px 18px">
+        body = `<div class="ref-card" style="display:block;text-align:center;padding:18px 14px">
             <div style="font-size:44px">🏰</div>
             <div style="font-size:20px;font-weight:900;margin:8px 0">차원이 연결된 던전 동굴</div>
             <div style="font-size:16px;line-height:1.6">던전에 입장할까요?<br>보스를 잡으면 던전이 사라져요.</div>
@@ -6979,10 +6996,10 @@ function renderModal() {
         const _nm = _names[game.talkNpcIdx || 0];
         const _lines = ['안녕하세요, 모험가님! 저는 ' + _nm + '예요.', ...THEME_NPC_LINES, '퀘스트 창에서 제 의뢰를 확인할 수 있어요. 잘 부탁해요!'];
         const _li = Math.min(game.talkLine || 0, _lines.length - 1);
-        body = `<div class="ref-card" style="text-align:center;padding:28px 18px">
-            <div style="font-size:44px">💬</div>
-            <div style="font-size:20px;font-weight:900;margin:8px 0">${_nm}</div>
-            <div style="font-size:16px;line-height:1.6;min-height:52px">${_lines[_li]}</div>
+        body = `<div class="ref-card" style="display:block;text-align:center;padding:18px 14px">
+            <div style="font-size:30px">💬</div>
+            <div style="font-size:17px;font-weight:900;margin:6px 0">${_nm}</div>
+            <div style="font-size:14px;line-height:1.55;min-height:44px">${_lines[_li]}</div>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
             ${_li < _lines.length - 1 ? '<button class="action-btn skill" onclick="nextNpcLine()">다음 ▶</button>' : ''}
             <button class="action-btn" onclick="game.activeUiTab='quest';renderModal()">📜 퀘스트 보기</button>
@@ -7067,7 +7084,7 @@ function renderModal() {
         }).join('');
     }
 
-    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴' };
+    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', npc: '💬 대화', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴' };
     modalPanel.innerHTML = `<div class="modal-head"><span class="modal-title">${titles[game.activeUiTab]}</span><button class="modal-close" onclick="game.activeUiTab=null;menuBtns.forEach(b=>b.classList.remove('active'));renderModal();syncMenuActiveStates();">닫기</button></div>${body}`;
     if (game.activeUiTab === 'job' || game.activeUiTab === 'dev' || game.activeUiTab === 'equip') hydrateJobPreviewCanvases();
 }
@@ -7340,7 +7357,7 @@ function sendChat() {
     const text = (input.value || '').trim().slice(0, 80);
     if (!text) return;
     input.value = '';
-    if (text.startsWith('/')) { if (text === '/개발자모드') toggleDevMode(); else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); input.blur(); return; }
+    if (text.startsWith('/')) { if (text === '/개발자모드') toggleDevMode(); else if (text === '/개발자모드off' || text === '/off') { if (game.devMode) toggleDevMode(); } else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); input.blur(); return; }
     const name = game.player.name || '플레이어';
     addChatMsg(name, text, MULTI_ID);
     if (location.protocol.startsWith('http')) {
@@ -8910,6 +8927,20 @@ function drawTitleScene() {
 
 function loop() { if (!gameStarted) drawTitleScene(); else { update(); draw(); } requestAnimationFrame(loop); }
 loop();
+
+// 뒤로가기 한 번은 막고, 두 번 눌러야 나가기
+for (let _i = 0; _i < 3; _i++) history.pushState(null, '', location.href);
+let _backAt = 0;
+window.addEventListener('popstate', () => {
+    const now = Date.now();
+    if (now - _backAt < 2000) { _backAt = 0; history.go(-3); return; }
+    _backAt = now;
+    history.pushState(null, '', location.href);
+    const d = document.createElement('div');
+    d.textContent = '한 번 더 누르면 나가요';
+    d.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(43,33,24,.92);color:#fff;padding:10px 18px;border-radius:999px;font-weight:900;z-index:9999';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
+});
 </script>
 </body>
 </html>
