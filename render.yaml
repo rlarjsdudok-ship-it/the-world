@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: the-world
+    env: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js

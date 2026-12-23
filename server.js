@@ -1,0 +1,67 @@
+// 더월드 멀티플레이 서버 - 설치 없이 node server.js 로 실행
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = process.env.PORT || 3000;
+const GAME_FILE = path.join(__dirname, 'game.html');
+const players = new Map(); // id -> {state, lastSeen}
+const clients = new Set(); // SSE 응답들
+
+function broadcast() {
+    const now = Date.now();
+    for (const [id, p] of players) if (now - p.lastSeen > 5000) players.delete(id);
+    const list = [...players.values()].map(p => p.state);
+    const data = `data: ${JSON.stringify(list)}\n\n`;
+    for (const res of clients) res.write(data);
+}
+setInterval(broadcast, 120);
+
+const server = http.createServer((req, res) => {
+    if (req.url === '/' || req.url === '/game.html') {
+        fs.readFile(GAME_FILE, (err, buf) => {
+            if (err) { res.writeHead(500); return res.end('game.html 없음'); }
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.end(buf);
+        });
+    } else if (req.url === '/state' && req.method === 'POST') {
+        let body = '';
+        req.on('data', c => { body += c; if (body.length > 4096) req.destroy(); });
+        req.on('end', () => {
+            try {
+                const s = JSON.parse(body);
+                if (s && typeof s.id === 'string') {
+                    players.set(s.id, {
+                        lastSeen: Date.now(),
+                        state: {
+                            id: s.id.slice(0, 40),
+                            name: String(s.name || '플레이어').slice(0, 16),
+                            job: String(s.job || '노비스').slice(0, 12),
+                            level: Math.max(1, Math.min(999, +s.level || 1)),
+                            stage: Math.max(1, Math.min(10, +s.stage || 1)),
+                            x: +s.x || 0, y: +s.y || 0,
+                            dir: ['up', 'down', 'left', 'right'].includes(s.dir) ? s.dir : 'down',
+                            moving: !!s.moving, attacking: !!s.attacking
+                        }
+                    });
+                }
+            } catch (e) {}
+            res.writeHead(204); res.end();
+        });
+    } else if (req.url === '/events') {
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive'
+        });
+        res.write('retry: 2000\n\n');
+        clients.add(res);
+        req.on('close', () => clients.delete(res));
+    } else {
+        res.writeHead(404); res.end();
+    }
+});
+server.listen(PORT, () => {
+    console.log(`더월드 멀티 서버 실행 중: http://localhost:${PORT}`);
+    console.log('같은 와이파이의 다른 기기에서는 이 컴퓨터의 IP 주소로 접속하세요. 예: http://192.168.0.10:' + PORT);
+});
