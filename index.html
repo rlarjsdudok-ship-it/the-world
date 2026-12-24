@@ -931,6 +931,7 @@
         button { text-shadow: 1px 1px 0 rgba(59,36,18,.35); }
         #joystick-area, #joystick-stick { border-radius: 50% !important; }
     </style>
+<style>#chat-box{width:min(330px,calc(100vw - 20px)) !important;touch-action:manipulation}#chat-input{user-select:text !important;-webkit-user-select:text !important;touch-action:manipulation}#chat-send{touch-action:manipulation;min-height:42px}</style>
 </head>
 <body>
 <div id="game-container">
@@ -1046,7 +1047,7 @@
     <div id="chat-box">
         <div id="chat-log"></div>
         <div id="chat-row">
-            <input id="chat-input" maxlength="80" placeholder="채팅 입력..." autocomplete="off">
+            <input id="chat-input" type="text" maxlength="80" placeholder="채팅 입력..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="text">
             <button id="chat-send" onclick="sendChat()">전송</button>
         </div>
     </div>
@@ -1148,7 +1149,7 @@ function playAttackSound(kind) {
         const f = audioCtx.createBiquadFilter(); f.type = type || 'bandpass'; f.Q.value = 1.1;
         f.frequency.setValueAtTime(f0, t);
         f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-        const g = audioCtx.createGain(); g.gain.value = vol;
+        const g = audioCtx.createGain(); g.gain.value = vol * (window._sfxVol ?? 1);
         src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(t);
     };
     const tone = (type, f0, f1, vol, dur, delay) => {
@@ -1157,7 +1158,7 @@ function playAttackSound(kind) {
         o.frequency.setValueAtTime(f0, t + (delay || 0));
         o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + (delay || 0) + dur);
         g.gain.setValueAtTime(0.0, t + (delay || 0));
-        g.gain.linearRampToValueAtTime(vol, t + (delay || 0) + 0.02);
+        g.gain.linearRampToValueAtTime(vol * (window._sfxVol ?? 1), t + (delay || 0) + 0.02);
         g.gain.exponentialRampToValueAtTime(0.01, t + (delay || 0) + dur);
         o.connect(g); g.connect(audioCtx.destination);
         o.start(t + (delay || 0)); o.stop(t + (delay || 0) + dur + 0.02);
@@ -2178,7 +2179,7 @@ for (let st = 12; st <= 30; st++) {
         hpMult: prev.hpMult * 4.8, atkMult: prev.atkMult * 2.7, defMult: prev.defMult * 3.2,
         expMult: prev.expMult * 3.0, goldMult: prev.goldMult * 3.0, rarities: ['ancient', 'mythic'] });
 }
-const STAGE_CLUES = { 2:'이슬 언덕의 이슬은, 누군가 우는 것처럼 떨어진다.', 3:'고목 숲길의 나무들이 옛날 얘기를 속삭인다.', 4:'안개 계곡의 NPC가 아까 한 말을 똑같이 반복했다.', 5:'균열 협곡 땅 밑에서 심장 소리가 들린다.', 6:'서리 설원 아래에서 무언가 잠들어 있는 것 같다.', 7:'잿빛 폐허의 마을이, 지금 사는 마을과 똑같이 생겼다.', 8:'용암 분지의 불은 꺼지지 않는다. 누군가의 심장처럼.', 9:'심연 관문에서 누군가 "또 왔구나"라고 했다.', 10:'신화 성소의 빛은 회복의샘과 같은 빛이다.', 11:'정령계에서 알게 됐다. 세계는 이미 한 번 멸망했었다.', 12:'봉인석에 새겨진 이름이, 어제와 다르다.', 13:'죽은 신의 정원에서 꽃이 피어 있다. 누가 가꾸는 걸까.', 14:'그림자 해안의 그림자는 해가 없어도 생긴다.', 15:'시간의 폐허에서는 같은 종소리가 두 번 울린다.', 16:'달빛 무덤에 엘라의 이름이 새겨져 있다. 아직 살아 있는데.', 17:'균열의 심장이 뛰는 소리가, 내 심장과 같다.', 18:'신들의 전장에는 신의 무기가 아니라 신의 그림자가 떨어져 있다.', 19:'봉인석 평원의 봉인은 안에서부터 금이 가 있다.', 20:'끝없는 계단을 오르면, 아래에서 누군가 따라온다.', 21:'창조의 문턱에서는 아무 소리도 들리지 않는다. 누군가 지켜보고 있다.' };
+const STAGE_CLUES = { 2:'이슬 언덕의 이슬은, 누군가 우는 것처럼 떨어진다.', 3:'고목 숲길의 나무들이 옛날 얘기를 속삭인다.', 4:'안개 계곡의 NPC가 아까 한 말을 똑같이 반복했다.', 5:'균열 협곡 땅 밑에서 심장 소리가 들린다.', 6:'서리 설원 아래에서 무언가 잠들어 있는 것 같다.', 7:'잿빛 폐허의 마을이, 지금 사는 마을과 똑같이 생겼다.', 8:'용암 분지의 불은 꺼지지 않는다. 누군가의 심장처럼.', 9:'심연 관문에서 누군가 "또 왔구나"라고 했다.', 10:'신화 성소의 빛은 회복의샘과 같은 빛이다.', 11:'정령계에서 알게 됐다. 세계는 이미 한 번 멸망했었다.', 12:'봉인석에 새겨진 이름이, 어제와 다르다.', 13:'죽은 신의 정원에서 꽃이 피어 있다. 누가 가꾸는 걸까.', 14:'그림자 해안의 그림자는 해가 없어도 생긴다.', 15:'시간의 폐허에서는 같은 종소리가 두 번 울린다.', 16:'달빛 무덤에 엘라의 이름이 새겨져 있다. 아직 살아 있는데.', 17:'균열의 심장이 뛰는 소리가, 내 심장과 같다.', 18:'신들의 전장에는 신의 무기가 아니라 신의 그림자가 떨어져 있다.', 19:'봉인석 평원의 봉인은 안에서부터 금이 가 있다.', 20:'끝없는 계단을 오르면, 아래에서 누군가 따라온다.', 21:'창조의 문턱에서는 아무 소리도 들리지 않는다. 누군가 지켜보고 있다.', 22:'봉인의 회랑을 다시 걷는데, 발소리가 하나 더 들린다.', 23:'죽은 신의 정원에 어제 없던 꽃이 피어 있다.', 24:'그림자 해안의 물결은 거꾸로 밀려온다.', 25:'시간의 폐허에서 내 이름이 적힌 비석을 봤다. 글씨가 아직 마르지 않았다.', 26:'달빛 무덤의 달은 두 개로 보였다가 하나로 합쳐졌다.', 27:'균열의 심장 소리가 점점 내 심장과 어긋난다.', 28:'신들의 전장에서 누군가 나를 보고 손을 흔든 것 같았다.', 29:'봉인석 평원의 금이 어제보다 넓어졌다. 안에서 무언가 밀고 있다.', 30:'끝없는 계단의 끝에서, 처음 마을의 종소리가 들린다.' };
 
 const STAGE_MONSTER_THEMES = {
     1:  { prefix: '초원',   shape: 'slime',    core: '#86efac', rim: '#15803d', accent: '#fef9c3', bossName: '초원 수호골렘',   bossColor: '#22c55e' },
@@ -2651,7 +2652,7 @@ function applyStageToMonsters() {
         }
         const spec = getMonsterSpec(game.stage, g.zone);
         const themeForName = getStageMonsterTheme(game.stage);
-        g.name = g.elite ? `정예 ${STAGE_ELITE_NAMES[game.stage - 1] || getMonsterSpecies(g).name}` : `${themeForName.prefix} ${getMonsterSpecies(g).name}`;
+        g.name = g.elite ? `정예 ${STAGE_ELITE_NAMES[(game.stage - 1) % 11] || getMonsterSpecies(g).name}` : `${themeForName.prefix} ${getMonsterSpecies(g).name}`;
         g.shape = spec.shape;
         g.coreColor = spec.core;
         g.rimColor = spec.rim;
@@ -2673,7 +2674,7 @@ function applyStageToMonsters() {
         b.def = Math.max(180, Math.round(32 * cfg.defMult * 1.95 * 1.45 * 2.0 * (1 + (game.stage - 1) * 0.15))); // 북쪽 몬스터 방어력의 2배
         b.exp = Math.round((b.baseExp || 260) * cfg.expMult * 2.00);
         b.gold = Math.round((b.baseGold || 120) * cfg.goldMult * 2.00);
-        b.name = STAGE_BOSS_NAMES[game.stage - 1] || theme.bossName;
+        b.name = STAGE_BOSS_NAMES[(game.stage - 1) % 11] || theme.bossName;
         b.bossColor = theme.bossColor;
         b.active = true;
         b.defeated = false;
@@ -3045,9 +3046,12 @@ function resetStatsAndSkillsForJobChange() {
 
     // 전직해도 이전 차수 스킬과 레벨은 그대로 유지
 
-    // Recalculate base HP/MP cleanly from level
-    p.maxHp = 90 + (p.level - 1) * 18;
-    p.maxMp = 50 + (p.level - 1) * 8;
+    // 레벨 기본치 + 스탯 + 장비 체력/마나를 유지한 채 다시 계산
+    const _eqHp = Object.values(game.equipment || {}).reduce((a, it) => a + (it?.hp || 0), 0);
+    const _eqMp = Object.values(game.equipment || {}).reduce((a, it) => a + (it?.mp || 0), 0);
+    p.maxHp = 90 + (p.level - 1) * 18 + (p.vit || 0) * 5 + (p.str || 0) + _eqHp;
+    p.maxMp = 50 + (p.level - 1) * 8 + (p.intStat || 0) * 6 + _eqMp;
+    p._hpPctApplied = 0; p._baseMaxHp = p.maxHp;
     p.hp = p.maxHp;
     p.mp = p.maxMp;
 }
@@ -3622,7 +3626,7 @@ function openWarpGateModal() {
 
 function warpToUnlockedStage(stageNum) {
     ensureUnlockedStages();
-    const clamped = Math.max(1, Math.min(10, Number(stageNum) || 1));
+    const clamped = Math.max(1, Math.min(30, Number(stageNum) || 1));
     if (!game.unlockedStages.includes(clamped)) {
         addText(game.player.x, game.player.y - 68, '아직 개방하지 않은 스테이지입니다', '#f87171');
         return;
@@ -3641,7 +3645,7 @@ function warpToUnlockedStage(stageNum) {
 
 
 function applyTownPosition(stageNum) {
-    const pos = STAGE_TOWN_POS[stageNum] || STAGE_TOWN_POS[1];
+    const pos = STAGE_TOWN_POS[stageNum] || STAGE_TOWN_POS[((stageNum - 1) % 11) + 1];
     CENTER_X = Math.round(WORLD_W * pos[0]);
     CENTER_Y = NORTH_EXT + Math.round(2400 * pos[1]);
     game.goddess.x = CENTER_X + 300; game.goddess.y = CENTER_Y - 300;
@@ -3705,6 +3709,22 @@ function setStage(stageNum, opts = {}) {
     playStageBgm();
 }
 
+function gainExp(amount) {
+    const p = game.player;
+    p.exp += amount;
+    let leveled = false;
+    while (p.exp >= p.nextExp && p.nextExp > 0) {
+        p.level++; p.exp -= p.nextExp; p.nextExp = Math.floor(p.nextExp * 1.35);
+        p.statPoints += 5; p.skillPoints += 1;
+        p.maxHp += 18; p.maxMp += 8; leveled = true;
+    }
+    if (leveled) {
+        p.hp = p.maxHp; p.mp = p.maxMp;
+        playSound('levelup');
+        spawnConfetti(p.x, p.y, 55, 3.2);
+        addText(p.x, p.y - 58, `LEVEL UP! Lv.${p.level}`, '#f39c12');
+    }
+}
 function handleNorthBossDeath() {
     const b = game.northBoss;
     const p = game.player;
@@ -3715,17 +3735,20 @@ function handleNorthBossDeath() {
     p.kills++;
     questKill('boss');
     const exp = Math.round(b.exp * (1 + st.expBonus / 100));
-    p.exp += exp;
+    game.gold += (b.gold || 0);
     playSound('levelup');
     spawnConfetti(b.x, b.y, 65, 3.6);
-    addText(b.x, b.y - 65, `보스 처치! +${exp} EXP`, '#fbbf24');
+    addText(b.x, b.y - 65, `보스 처치! +${exp} EXP +${(b.gold || 0).toLocaleString()}G`, '#fbbf24');
+    gainExp(exp);
     mainQuestDrop({ x: b.x, y: b.y, elite: true });
     spawnGroundLoot(b.x, b.y, 0.60, true);
     spawnGroundLoot(b.x + 24, b.y + 12, 0.60, true);
 
     if (game.dungeon) { game.dungeonPortal = null; game.dungeonNextAt = Date.now() + 3600000; localStorage.setItem('the_world_dungeon_next', String(game.dungeonNextAt)); addText(b.x, b.y - 110, '🏰 던전이 사라졌어요. 1시간 뒤 다시 나타나요', '#a855f7'); setTimeout(() => { if (game.dungeon) exitDungeon(); }, 2500); }
-    game.stagePortal.active = true;
-    addText(CENTER_X, CENTER_Y + 65, '마을에 다음 스테이지 포탈이 열렸습니다!', '#38bdf8');
+    else {
+        game.stagePortal.active = true;
+        addText(CENTER_X, CENTER_Y + 65, '마을에 다음 스테이지 포탈이 열렸습니다!', '#38bdf8');
+    }
     saveGame(false);
 }
 
@@ -3797,9 +3820,9 @@ function stagePotion(kind, stage) {
     const s = stage || game.stage;
     const idx = Math.min(9, Math.max(0, s - 1));
     const t = (kind === 'mp' ? MP_POTIONS : HP_POTIONS)[idx];
-    const mult = s >= 11 ? 1.5 : 1;
+    const mult = s >= 11 ? 1.5 * Math.pow(1.22, s - 11) : 1;
     const heal = Math.round(t[1] * mult);
-    return { id: kind + '_pot_' + (idx + 1), name: s >= 11 ? '정령계 ' + t[0] : t[0], type: 'potion', category: 'consumable',
+    return { id: kind + '_pot_' + s, name: s >= 11 ? getStageConfig(s).name + ' ' + t[0].replace(/^\S+ /, '') : t[0], type: 'potion', category: 'consumable',
         rarity: ['common','uncommon','rare','rare','epic','epic','legendary','legendary','ancient','mythic'][idx],
         healHp: kind === 'hp' ? heal : 0, healMp: kind === 'mp' ? heal : 0, count: 1, price: 100 * s };
 }
@@ -4180,7 +4203,7 @@ function updateGroundDrops() {
         } else {
             d.z = Math.sin(game.frame * 0.08 + d.bobPhase) * 2.5 + 2.5;
         }
-        if (!game.autoHunt && Math.hypot(p.x - d.x, p.y - d.y) <= 38) {
+        if (Math.hypot(p.x - d.x, p.y - d.y) <= 38) {
             addItemToBag(d.item);
             questMaterial(d.item);
             playSound('coin');
@@ -4191,6 +4214,11 @@ function updateGroundDrops() {
     }
 }
 
+function clampEntityToArea(e) {
+    if (game.dungeon) { e.x = Math.max(4040, Math.min(7200, e.x)); e.y = Math.max(4240, Math.min(6500, e.y)); }
+    else if (game.farmMap) { e.x = Math.max(8030, Math.min(9470, e.x)); e.y = Math.max(8040, Math.min(9126, e.y)); }
+    else { e.x = Math.max(40, Math.min(WORLD_W - 40, e.x)); e.y = Math.max(40, Math.min(WORLD_H - 40, e.y)); }
+}
 function getZoneAt(x, y) {
     const dx = x - CENTER_X;
     const dy = y - CENTER_Y;
@@ -4492,6 +4520,7 @@ let pendingCreateSlot = 0;
 let gameStarted = false;
 
 function normalizeName(name) { return (name || '').trim().toLowerCase(); }
+function escHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function getSlotsData() {
     try {
@@ -4536,23 +4565,34 @@ function applySaveDataToGame(data, slotIdx) {
         }
     });
     if (Array.isArray(data.skills)) data.skills.forEach(sk => { if (sk) sk.id = _renameSkillId(sk.id); });
-    game.gold = typeof data.gold === 'number' ? data.gold : 0;
-    if (data.currentZone) game.currentZone = data.currentZone;
-    if (typeof data.stage === 'number') game.stage = Math.max(1, Math.min(30, data.stage));
-    if (Array.isArray(data.unlockedStages)) game.unlockedStages = data.unlockedStages;
-    if (typeof data.autoHunt === 'boolean') game.autoHunt = data.autoHunt;
-    if (typeof data.jobTier === 'number') game.jobTier = Math.max(0, Math.min(3, data.jobTier));
-    if (data.baseJob) game.baseJob = data.baseJob;
-    if (data.invFilter) game.invFilter = data.invFilter;
+    game.gold = Math.max(0, typeof data.gold === 'number' && isFinite(data.gold) ? data.gold : 0);
+    game.currentZone = data.currentZone || 'TOWN';
+    game.stage = Math.max(1, Math.min(30, typeof data.stage === 'number' ? data.stage : 1));
+    game.unlockedStages = Array.isArray(data.unlockedStages) && data.unlockedStages.length ? [...new Set(data.unlockedStages.filter(s => s >= 1 && s <= 30))] : [1];
+    if (!game.unlockedStages.includes(game.stage)) game.unlockedStages.push(game.stage);
+    game.autoHunt = !!data.autoHunt;
+    game.jobTier = Math.max(0, Math.min(3, typeof data.jobTier === 'number' ? data.jobTier : 0));
+    game.baseJob = data.baseJob || '노비스';
+    game.invFilter = data.invFilter || 'equip';
+    game.dungeon = null; game.farmMap = false; game.groundDrops = []; game.effects = []; game.particles = []; game.texts = []; game._pendingHits = [];
+    game.goddessBuff = null; game._talkBubble = null; game._questAsk = null; game.petPos = null; game.activeUiTab = null;
+    applyTownPosition(game.stage);
+    applyStageToMonsters();
     if (data.player) {
         Object.assign(game.player, data.player);
-        game.player.prevX = game.player.x;
-        game.player.prevY = game.player.y;
-        game.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, game.player.x - VIEW_W / 2));
-        game.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, game.player.y - VIEW_H / 2));
+        const _p = game.player;
+        _p.attackTimer = 0; _p.skillTimer = 0; _p.hitTimer = 0; _p.moving = false; _p._nextBasicAttackFrame = 0;
+        _p.maxHp = Math.max(50, _p.maxHp || 90); _p.maxMp = Math.max(20, _p.maxMp || 50);
+        _p.hp = Math.max(1, Math.min(_p.maxHp, _p.hp || _p.maxHp));
+        _p.mp = Math.max(0, Math.min(_p.maxMp, _p.mp ?? _p.maxMp));
+        if (!(_p.x >= 40 && _p.x <= WORLD_W - 40 && _p.y >= 40 && _p.y <= WORLD_H - 40)) { _p.x = CENTER_X; _p.y = CENTER_Y + 20; game.currentZone = 'TOWN'; }
+        _p.prevX = _p.x; _p.prevY = _p.y; _p._px = _p.x; _p._py = _p.y; _p._zoneX = _p.x; _p._zoneY = _p.y; _p._townPrevX = _p.x; _p._townPrevY = _p.y;
+        game.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, _p.x - VIEW_W / 2));
+        game.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, _p.y - VIEW_H / 2));
     }
-    if (data.equipment) game.equipment = { ...game.equipment, ...data.equipment };
-    if (Array.isArray(data.bag)) { game.bag = data.bag.filter(it => !['abyss_boots','abyss_neck','saph_ring','sun_ring','dragon_helm'].includes(it && it.id)); stackBagPotions(); }
+    game.equipment = data.equipment && typeof data.equipment === 'object' ? { weapon:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'weapon'}, helm:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'helm'}, armor:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'armor'}, gloves:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'gloves'}, boots:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'boots'}, necklace:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'necklace'}, ring1:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, ring2:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, ring3:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, bracelet:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'bracelet'}, ...data.equipment } : { weapon:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'weapon'}, helm:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'helm'}, armor:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'armor'}, gloves:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'gloves'}, boots:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'boots'}, necklace:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'necklace'}, ring1:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, ring2:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, ring3:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'ring'}, bracelet:{id:null,name:'비어 있음',rarity:'common',atk:0,def:0,hp:0,slot:'bracelet'} };
+    game.bag = Array.isArray(data.bag) ? data.bag.filter(it => it && !['abyss_boots','abyss_neck','saph_ring','sun_ring','dragon_helm'].includes(it.id)) : [];
+    stackBagPotions();
     game.skillState = (data.skillState && typeof data.skillState === 'object') ? { ...data.skillState } : {};
     game.quickOff = (data.quickOff && typeof data.quickOff === 'object') ? { ...data.quickOff } : {};
         game.pet = (data.pet && data.pet.id) ? data.pet : null;
@@ -4734,7 +4774,7 @@ function renderCharSlots() {
         const lv = s.save?.player?.level || 1;
         const job = s.save?.player?.job || '노비스';
         const gold = s.save?.gold || 0;
-        return `<div class="cs-slot ${idx === activeSlotIndex ? 'selected' : ''}"><div><div class="cs-name">슬롯 ${idx + 1} · ${s.name}</div><div class="cs-meta">${job} Lv.${lv} · 골드 ${gold}g</div></div><div class="cs-btns"><button class="cs-btn play" onclick="enterWithSlot(${idx})">시작</button><button class="cs-btn del" onclick="deleteSlot(${idx})">삭제</button></div></div>`;
+        return `<div class="cs-slot ${idx === activeSlotIndex ? 'selected' : ''}"><div><div class="cs-name">슬롯 ${idx + 1} · ${escHtml(s.name)}</div><div class="cs-meta">${job} Lv.${lv} · 골드 ${gold}g</div></div><div class="cs-btns"><button class="cs-btn play" onclick="enterWithSlot(${idx})">시작</button><button class="cs-btn del" onclick="deleteSlot(${idx})">삭제</button></div></div>`;
     }).join('');
 }
 
@@ -4765,16 +4805,35 @@ async function confirmCreateCharacter() {
         } catch (e) {}
     }
 
+    activeSlotIndex = pendingCreateSlot;
+    game.stage = 1; game.unlockedStages = [1]; game.dungeon = null; game.farmMap = false; game.autoHunt = false;
+    game.groundDrops = []; game.effects = []; game.particles = []; game.texts = []; game._pendingHits = [];
+    game.goddessBuff = null; game._talkBubble = null; game._questAsk = null; game.pet = null; game.pets = {}; game.petPos = null;
+    game.quests = {}; game.daily = null; game.title = null; game.quickOff = {}; game.invFilter = 'equip'; game.activeUiTab = null;
+    game.bag = [];
+    game.equipment = {
+        weapon: { id: 'wood_staff', name: '달빛 스태프', rarity: 'rare', atk: 14, def: 0, hp: 0, trait: '지혜', price: 120, slot: 'weapon' },
+        helm: { id: 'linen_helm', name: '여행자 두건', rarity: 'common', atk: 0, def: 5, hp: 20, trait: '수호', price: 80, slot: 'helm' },
+        armor: { id: 'linen_tunic', name: '여행자 튜닉', rarity: 'common', atk: 0, def: 9, hp: 35, trait: '재생', price: 110, slot: 'armor' },
+        gloves: { id: 'mei_gloves', name: '메이의 장갑', rarity: 'rare', atk: 5, def: 4, hp: 10, trait: '약탈', price: 95, slot: 'gloves' },
+        boots: { id: 'mei_boots', name: '천둥 부츠', rarity: 'rare', atk: 2, def: 6, hp: 25, trait: '순환', price: 105, slot: 'boots' },
+        necklace: { id: 'moon_neck', name: '은사슬 목걸이', rarity: 'epic', atk: 8, def: 4, hp: 15, trait: '지혜', price: 210, slot: 'necklace' },
+        ring1: { id: 'moon_ring', name: '은주 반지', rarity: 'epic', atk: 7, def: 5, hp: 0, trait: '결의', price: 190, slot: 'ring' },
+        ring2: { id: null, name: '비어 있음', rarity: 'common', atk: 0, def: 0, hp: 0, slot: 'ring' },
+        ring3: { id: null, name: '비어 있음', rarity: 'common', atk: 0, def: 0, hp: 0, slot: 'ring' },
+        bracelet: { id: 'mei_pouch', name: '메이의 가죽파우치', rarity: 'rare', atk: 4, def: 3, hp: 12, trait: '재생', price: 140, slot: 'bracelet' }
+    };
+    applyTownPosition(1); applyStageToMonsters();
     const p = game.player;
-    p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y;
+    p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y; p._zoneX = p.x; p._zoneY = p.y;
     p.level = 1; p.hp = 90; p.maxHp = 90; p.mp = 50; p.maxMp = 50;
     p.exp = 0; p.nextExp = 100; p.statPoints = 5; p.skillPoints = 1; p.kills = 0;
     p.str = 0; p.dex = 0; p.intStat = 0; p.luk = 0; p.vit = 0;
+    p.attackTimer = 0; p.skillTimer = 0; p.hitTimer = 0; p.moving = false; p._hpPctApplied = 0; p._baseMaxHp = 90;
     p.job = '노비스'; game.jobTier = 0; game.baseJob = '노비스'; p.name = name;
     game.gold = 0; game.currentZone = 'TOWN';
     game.skillState = {}; game.skills = []; syncJobSkills();
 
-    activeSlotIndex = pendingCreateSlot;
     const slots = getSlotsData();
     slots[activeSlotIndex] = { name, createdAt: Date.now(), save: buildSavePayload() };
     setSlotsData(slots);
@@ -4800,6 +4859,7 @@ function enterWithSlot(slotIdx) {
 
 function deleteSlot(slotIdx) {
     const slots = getSlotsData();
+    if (!slots[slotIdx] || !confirm(slots[slotIdx].name + ' 캐릭터를 정말 삭제할까요? 되돌릴 수 없어요.')) return;
     slots[slotIdx] = null;
     setSlotsData(slots);
     renderCharSlots();
@@ -4807,9 +4867,10 @@ function deleteSlot(slotIdx) {
 
 function buildSavePayload() {
     const p = game.player;
+    const inSubMap = !!(game.dungeon || game.farmMap);
     return {
         gold: game.gold,
-        currentZone: game.currentZone,
+        currentZone: inSubMap ? 'TOWN' : game.currentZone,
         stage: game.stage,
         unlockedStages: game.unlockedStages,
         autoHunt: game.autoHunt,
@@ -4817,7 +4878,7 @@ function buildSavePayload() {
         baseJob: game.baseJob,
         invFilter: game.invFilter,
         player: {
-            x: p.x, y: p.y, level: p.level, hp: p.hp, maxHp: p.maxHp,
+            x: inSubMap ? CENTER_X : p.x, y: inSubMap ? CENTER_Y + 20 : p.y, level: p.level, hp: Math.max(1, p.hp), maxHp: p.maxHp,
             mp: p.mp, maxMp: p.maxMp, exp: p.exp, nextExp: p.nextExp,
             statPoints: p.statPoints, skillPoints: p.skillPoints, kills: p.kills,
             str: p.str, dex: p.dex, intStat: p.intStat, luk: p.luk, vit: p.vit,
@@ -4851,7 +4912,7 @@ async function accountLoginScreen() {
         localStorage.setItem('the_world_account', JSON.stringify({ id, pw }));
         if (res.data) setSlotsData(res.data);
         document.getElementById('account-screen').style.display = 'none';
-        if (typeof renderCharacterSelect === 'function') renderCharacterSelect();
+        renderCharSlots();
         accountSync(true);
     } catch (e) { err.textContent = '서버에 연결하지 못했어요.'; }
 }
@@ -4875,10 +4936,10 @@ function renderSettingsHtml() {
     return `<div class="ref-card" style="display:block;padding:16px">
         <div class="ref-name">⚙️ 설정</div>
         <div class="ref-desc" style="margin:12px 0 4px">🎵 배경음 ${Math.round(window._bgmVol * 100)}%</div>
-        <input type="range" min="0" max="1" step="0.05" value="${window._bgmVol}" oninput="setBgmVolume(parseFloat(this.value));renderModal()" style="width:100%">
+        <input type="range" min="0" max="1" step="0.05" value="${window._bgmVol}" oninput="setBgmVolume(parseFloat(this.value))" style="width:100%">
         <div class="ref-desc" style="margin:12px 0 4px">🔊 효과음 ${Math.round(window._sfxVol * 100)}%</div>
-        <input type="range" min="0" max="1" step="0.05" value="${window._sfxVol}" oninput="setSfxVolume(parseFloat(this.value));renderModal()" style="width:100%">
-        <div class="ref-desc" style="margin:16px 0 8px">👤 계정: ${acc ? acc.id + ' 연결됨' : '연결 안 됨'}</div>
+        <input type="range" min="0" max="1" step="0.05" value="${window._sfxVol}" oninput="setSfxVolume(parseFloat(this.value))" style="width:100%">
+        <div class="ref-desc" style="margin:16px 0 8px">👤 계정: ${acc ? escHtml(acc.id) + ' 연결됨' : '연결 안 됨'}</div>
         <button class="action-btn skill" onclick="accountLogin()">${acc ? '계정 바꾸기' : '계정 연결'}</button>
     </div>`;
 }
@@ -4892,7 +4953,7 @@ async function accountLogin() {
         const res = await accountRequest({ action: 'login', id, pw, data: getSlotsData() });
         if (!res.ok) { alert(res.msg || '로그인에 실패했어요.'); return; }
         localStorage.setItem('the_world_account', JSON.stringify({ id, pw }));
-        if (res.data) { setSlotsData(res.data); alert('계정을 불러왔어요. 게임을 다시 시작하면 캐릭터가 적용돼요.'); }
+        if (res.data) { setSlotsData(res.data); const _loaded = loadGame(); if (_loaded) { const _slots = getSlotsData(); const _first = _slots.findIndex(s => s && s.save); if (_first >= 0) game.player.name = _slots[_first].name; } alert('계정을 불러왔어요. 캐릭터 선택 화면으로 이동해요.'); returnToTitle(); openCharSelect(); }
         else alert('계정을 만들었어요. 이제 이 아이디로 어디서든 같은 캐릭터를 쓸 수 있어요.');
         accountSync(true);
     } catch (e) { alert('서버에 연결하지 못했어요.'); }
@@ -5027,8 +5088,8 @@ function adoptPet(id) {
     const def = petDef(id); if (!def) return;
     if (!game.pets) game.pets = {};
     if (!game.pets[id]) {
-        if (game.player.gold < def.price) { addText(game.player.x, game.player.y - 90, '골드가 부족해요!', '#ef4444'); return; }
-        game.player.gold -= def.price;
+        if (game.gold < def.price) { addText(game.player.x, game.player.y - 90, '골드가 부족해요!', '#ef4444'); return; }
+        game.gold -= def.price;
         game.pets[id] = { level: 1, exp: 0 };
         addText(game.player.x, game.player.y - 90, `${def.icon} ${def.name} 입양!`, '#f59e0b');
     }
@@ -5039,8 +5100,8 @@ function adoptPet(id) {
 function feedPet() {
     const pet = game.pet; if (!pet || !pet.id) return;
     const cost = 100 * pet.level;
-    if (game.player.gold < cost) { addText(game.player.x, game.player.y - 90, '골드가 부족해요!', '#ef4444'); return; }
-    game.player.gold -= cost;
+    if (game.gold < cost) { addText(game.player.x, game.player.y - 90, '골드가 부족해요!', '#ef4444'); return; }
+    game.gold -= cost;
     pet.exp = (pet.exp || 0) + 34;
     const need = 100;
     while (pet.exp >= need && pet.level < 30) {
@@ -5161,6 +5222,7 @@ function getCombatStats() {
     if (hpPctBonus !== (p._hpPctApplied || 0)) {
         p.maxHp += hpPctBonus - (p._hpPctApplied || 0);
         p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpPctBonus - (p._hpPctApplied || 0)));
+        p.hp = Math.min(p.hp, p.maxHp);
         p._hpPctApplied = hpPctBonus;
     }
     p._baseMaxHp = p.maxHp - (p._hpPctApplied || 0);
@@ -5405,14 +5467,14 @@ async function farmAction(action, plotIdx, cropId, slot) {
     }
     farmSaveLocal(); return { ok:true };
 }
-async function farmClaim(i) {
+async function _farmClaimInner(i) {
     if (game.gold < FARM_RENT_PRICE) { addText(game.player.x, game.player.y - 84, '골드가 부족해요! (대여료 ' + FARM_RENT_PRICE.toLocaleString() + 'G)', '#ef4444'); return; }
     const r = await farmAction('claim', i);
     if (!r.ok) { addText(game.player.x, game.player.y - 84, r.msg || '대여 실패', '#ef4444'); renderModal(); return; }
     game.gold -= FARM_RENT_PRICE; playSound('coin'); saveGame(false);
     addText(game.player.x, game.player.y - 84, '🌾 텃밭 ' + (i + 1) + '번 대여 완료! (7일)', '#4ade80'); renderModal();
 }
-async function farmPlant(i, cropId, slot) {
+async function _farmPlantInner(i, cropId, slot) {
     const c = FARM_CROPS.find(x => x.id === cropId);
     if (game.gold < c.seed) { addText(game.player.x, game.player.y - 84, '씨앗값이 부족해요!', '#ef4444'); return; }
     const r = await farmAction('plant', i, cropId, slot);
@@ -5420,7 +5482,7 @@ async function farmPlant(i, cropId, slot) {
     game.gold -= c.seed; playSound('coin'); saveGame(false);
     addText(game.player.x, game.player.y - 84, c.icon + ' ' + c.name + ' 심었어요! ' + c.growMin + '분 뒤 수확', '#4ade80'); renderModal();
 }
-async function farmHarvest(i, slot) {
+async function _farmHarvestInner(i, slot) {
     const r = await farmAction('harvest', i, null, slot);
     if (!r.ok) { addText(game.player.x, game.player.y - 84, r.msg || '수확 실패', '#ef4444'); renderModal(); return; }
     const c = FARM_CROPS.find(x => x.id === r.crop), g = CROP_GRADES[r.grade];
@@ -5428,11 +5490,15 @@ async function farmHarvest(i, slot) {
     addText(game.player.x, game.player.y - 84, c.icon + ' ' + g.name + ' ' + c.name + ' 수확!', g.color);
     playSound('levelup'); saveGame(false); renderModal();
 }
-async function farmRelease(i) {
+async function _farmReleaseInner(i) {
     const r = await farmAction('release', i);
     if (!r.ok) { addText(game.player.x, game.player.y - 84, r.msg || '반납 실패', '#ef4444'); }
     saveGame(false); renderModal();
 }
+async function farmClaim(i) { if (game._farmBusy) return; game._farmBusy = true; try { await _farmClaimInner(i); } finally { game._farmBusy = false; } }
+async function farmPlant(i, cropId, slot) { if (game._farmBusy) return; game._farmBusy = true; try { await _farmPlantInner(i, cropId, slot); } finally { game._farmBusy = false; } }
+async function farmHarvest(i, slot) { if (game._farmBusy) return; game._farmBusy = true; try { await _farmHarvestInner(i, slot); } finally { game._farmBusy = false; } }
+async function farmRelease(i) { if (game._farmBusy) return; game._farmBusy = true; try { await _farmReleaseInner(i); } finally { game._farmBusy = false; } }
 function farmSellCrops() {
     let total = 0, n = 0;
     game.bag = (game.bag || []).filter(it => { if (it && it.type === 'crop') { total += (it.price || 0) * (it.count || 1); n += it.count || 1; return false; } return true; });
@@ -5442,9 +5508,11 @@ function farmSellCrops() {
 }
 function farmExchange(cropId, grade) {
     if (grade >= 6) return;
-    const from = (game.bag || []).find(it => it && it.type === 'crop' && it.cropId === cropId && it.grade === grade);
-    if (!from || (from.count || 1) < 3) { addText(game.player.x, game.player.y - 84, '같은 작물·등급 3개가 필요해요', '#fbbf24'); return; }
-    from.count -= 3; if (from.count <= 0) game.bag = game.bag.filter(it => it !== from);
+    const stacks = (game.bag || []).filter(it => it && it.type === 'crop' && it.cropId === cropId && it.grade === grade);
+    if (stacks.reduce((a, it) => a + (it.count || 1), 0) < 3) { addText(game.player.x, game.player.y - 84, '같은 작물·등급 3개가 필요해요', '#fbbf24'); return; }
+    let _need = 3;
+    for (const st of stacks) { const take = Math.min(_need, st.count || 1); st.count = (st.count || 1) - take; _need -= take; if (!_need) break; }
+    game.bag = game.bag.filter(it => !(it && it.type === 'crop' && (it.count || 0) <= 0));
     const c = FARM_CROPS.find(x => x.id === cropId), g = CROP_GRADES[grade + 1];
     addItemToBag({ id:'crop_' + c.id + '_' + (grade + 1), name: g.name + ' ' + c.name, type:'crop', category:'material', cropId:c.id, grade:grade + 1, rarity:['common','uncommon','rare','epic','legendary','ancient','mythic'][grade + 1], count:1, price: c.sell * g.mult });
     addText(game.player.x, game.player.y - 84, '🔄 교환 완료: ' + g.name + ' ' + c.name, g.color);
@@ -5464,7 +5532,7 @@ function renderFarmBody() {
             const slots = farmSlots(pl), grown = slots.filter(Boolean);
             const icons = slots.map(sc => { if (!sc) return '🟫'; const c = FARM_CROPS.find(x => x.id === sc.crop) || FARM_CROPS[0]; return sc.readyAt - now <= 0 ? c.icon : '🌱'; }).join('');
             const readyN = grown.filter(sc => sc.readyAt - now <= 0).length;
-            inner = `<div style="font-size:17px;letter-spacing:1px">${icons}</div><b>${i + 1}번 · ${pl.ownerName}</b><br>${grown.length ? '작물 ' + grown.length + '/4' + (readyN ? ' · 수확 ' + readyN + '개 가능!' : ' 자라는 중') : '빈 텃밭'}`;
+            inner = `<div style="font-size:17px;letter-spacing:1px">${icons}</div><b>${i + 1}번 · ${escHtml(pl.ownerName)}</b><br>${grown.length ? '작물 ' + grown.length + '/4' + (readyN ? ' · 수확 ' + readyN + '개 가능!' : ' 자라는 중') : '빈 텃밭'}`;
             bg = pl.ownerId === me ? '#dcfce7' : '#e0e7ff';
         }
         html += `<button onclick="game._farmSel=${i};renderModal();" style="background:${game._farmSel === i ? '#fde68a' : bg};border:2px solid ${game._farmSel === i ? '#f59e0b' : '#d6c9a8'};border-radius:12px;padding:8px 2px;font-size:11px;line-height:1.35">${inner}</button>`;
@@ -5474,7 +5542,7 @@ function renderFarmBody() {
     if (i != null) {
         html += `<div class="ref-sec">${i + 1}번 텃밭</div>`;
         if (!pl) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">비어 있는 텃밭</div><div class="ref-desc">7일 대여료 ${FARM_RENT_PRICE.toLocaleString()}G · 먼저 대여한 사람이 임자예요</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmClaim(${i})">대여하기</button></div></div>`;
-        else if (pl.ownerId !== me) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${pl.ownerName}의 텃밭</div><div class="ref-desc">다른 사람이 대여 중이라 쓸 수 없어요</div></div></div>`;
+        else if (pl.ownerId !== me) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${escHtml(pl.ownerName)}의 텃밭</div><div class="ref-desc">다른 사람이 대여 중이라 쓸 수 없어요</div></div></div>`;
         else {
             html += `<div class="ref-sub">텃밭 하나에 칸이 4개예요. 칸마다 다른 작물을 심을 수 있어요.</div>`;
             farmSlots(pl).forEach((sc, si) => {
@@ -5816,10 +5884,10 @@ function renderShopBody() {
         { id: 'shop_mp', name: stagePotion('mp').name + ' (마나 +' + stagePotion('mp').healMp + ')', price: 200 * game.stage },
         { id: 'shop_mat', name: '랜덤 재료 상자', price: 1000 * game.stage }
     ];
-    let html = `<div class="ref-sub">보유 골드 ${game.gold}G · 재료는 개당 ${30 * game.stage}G에 팔 수 있어요.</div>`;
+    let html = `<div class="ref-sub">보유 골드 ${game.gold}G · 재료는 얻은 스테이지 가격으로 팔 수 있어요.</div>`;
     html += items.map(it => `<div class="ref-card"><div class="ref-left"><div class="ref-name">🛒 ${it.name}</div><div class="ref-desc">${it.price}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="buyShopItem('${it.id}')">구매</button></div></div>`).join('');
     html += `<div class="ref-sec">재료 판매</div>` + (game.bag || []).filter(it => it && it.type === 'material').map(it =>
-        `<div class="ref-card"><div class="ref-left"><div class="ref-name">${it.name} x${it.count || 1}</div><div class="ref-desc">개당 ${30 * game.stage}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="sellMaterial(${it.matIdx})">전부 판매</button></div></div>`).join('');
+        `<div class="ref-card"><div class="ref-left"><div class="ref-name">${it.name} x${it.count || 1}</div><div class="ref-desc">개당 ${it.price || 30 * (it.stage || game.stage)}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="sellMaterial(${it.matIdx})">전부 판매</button></div></div>`).join('');
     return html;
 }
 function buyShopItem(id) {
@@ -5832,7 +5900,7 @@ function buyShopItem(id) {
 }
 function sellMaterial(idx) {
     const it = (game.bag || []).find(x => x && x.type === 'material' && x.matIdx === idx); if (!it) return;
-    game.gold += (it.count || 1) * 30 * game.stage;
+    game.gold += (it.count || 1) * (it.price || 30 * (it.stage || game.stage));
     game.bag = game.bag.filter(x => x !== it);
     playSound('coin'); saveGame(false); renderModal();
 }
@@ -5861,7 +5929,7 @@ function questMaterial(item) {
 
 // ===== 퀘스트 =====
 const QUEST_DEFS = [];
-for (let st = 1; st <= 11; st++) {
+for (let st = 1; st <= 30; st++) {
     QUEST_DEFS.push({ id: `q${st}_normal`, stage: st, type: 'normal', goal: 10000, title: `ST.${st} 몬스터 10000마리 처치`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
     QUEST_DEFS.push({ id: `q${st}_elite`, stage: st, type: 'elite', goal: 1000, title: `ST.${st} 정예 몬스터 1000마리 처치`, rewardTier: 4, rewardLabel: '전설 이상 장비 + 골드 엄청 많이' });
     QUEST_DEFS.push({ id: `q${st}_material`, stage: st, type: 'material', goal: 5000, title: `ST.${st} 재료 5000개 모으기`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
@@ -6025,7 +6093,7 @@ function renderQuestBody() {
     html += `<div class="ref-sub">현재 스테이지(ST.${game.stage}) 퀘스트예요. 마을 사람에게 말을 걸면 퀘스트를 받아요. 전체 완료 ${doneCount}/${QUEST_DEFS.length}</div>`;
     html += list.filter(q => questState(q.id).accepted).map(q => {
         const s = questState(q.id);
-        const npc = (THEME_NPC_NAMES[q.stage - 1] || [])[q.type === 'normal' ? 0 : q.type === 'elite' ? 1 : 2] || '';
+        const npc = (THEME_NPC_NAMES[(q.stage - 1) % 11] || [])[q.type === 'normal' ? 0 : q.type === 'material' ? 2 : 1] || '';
         const pct = Math.min(100, Math.round(s.progress / q.goal * 100));
         const btn = s.claimed
             ? `<button class="inc-btn" disabled>완료됨</button>`
@@ -6046,8 +6114,8 @@ function handleMonsterDeath(g) {
     p.kills++;
     questKill(g.elite ? 'elite' : 'normal');
     const exp = Math.round((g.exp || 40) * (1 + st.expBonus / 100));
-    p.exp += exp;
-    addText(g.x, g.y - 78, `+${exp} EXP`, '#3498db');
+    game.gold += (g.gold || 0);
+    addText(g.x, g.y - 78, `+${exp} EXP +${(g.gold || 0).toLocaleString()}G`, '#3498db');
     spawnGroundLoot(g.x, g.y, g.elite ? 0.30 : undefined, false, !!g.elite);
     if (Math.random() < 0.1) spawnMaterialDrop(g.x + 18, g.y + 10, g.speciesIdx, g.elite ? 2 : 1);
     mainQuestDrop(g); webQuestDrop(g);
@@ -6055,14 +6123,7 @@ function handleMonsterDeath(g) {
     setTimeout(() => {
         g.hp = g.maxHp; g.skillIdx = undefined; g.x = g.sx; g.y = g.sy; g.tx = g.sx; g.ty = g.sy; g.aggro = false;
     }, 3500);
-    if (p.exp >= p.nextExp) {
-        p.level++; p.exp -= p.nextExp; p.nextExp = Math.floor(p.nextExp * 1.35);
-        p.statPoints += 5; p.skillPoints += 1;
-        p.maxHp += 18; p.maxMp += 8; p.hp = p.maxHp; p.mp = p.maxMp;
-        playSound('levelup');
-        spawnConfetti(p.x, p.y, 55, 3.2);
-        addText(p.x, p.y - 58, `LEVEL UP! Lv.${p.level}`, '#f39c12');
-    }
+    gainExp(exp);
 }
 
 function faceTarget(tx, ty) {
@@ -6072,7 +6133,7 @@ function faceTarget(tx, ty) {
 function attack(g, mult = 1, instant = false) {
     const p = game.player;
     if (p.moving) return; // 이동 중에는 공격 불가
-    if (getZoneAt(p.x, p.y) !== getZoneAt(g.x, g.y)) return;
+    if (!game.dungeon && getZoneAt(p.x, p.y) !== getZoneAt(g.x, g.y)) return;
     if (!sameBossSide(p, g)) return;
     const st = getCombatStats();
     faceTarget(g.x, g.y);
@@ -6091,7 +6152,7 @@ function attack(g, mult = 1, instant = false) {
         const monDef = g.def || 0;
         const executeMult = (st.executeBonus && g.maxHp && g.hp <= g.maxHp * 0.4) ? 1 + st.executeBonus / 100 : 1;
         const raw = Math.max(2, (st.atk * (0.85 + Math.random() * 0.3)) * mult * executeMult - monDef * 0.35);
-        const dmg = Math.max(1, Math.round(raw * (isCrit ? 1.5 : 1)));
+        const dmg = Math.max(1, Math.round(raw * (isCrit ? (st.critDmg || 190) / 100 : 1)));
         g.hp = Math.max(0, g.hp - dmg);
         playAttackSound(jobAttackKind());
         addText(g.x, g.y - 36, isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? '#fbbf24' : (mult > 1 ? '#c084fc' : '#ffffff'));
@@ -6470,7 +6531,7 @@ function monsterAttackPlayer(g) {
         const dmg = Math.max(2, Math.round(baseDmg - st.def * 0.55 + (Math.random() * 6 - 3)));
         p.hitTimer = MOTION.hitFrames;
         p.hp = Math.max(0, p.hp - dmg); checkPlayerDeath();
-        p.invincibleTimer = 26;
+        if (p.hp > 0) p.invincibleTimer = Math.max(p.invincibleTimer, 26);
         playAttackSound('monster');
         addText(p.x, p.y - 68, `-${dmg}`, '#ff6b6b');
         if (st.reflect && g.hp > 0) {
@@ -8234,7 +8295,7 @@ function useSkill(skillId) {
     spawnSkillCastEffects(sk);
 
     const aliveTargets = () => {
-        const list = game.golems.filter(g => g.hp > 0 && sameBossSide(p, g));
+        const list = game.golems.filter(g => g.hp > 0 && sameBossSide(p, g) && (game.dungeon || getZoneAt(p.x, p.y) === getZoneAt(g.x, g.y)));
         const b = game.northBoss;
         if (b && b.active && b.hp > 0 && inBossRoom(p.x, p.y)) list.push(b);
         return list
@@ -8263,8 +8324,7 @@ function useSkill(skillId) {
                 const dirVec = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.facingDir || 'down'];
                 p.x += dirVec[0] * 95; p.y += dirVec[1] * 95;
             }
-            p.x = Math.max(40, Math.min(WORLD_W - 40, p.x));
-            p.y = Math.max(40, Math.min(WORLD_H - 40, p.y));
+            clampEntityToArea(p);
             p.prevX = p.x; p.prevY = p.y;
             p.invincibleTimer = Math.max(p.invincibleTimer, 22);
             spawnEffect({ kind: 'trail', x: dashFromX, y: dashFromY, tx: p.x, ty: p.y, color: sk.color || '#38bdf8', maxLife: 26 });
@@ -8278,8 +8338,7 @@ function useSkill(skillId) {
                 const behind = sk.behind ? 1 : -1;
                 p.x = near.t.x + behind * (dx / d) * 42;
                 p.y = near.t.y + behind * (dy / d) * 42;
-                p.x = Math.max(40, Math.min(WORLD_W - 40, p.x));
-                p.y = Math.max(40, Math.min(WORLD_H - 40, p.y));
+                clampEntityToArea(p);
                 p.prevX = p.x; p.prevY = p.y;
                 applyFacing(p, dx, dy);
                 p.invincibleTimer = Math.max(p.invincibleTimer, 22);
@@ -8324,8 +8383,7 @@ function useSkill(skillId) {
                 if (sk.type === 'knockback' && t !== game.northBoss && t.hp > 0) {
                     const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy) || 1;
                     t.x += (dx / d) * 42; t.y += (dy / d) * 42;
-                    t.x = Math.max(40, Math.min(WORLD_W - 40, t.x));
-                    t.y = Math.max(40, Math.min(WORLD_H - 40, t.y));
+                    clampEntityToArea(t);
                 }
             };
             const delay = skillHitDelay(delivery, ti);
@@ -8371,6 +8429,7 @@ function upgradeSkill(skillId) {
 }
 
 function toggleAutoHunt() {
+    if (game.farmMap && !game.autoHunt) { addText(game.player.x, game.player.y - 68, '농장에서는 자동사냥을 켤 수 없어요', '#fbbf24'); return; }
     game.autoHunt = !game.autoHunt;
     playSound('coin');
     addText(game.player.x, game.player.y - 68, game.autoHunt ? '자동사냥 ON' : '자동사냥 OFF', game.autoHunt ? '#4ade80' : '#cbd5e1');
@@ -8442,8 +8501,9 @@ function potionIcon(kind, rarity, size) { const arr = POTION_ICONS[kind] || POTI
 function getPotionSummary() {
     const potions = game.bag.filter(it => it && it.type === 'potion' && (it.count || 0) > 0);
     const totalCount = potions.reduce((s, it) => s + (it.count || 0), 0);
-    const hpPotIdx = game.bag.findIndex(it => it && it.type === 'potion' && (it.healHp || 0) > 0 && (it.count || 0) > 0);
-    const mpPotIdx = game.bag.findIndex(it => it && it.type === 'potion' && (it.healMp || 0) > 0 && (it.count || 0) > 0);
+    const _bestPot = (key) => { let bi = -1, bv = 0; game.bag.forEach((it, i) => { if (it && it.type === 'potion' && (it[key] || 0) > bv && (it.count || 0) > 0) { bv = it[key]; bi = i; } }); return bi; };
+    const hpPotIdx = _bestPot('healHp');
+    const mpPotIdx = _bestPot('healMp');
     const anyPotIdx = game.bag.findIndex(it => it && it.type === 'potion' && (it.count || 0) > 0);
     const hpCount = potions.filter(it => (it.healHp || 0) > 0).reduce((s, it) => s + (it.count || 0), 0);
     const mpCount = potions.filter(it => (it.healMp || 0) > 0).reduce((s, it) => s + (it.count || 0), 0);
@@ -8522,7 +8582,7 @@ function renderQuickSlots() {
     if (!(game.quickOff && game.quickOff['potion_mp'])) {
         rowsHtml += `<div class="quick-row"><button class="quick-btn side-btn potion-btn" onpointerdown="event.stopPropagation(); useQuickPotion('mp');" onclick="event.stopPropagation();" ${pot.mpIdx < 0 ? 'disabled' : ''} title="마나 물약">${potionIcon('mp', pot.mpRarity, 30)}<span class="quick-name">마나</span><span class="quick-count">${pot.mpCount}</span>${Date.now() < (game._potionCdUntil||0) ? `<div class="quick-cd">${((game._potionCdUntil-Date.now())/1000).toFixed(1)}</div>` : ''}</button></div>`;
     }
-    quickSlotEl.innerHTML = rowsHtml;
+    if (quickSlotEl._lastHtml !== rowsHtml) { quickSlotEl._lastHtml = rowsHtml; quickSlotEl.innerHTML = rowsHtml; }
     if (!rowsHtml) quickSlotEl.style.display = 'none';
 }
 
@@ -8543,6 +8603,9 @@ function useBagItem(idx) {
     const p = game.player;
         if (item.type === 'ticket') {
         const refund = (p.str||0)+(p.dex||0)+(p.intStat||0)+(p.vit||0)+(p.luk||0);
+        p.maxHp = Math.max(50, p.maxHp - (p.vit || 0) * 5 - (p.str || 0));
+        p.maxMp = Math.max(20, p.maxMp - (p.intStat || 0) * 6);
+        p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp);
         p.str = 0; p.dex = 0; p.intStat = 0; p.vit = 0; p.luk = 0;
         p.statPoints += refund;
         item.count--; if (item.count <= 0) game.bag.splice(idx, 1);
@@ -8568,6 +8631,7 @@ function useBagItem(idx) {
             if (prev.hp) p.maxHp = Math.max(50, p.maxHp - prev.hp); if (prev.mp) p.maxMp = Math.max(20, p.maxMp - prev.mp);
             addItemToBag({ ...prev, type: 'equip', count: 1 });
         }
+        p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp);
         playSound('coin');
         refreshGrantedSkills(); renderQuickSlots();
     }
@@ -8580,6 +8644,7 @@ function unequipSlot(slotKey) {
     if (!item || !item.id) return;
     const p = game.player;
     if (item.hp) p.maxHp = Math.max(50, p.maxHp - item.hp); if (item.mp) p.maxMp = Math.max(20, p.maxMp - item.mp);
+    p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp);
     addItemToBag({ ...item, type: 'equip', count: 1 });
     eq[slotKey] = { id: null, name: '비어 있음', rarity: 'common', atk: 0, def: 0, hp: 0, slot: item.slot || slotKey };
     refreshGrantedSkills(); renderQuickSlots();
@@ -8589,7 +8654,7 @@ function unequipSlot(slotKey) {
 function sellBagItem(idx) {
     const item = game.bag[idx];
     if (!item) return;
-    game.gold += (item.price || 25) * item.count;
+    game.gold += (item.price || 25) * (item.count || 1);
     game.bag.splice(idx, 1);
     playSound('coin'); renderModal();
 }
@@ -8597,7 +8662,7 @@ function sellBagItem(idx) {
 function sellRarityBulk(rarity) {
     let sold = 0;
     game.bag = game.bag.filter(it => {
-        if (it.type === 'equip' && it.rarity === rarity) { sold += (it.price || 40) * it.count; return false; }
+        if (it.type === 'equip' && it.rarity === rarity) { sold += (it.price || 40) * (it.count || 1); return false; }
         return true;
     });
     if (sold > 0) { game.gold += sold; playSound('coin'); }
@@ -8721,7 +8786,7 @@ function renderEquipBagBody(mode) {
         } else {
             cmpHtml = `<div class="inv-detail" style="margin-top:10px"><div class="eq-sub">🎒 인벤토리에 ${selMeta.label} 장비가 없어요.</div></div>`;
         }
-        return tabsHtml + titleSlotHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${p.name || '모험가'}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${totAtk}</span><span class="eqdoll-stat">🛡 방어 +${totDef}</span><span class="eqdoll-stat">❤ 체력 +${totHp}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>` + detail;
+        return tabsHtml + titleSlotHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${escHtml(p.name || '모험가')}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${totAtk}</span><span class="eqdoll-stat">🛡 방어 +${totDef}</span><span class="eqdoll-stat">❤ 체력 +${totHp}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>` + detail;
     }
 
     const bagCategory = (it) => {
@@ -8904,9 +8969,9 @@ function renderCodexBody() {
         const slotLabels = { weapon:'⚔ 무기', helm:'⛑ 투구', armor:'🛡 갑옷', gloves:'🧤 장갑', boots:'👢 부츠', necklace:'📿 목걸이', ring:'💍 반지', bracelet:'⌚ 팔찌' };
         const allTpl = [...LOOT_TEMPLATES.weapon, ...LOOT_TEMPLATES.equipment, ...LOOT_TEMPLATES.accessory];
         const gradeBtns = LOOT_RARITY_TABLE.map((r, i) => `<button class="codex-sub-btn ${i===gradeIdx?'active':''}" onclick="game.codexItemGrade=${i};renderModal();">${r.label}</button>`).join('');
-        const tierStage = Math.min(10, Math.max(1, game.codexItemStage ?? game.stage ?? 1));
+        const tierStage = Math.min(30, Math.max(1, game.codexItemStage ?? game.stage ?? 1));
         const tierMult = Math.pow(2, tierStage - 1);
-        const tierBtns = Array.from({ length: 10 }, (_, i) => `<button class="codex-sub-btn ${i + 1 === tierStage ? 'active' : ''}" onclick="game.codexItemStage=${i + 1};renderModal();">T${i + 1}</button>`).join('');
+        const tierBtns = Array.from({ length: 30 }, (_, i) => `<button class="codex-sub-btn ${i + 1 === tierStage ? 'active' : ''}" onclick="game.codexItemStage=${i + 1};renderModal();">T${i + 1}</button>`).join('');
         let sections = '';
         Object.keys(slotLabels).forEach(slot => {
             const names = (LOOT_NAMES[slot] || []).filter(([, t]) => t === gradeIdx);
@@ -9201,7 +9266,7 @@ function renderModal() {
     const _hideBtns = Boolean(game.activeUiTab);
     const _ab = document.getElementById('auto-btn'); if (_ab) _ab.style.display = _hideBtns ? 'none' : 'flex';
     const _ct = document.getElementById('chat-toggle'); if (_ct) _ct.style.display = _hideBtns ? 'none' : '';
-    const _cb = document.getElementById('chat-box'); if (_cb && _hideBtns) _cb.style.display = 'none';
+    const _cb = document.getElementById('chat-box'); if (_cb) _cb.style.display = (_hideBtns || !window._chatOpen) ? 'none' : 'block';
     if (!game.activeUiTab) { modalPanel.style.display = 'none'; return; }
     modalPanel.style.display = 'block';
     const p = game.player;
@@ -9238,7 +9303,7 @@ function renderModal() {
             { key: 'intStat', label: '지력', icon: '✳', bg: '#ede9fe', sub: '마법 공격력 +1 · 최대 마나 +6' },
             { key: 'vit', label: '체력', icon: '❤', bg: '#fee2e2', sub: '최대 체력 +5' }
         ];
-        body = `<div class="ref-sub">레벨 업마다 5포인트가 쌓여요.</div><div class="ref-points">남은 포인트 : ${p.statPoints}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${p[c.key]}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}', 1)" ${p.statPoints<=0?'disabled':''}>+1</button><button class="inc-btn" onclick="allocateStat('${c.key}', 5)" ${p.statPoints<=0?'disabled':''}>+5</button></div></div>`).join('') + `<div class="ref-sec">지금 능력</div><div class="ref-table"><div class="ref-row"><span>물리 공격력</span><span class="ref-row-val">${st.physAtk}</span></div><div class="ref-row"><span>마법 공격력</span><span class="ref-row-val">${st.magAtk}</span></div><div class="ref-row"><span>최대 체력</span><span class="ref-row-val">${p.maxHp}</span></div><div class="ref-row"><span>치명타 확률</span><span class="ref-row-val">${st.crit}%</span></div><div class="ref-row"><span>치명타 피해</span><span class="ref-row-val">${st.critDmg}%</span></div><div class="ref-row"><span>이동 속도</span><span class="ref-row-val">+${st.moveBonus}%</span></div><div class="ref-row"><span>공격 속도</span><span class="ref-row-val">+${st.atkSpdBonus}%</span></div><div class="ref-row"><span>경험치 획득</span><span class="ref-row-val">+${st.expBonus}%</span></div><div class="ref-row"><span>아이템 드랍 확률</span><span class="ref-row-val">${st.dropRate}%</span></div><div class="ref-row"><span>자동 공격 거리</span><span class="ref-row-val">${st.autoRange}</span></div></div><div class="ref-sec">전직의성소 안내</div>
+        body = `<div class="ref-sub">레벨 업마다 5포인트가 쌓여요.</div><div class="ref-points">남은 포인트 : ${p.statPoints}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${p[c.key]}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}', 1)" ${p.statPoints<=0?'disabled':''}>+1</button><button class="inc-btn" onclick="allocateStat('${c.key}', 5)" ${p.statPoints<=0?'disabled':''}>+5</button></div></div>`).join('') + `<div class="ref-sec">지금 능력</div><div class="ref-table"><div class="ref-row"><span>물리 공격력</span><span class="ref-row-val">${st.physAtk}</span></div><div class="ref-row"><span>마법 공격력</span><span class="ref-row-val">${st.magAtk}</span></div><div class="ref-row"><span>최대 체력</span><span class="ref-row-val">${p.maxHp}</span></div><div class="ref-row"><span>치명타 확률</span><span class="ref-row-val">${st.crit}%</span></div><div class="ref-row"><span>치명타 피해</span><span class="ref-row-val">${st.critDmg}%</span></div><div class="ref-row"><span>이동 속도</span><span class="ref-row-val">+${st.moveSpeed || 0}%</span></div><div class="ref-row"><span>공격 속도</span><span class="ref-row-val">+${st.atkSpdBonus}%</span></div><div class="ref-row"><span>경험치 획득</span><span class="ref-row-val">+${st.expBonus}%</span></div><div class="ref-row"><span>아이템 드랍 확률</span><span class="ref-row-val">${st.dropRate}%</span></div><div class="ref-row"><span>자동 공격 거리</span><span class="ref-row-val">${st.autoRange}</span></div></div><div class="ref-sec">전직의성소 안내</div>
 <div class="ref-sub">전직은 중앙 마을 서쪽 <b>전직의성소</b>에 다가가서 진행할 수 있습니다. (현재 ${isNearJobSanctuary() ? '<b style="color:#16a34a">성소 내부</b>' : '성소 밖'})</div>
 <button class="ref-cta indigo" style="margin-bottom:8px" onclick="openJobSanctuaryModal()" ${isNearJobSanctuary() ? '' : 'disabled'}>🏛 전직의성소 열기</button>
 <button class="ref-cta teal" onclick="game.activeUiTab='skill';menuBtns.forEach(b=>b.classList.toggle('active',b.dataset.tab==='skill'));renderModal();">⚔ 스킬 창 · 남은 스킬 포인트 ${p.skillPoints}</button><div class="ref-sub" style="text-align:center">총 레벨 ${p.level} · 처치 ${p.kills} · 방어력 ${st.def} · 자동 저장 켜짐</div><div style="display:flex;gap:8px;margin-top:4px"><button class="ref-cta indigo" style="margin:0;flex:1" onclick="saveGame(true)">💾 지금 저장</button></div>`;
@@ -9250,7 +9315,7 @@ function renderModal() {
         if (!isNearJobSanctuary()) {
             body = `<div class="ref-sub">전직의성소에서 벗어나 창을 닫았습니다. 마을의 <b>전직의성소</b>로 이동하세요.</div>`;
         } else {
-            body = `<div class="ref-sub">마을의 <b>전직의성소</b>입니다. 1차 전직(Lv.20, 노비스 전용)과 2차 전직(Lv.100, 직업별 2택)을 진행할 수 있습니다.</div>` + renderJobChangeSection();
+            body = `<div class="ref-sub">마을의 <b>전직의성소</b>입니다. 1차 전직(Lv.20, 노비스 전용), 2차 전직(Lv.100), 3차 전직(Lv.150)을 진행할 수 있습니다.</div>` + renderJobChangeSection();
         }
     } else if (game.activeUiTab === 'warp') {
         ensureUnlockedStages();
@@ -9270,7 +9335,7 @@ function renderModal() {
                     <button class="action-btn ${unlocked ? 'skill' : ''}" ${unlocked ? '' : 'disabled'} onclick="warpToUnlockedStage(${st})">${isCur ? '현재 위치' : (unlocked ? '이동' : '잠김')}</button>
                 </div>`;
             }).join('');
-            body = `<div class="ref-sub">지금까지 가본 스테이지(<b>${game.unlockedStages.length} / 10</b>)를 자유롭게 오갈 수 있습니다.</div>`
+            body = `<div class="ref-sub">지금까지 가본 스테이지(<b>${game.unlockedStages.length} / 30</b>)를 자유롭게 오갈 수 있습니다.</div>`
                 + `<div class="slot-row"><div><b>🌾 농장</b><div class="ref-kv-sub">모두가 함께 쓰는 농장 맵 · 텃밭 대여 선착순</div></div><button class="action-btn skill" onclick="enterFarm()">이동</button></div>` + rows;
         }
     } else if (game.activeUiTab === 'healSpring') {
@@ -9319,7 +9384,7 @@ function renderModal() {
         })();
     }
 
-    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', npc: '💬 대화', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', farm: '🌾 농장', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴' };
+    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', npc: '💬 대화', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', farm: '🌾 농장', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴', dungeonAsk: '🏰 던전', healSpring: '💧 회복의샘', goddess: '🙏 엘라 여신상' };
     modalPanel.innerHTML = `<div class="modal-head"><span class="modal-title">${titles[game.activeUiTab]}</span><button class="modal-close" onclick="game.activeUiTab=null;menuBtns.forEach(b=>b.classList.remove('active'));renderModal();syncMenuActiveStates();">닫기</button></div>${body}`;
     if (game.activeUiTab === 'job' || game.activeUiTab === 'dev' || game.activeUiTab === 'equip') hydrateJobPreviewCanvases();
 }
@@ -9359,132 +9424,6 @@ window.addEventListener('pointerup', e => { if (e.pointerId === activePointerId)
 window.addEventListener('pointercancel', e => { if (e.pointerId === activePointerId) resetPad(); });
 
 
-// ===== 함께 플레이하는 다른 플레이어 (AI) =====
-const BOT_NAMES = ['하늘이', '별빛소녀', '검객민준', '마법소녀루루', '은빛기사', '도적단장', '숲의궁수', '치유요정', '불꽃법사', '달빛검사'];
-const BOT_JOBS = ['전사', '마법사', '사제', '도적', '궁수', '버서커', '팔라딘', '아크메이지', '비숍', '어쌔신', '스나이퍼', '레인저'];
-const BOT_CHATS = ['안녕! 같이 사냥하자', '여기 몬스터 많다 ㅎㅎ', '레벨업 했다!', '파티 구해요~', '이 스테이지 예쁘다', '조심해 정예 몬스터야', '힐 필요하면 말해', '골드 모으는 중', '보스 잡으러 가자', 'ㅋㅋㅋ', '장비 좋은 거 떴다!', '같이 놀자~'];
-const BOT_RANGED = ['궁수', '스나이퍼', '레인저', '마법사', '아크메이지', '사제', '비숍'];
-game.bots = [];
-function spawnBots() {
-    game.bots = BOT_NAMES.map((name, i) => {
-        const angle = (i / BOT_NAMES.length) * Math.PI * 2;
-        const dist = 180 + (i % 4) * 130;
-        return {
-            name, job: BOT_JOBS[i % BOT_JOBS.length],
-            level: Math.max(1, game.player.level + ((i * 7) % 11) - 5),
-            x: CENTER_X + Math.cos(angle) * dist,
-            y: CENTER_Y + Math.sin(angle) * dist,
-            tx: CENTER_X, ty: CENTER_Y,
-            speed: 1.5 + (i % 3) * 0.35,
-            state: i % 3 === 0 ? 'hunt' : 'town',
-            stateTimer: 300 + i * 90,
-            atkCd: 0, attackTimer: 0, moving: false,
-            facingDir: 'down', walkPhase: Math.random() * 10,
-            chat: '', chatTimer: 0,
-            chatCd: 400 + Math.floor(Math.random() * 900)
-        };
-    });
-}
-function updateBots() {
-    if (!game.bots.length) spawnBots();
-    const p = game.player;
-    game.bots.forEach(bot => {
-        bot.stateTimer--;
-        bot.atkCd = Math.max(0, bot.atkCd - 1);
-        bot.attackTimer = Math.max(0, bot.attackTimer - 1);
-        if (bot.chatTimer > 0) bot.chatTimer--;
-        bot.chatCd--;
-        if (bot.chatCd <= 0) {
-            bot.chat = BOT_CHATS[Math.floor(Math.random() * BOT_CHATS.length)];
-            bot.chatTimer = 240;
-            bot.chatCd = 700 + Math.floor(Math.random() * 1400);
-        }
-        if (bot.stateTimer <= 0) {
-            bot.state = Math.random() < 0.55 ? 'hunt' : 'town';
-            bot.stateTimer = 600 + Math.floor(Math.random() * 900);
-            if (bot.state === 'town') {
-                bot.tx = CENTER_X + (Math.random() - 0.5) * 520;
-                bot.ty = CENTER_Y + (Math.random() - 0.5) * 520;
-            }
-        }
-        let target = null;
-        if (bot.state === 'hunt') {
-            let best = 1e9;
-            game.golems.forEach(m => {
-                if (m.hp <= 0) return;
-                const d = Math.hypot(m.x - bot.x, m.y - bot.y);
-                if (d < best) { best = d; target = m; }
-            });
-            if (target) { bot.tx = target.x; bot.ty = target.y; }
-        }
-        const dx = bot.tx - bot.x, dy = bot.ty - bot.y;
-        const dist = Math.hypot(dx, dy);
-        const range = BOT_RANGED.includes(bot.job) ? 170 : 58;
-        bot.moving = false;
-        if (target && dist <= range) {
-            applyFacing(bot, dx, dy);
-            if (bot.atkCd <= 0) {
-                bot.atkCd = MOTION.attackFrames; // 봇도 초당 1.2번
-                bot.attackTimer = MOTION.attackFrames;
-                const dmg = Math.round((18 + bot.level * 4) * (0.8 + Math.random() * 0.5));
-                target.hp -= dmg;
-                addText(target.x, target.y - 44, `-${dmg}`, '#a5f3fc');
-                if (target.hp <= 0) handleMonsterDeath(target);
-            }
-        } else if (dist > 14) {
-            bot.x += (dx / dist) * bot.speed;
-            bot.y += (dy / dist) * bot.speed;
-            bot.moving = true;
-            bot.walkPhase += bot.speed * 0.085;
-            applyFacing(bot, dx, dy);
-            if (bot.state === 'town' && dist < 30) {
-                bot.tx = CENTER_X + (Math.random() - 0.5) * 560;
-                bot.ty = CENTER_Y + (Math.random() - 0.5) * 560;
-            }
-        }
-        bot.x = Math.max(40, Math.min(WORLD_W - 40, bot.x));
-        bot.y = Math.max(40, Math.min(WORLD_H - 40, bot.y));
-    });
-}
-function drawBots() {
-    const viewW = VIEW_W / (game.zoom || 1), viewH = VIEW_H / (game.zoom || 1);
-    game.bots.forEach(bot => {
-        if (bot.x < game.camX - 90 || bot.x > game.camX + viewW + 90 ||
-            bot.y < game.camY - 130 || bot.y > game.camY + viewH + 90) return;
-        const bob = bot.moving ? Math.abs(Math.sin(bot.walkPhase)) * -4 : Math.sin(game.frame * 0.05 + bot.walkPhase) * 1.2;
-        ctx.save();
-        ctx.translate(bot.x, bot.y);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.beginPath(); ctx.ellipse(0, 16, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.translate(0, bob);
-        drawJobSprite(ctx, bot.job, 0, -12, 1.16, game.frame,
-            poseStateOf(bot, { hpRatio: 1 }));
-        ctx.restore();
-        // 이름표
-        ctx.font = 'bold 11px sans-serif';
-        const label = `Lv.${bot.level} ${bot.name}`;
-        const w = ctx.measureText(label).width + 16;
-        ctx.fillStyle = 'rgba(30,41,59,0.78)';
-        ctx.beginPath(); ctx.roundRect(bot.x - w / 2, bot.y - 78, w, 19, 8); ctx.fill();
-        ctx.strokeStyle = 'rgba(147,197,253,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.fillStyle = '#dbeafe'; ctx.textAlign = 'center';
-        ctx.fillText(label, bot.x, bot.y - 65);
-        // 말풍선
-        if (bot.chatTimer > 0 && bot.chat) {
-            ctx.font = '12px sans-serif';
-            const cw = ctx.measureText(bot.chat).width + 20;
-            ctx.fillStyle = 'rgba(255,255,255,0.95)';
-            ctx.beginPath(); ctx.roundRect(bot.x - cw / 2, bot.y - 112, cw, 24, 10); ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(bot.x - 6, bot.y - 89); ctx.lineTo(bot.x + 6, bot.y - 89); ctx.lineTo(bot.x, bot.y - 80);
-            ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#1f2937';
-            ctx.fillText(bot.chat, bot.x, bot.y - 96);
-        }
-    });
-}
-
-
 // ===== 진짜 멀티플레이 (서버 접속 시) =====
 game.remotePlayers = [];
 game.multiOnline = false;
@@ -9504,7 +9443,7 @@ if (location.protocol.startsWith('http')) {
         es.onmessage = e => {
             try {
                 const list = JSON.parse(e.data);
-                game.remotePlayers = list.filter(p => p.id !== MULTI_ID && p.stage === game.stage);
+                game.remotePlayers = list.filter(p => p.id !== MULTI_ID && p.stage === game.stage && (p.area || 'world') === (game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world'));
             } catch (err) {}
         };
         setInterval(() => {
@@ -9515,7 +9454,7 @@ if (location.protocol.startsWith('http')) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     id: MULTI_ID, name: p.name || '플레이어', job: p.job,
-                    level: p.level, stage: game.stage,
+                    level: p.level, stage: game.stage, area: game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world',
                     x: Math.round(p.x), y: Math.round(p.y),
                     dir: p.facingDir || 'down', dir8: p.facingDir8 || p.facingDir || 'down', dir16: p.facingDir16 || p.facingDir || 'down',
                     moving: !!p.moving, attacking: p.attackTimer > 0
@@ -9556,8 +9495,12 @@ function positionChatBoxForKeyboard() {
     box.style.setProperty('bottom', (kb > 80 ? kb + 10 : 78) + 'px', 'important');
 }
 function toggleChat() {
-    chatOpen = !chatOpen;
-    document.getElementById('chat-box').style.display = chatOpen ? 'block' : 'none';
+    const box = document.getElementById('chat-box');
+    const input = document.getElementById('chat-input');
+    // 창이 열려 채팅이 숨겨졌던 경우에도 상태가 어긋나지 않게 실제 표시 기준으로 판단
+    chatOpen = !(chatOpen && box.style.display !== 'none');
+    window._chatOpen = chatOpen;
+    box.style.display = chatOpen ? 'block' : 'none';
     if (chatOpen) {
         chatUnread = 0;
         const badge = document.getElementById('chat-badge');
@@ -9565,9 +9508,12 @@ function toggleChat() {
         const log = document.getElementById('chat-log');
         log.scrollTop = log.scrollHeight;
         positionChatBoxForKeyboard();
-        const input = document.getElementById('chat-input');
-        if (input) setTimeout(() => { input.focus(); positionChatBoxForKeyboard(); }, 50);
+        // 모바일 키보드는 사용자 터치와 같은 순간에 focus해야 열린다 (setTimeout이면 씹힘)
+        if (input) { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } }
+        setTimeout(positionChatBoxForKeyboard, 60);
+        setTimeout(positionChatBoxForKeyboard, 350);
     } else {
+        if (input) input.blur();
         positionChatBoxForKeyboard();
     }
 }
@@ -9615,18 +9561,20 @@ function sendChat() {
     const text = (input.value || '').trim().slice(0, 80);
     if (!text) return;
     input.value = '';
-    if (text.startsWith('/')) { input.blur(); const _cmd = text.replace(/\s+/g, '').toLowerCase(); if (_cmd === '/개발자모드') { toggleDevMode(true); if (game.devMode && chatOpen) toggleChat(); } else if (_cmd === '/개발자모드off' || _cmd === '/off') toggleDevMode(false); else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); return; }
+    if (text.startsWith('/')) { const _cmd = text.replace(/\s+/g, '').toLowerCase(); if (_cmd === '/개발자모드') { toggleDevMode(true); if (game.devMode && chatOpen) toggleChat(); } else if (_cmd === '/개발자모드off' || _cmd === '/off') toggleDevMode(false); else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); return; }
     const name = game.player.name || '플레이어';
     addChatMsg(name, text, MULTI_ID);
     if (location.protocol.startsWith('http')) {
         fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: MULTI_ID, name, text }) }).catch(() => {});
     }
-    input.blur();
+    // 전송해도 키보드를 닫지 않고 바로 이어서 쓸 수 있게 포커스 유지
+    try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
 }
 document.getElementById('chat-input').addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Enter') sendChat();
+    // 한글 조합 중 엔터는 마지막 글자를 확정하는 키라서 전송하면 글자가 씹힌다
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendChat(); }
 });
 function drawChatBubble(x, y, text) {
     ctx.font = 'bold 12px sans-serif';
@@ -9728,7 +9676,7 @@ function update() {
         }
     }
 
-    if (game.autoHunt && !p.moving) {
+    if (game.autoHunt && !p.moving && !game.farmMap) {
         if (p.hp < p.maxHp * 0.55) {
             const { bestIdx } = getPotionSummary();
             if (bestIdx >= 0 && game.frame % 45 === 0) useBagItem(bestIdx);
@@ -9736,6 +9684,7 @@ function update() {
         let target = null, bestD = Infinity;
         for (const g of game.golems) {
             if (g.hp <= 0 || !sameBossSide(p, g)) continue;
+            if (!game.dungeon && getZoneAt(p.x, p.y) !== getZoneAt(g.x, g.y)) continue;
             const d = Math.hypot(g.x - p.x, g.y - p.y);
             if (d < bestD) { bestD = d; target = g; }
         }
@@ -9818,12 +9767,13 @@ function update() {
     if (!p.moving && p.attackTimer === 0 && game.frame >= (p._nextBasicAttackFrame || 0)) {
         let nearest = null, bestDist = stNow.autoRange, isBoss = false;
         for (const g of game.golems) {
-            if (g.hp <= 0) continue;
+            if (g.hp <= 0 || !sameBossSide(p, g)) continue;
+            if (!game.dungeon && getZoneAt(p.x, p.y) !== getZoneAt(g.x, g.y)) continue;
             const d = Math.hypot(g.x - p.x, g.y - p.y);
             if (d <= bestDist) { bestDist = d; nearest = g; isBoss = false; }
         }
         const b = game.northBoss;
-        if (b && b.active && b.hp > 0) {
+        if (b && b.active && b.hp > 0 && inBossRoom(p.x, p.y)) {
             const db = Math.hypot(b.x - p.x, b.y - p.y);
             if (db <= bestDist + 24) { bestDist = db; nearest = b; isBoss = true; }
         }
@@ -9872,13 +9822,7 @@ function update() {
         renderModal();
     }
 
-    if (p.hp <= 0) {
-        if (game.dungeon) exitDungeon();
-        p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y;
-        p.hp = Math.round(p.maxHp * 0.6); p.mp = p.maxMp; p.invincibleTimer = 120;
-        addText(p.x, p.y - 70, '💀 죽었어요! 마을에서 부활했습니다', '#ffe066');
-        playAttackSound(jobAttackKind());
-    }
+    if (p.hp <= 0) checkPlayerDeath();
     updateTelegraphs();
     updateBossRoom();
     game.golems.forEach(g => {
@@ -9914,7 +9858,7 @@ function update() {
             g.aggro = true; g.tx = p.x; g.ty = p.y;
             if (g.elite && sameBossSide(g, p) && g.skillCd <= 0 && !(g.casting > 0) && distToPlayer < 250) {
                 if (g.skillIdx === undefined) g.skillIdx = Math.floor(Math.random() * ELITE_SKILLS.length);
-                startTelegraph(g, STAGE_ELITE_SKILLS[Math.max(0, Math.min(10, game.stage - 1))]);
+                startTelegraph(g, STAGE_ELITE_SKILLS[(game.stage - 1) % 11]);
                 g.skillCd = 420;
             }
             if (g.casting > 0) return;
@@ -9951,7 +9895,7 @@ function update() {
         if (b.skillCd === undefined) b.skillCd = 200;
         if (b.skillCd > 0) b.skillCd--;
         if (!playerInTown && inBossRoom(p.x, p.y) && distBoss < 360 && b.skillCd <= 0 && !(b.casting > 0) && !(b.stunTimer > 0)) {
-            if (!b.skillSet || b.skillStage !== game.stage) { b.skillSet = STAGE_BOSS_SKILLS[Math.max(0, Math.min(10, game.stage - 1))]; b.skillStage = game.stage; b.skillIdx = 0; }
+            if (!b.skillSet || b.skillStage !== game.stage) { b.skillSet = STAGE_BOSS_SKILLS[(game.stage - 1) % 11]; b.skillStage = game.stage; b.skillIdx = 0; }
             b.skillIdx = ((b.skillIdx || 0) + 1) % b.skillSet.length;
             startTelegraph(b, b.skillSet[b.skillIdx]);
             b.skillCd = 210;
@@ -9969,7 +9913,7 @@ function update() {
                     const bossAtk = b.atk || (18 + game.stage * 4);
                     const dmg = Math.max(8, Math.round(bossAtk - stNow.def * 0.5));
                     if (!game.devInvincible) { p.hitTimer = MOTION.hitFrames; p.hp = Math.max(0, p.hp - dmg); checkPlayerDeath(); }
-                    p.invincibleTimer = 30;
+                    if (p.hp > 0) p.invincibleTimer = Math.max(p.invincibleTimer, 30);
                     playAttackSound('boss');
                     addText(p.x, p.y - 72, `보스 -${dmg}`, '#ff4d4d');
                 });
@@ -9997,13 +9941,14 @@ function update() {
 
     updateGroundDrops();
     if (game.particles.length < 95 && game.frame % 3 === 0) spawnConfetti(CENTER_X, CENTER_Y - 10, 2, 0.4);
-    game.particles.forEach((pt, i) => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; if (pt.life <= 0) game.particles.splice(i, 1); });
+    game.particles = game.particles.filter(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; return pt.life > 0; });
     if (game._pendingHits && game._pendingHits.length) {
-        game._pendingHits = game._pendingHits.filter(h => { if (--h.delay <= 0) { h.fn(); return false; } return true; });
+        const _hits = game._pendingHits; game._pendingHits = [];
+        _hits.forEach(h => { if (--h.delay <= 0) h.fn(); else game._pendingHits.push(h); });
     }
     game.effects = game.effects.filter(e => --e.life > 0);
     if (game.shake > 0) game.shake = Math.max(0, game.shake - 0.55);
-    game.texts.forEach((t, i) => { t.y -= 1.0; t.life -= 0.022; if (t.life <= 0) game.texts.splice(i, 1); });
+    game.texts = game.texts.filter(t => { t.y -= 1.0; t.life -= 0.022; return t.life > 0; });
 }
 
 // ===== 일러스트 그래픽: 스테이지별 팔레트와 오브젝트 =====
@@ -10020,7 +9965,7 @@ const STAGE_VISUALS = {
     10: { base: '#d9b48f', deep: '#bd9668', light: '#eccfa8', path: '#f2e2c2', town: '#f6ead0', accent: '#fde047', deco: 'star',    tree: 'leafy',   canopy: '#c98a4b', canopyHi: '#e8b878' },
     11: { base: '#b7a6e8', deep: '#8f7fd6', light: '#ddd2ff', path: '#efe6ff', town: '#f3ecff', accent: '#a5f3fc', deco: 'dew', tree: 'leafy', canopy: '#7c6bd6', canopyHi: '#b7a6ff' }
 };
-function getStageVisual() { return STAGE_VISUALS[game.stage] || STAGE_VISUALS[1]; }
+function getStageVisual() { return STAGE_VISUALS[game.stage] || STAGE_VISUALS[((game.stage - 1) % 11) + 1]; }
 const GROUND_TILE_SOURCES = [
     'data:image/webp;base64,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',
     'data:image/webp;base64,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',
@@ -10035,7 +9980,7 @@ const GROUND_TILE_SOURCES = [
 ];
 const GROUND_TILE_IMAGES = GROUND_TILE_SOURCES.map(src => { const img = new Image(); img.src = src; return img; });
 function drawGroundTexture() {
-    const img = GROUND_TILE_IMAGES[(game.stage || 1) - 1];
+    const img = GROUND_TILE_IMAGES[(((game.stage || 1) - 1) % 11)];
     if (!img || !img.complete || !img.naturalWidth) return false;
     const SIZE = 420;
     const x0 = Math.floor((game.camX - 10) / SIZE), x1 = Math.floor((game.camX + VIEW_W / (game.zoom || 1) + 10) / SIZE);
@@ -10578,8 +10523,20 @@ function drawThemeNpcs() {
             else if (dist < 8) { n.wait = 180 + Math.random() * 300; pickNpcTarget(n); n.moving = false; }
             else {
                 const sp = 0.85;
-                n.x += dx / dist * sp; n.y += dy / dist * sp;
-                applyFacing(n, dx, dy); n.dir = n.facingLeft ? -1 : 1; n.moving = true; n.motionState = actorStateOf(n);
+                let gx = n.tx, gy = n.ty;
+                if (isTownPoint(n.x, n.y) !== isTownPoint(n.tx, n.ty)) {
+                    // 성벽을 통과하지 않고 가장 가까운 성문으로 돌아간다
+                    const gates = [[CENTER_X, CENTER_Y - TOWN_HALF], [CENTER_X, CENTER_Y + TOWN_HALF], [CENTER_X - TOWN_HALF, CENTER_Y], [CENTER_X + TOWN_HALF, CENTER_Y]];
+                    gates.sort((a, b) => Math.hypot(a[0] - n.x, a[1] - n.y) - Math.hypot(b[0] - n.x, b[1] - n.y));
+                    const gate = gates[0];
+                    const outX = gate[0] === CENTER_X ? 0 : Math.sign(gate[0] - CENTER_X);
+                    const outY = gate[1] === CENTER_Y ? 0 : Math.sign(gate[1] - CENTER_Y);
+                    const side = isTownPoint(n.tx, n.ty) ? -1 : 1;
+                    gx = gate[0] + outX * 80 * side; gy = gate[1] + outY * 80 * side;
+                }
+                const gdx = gx - n.x, gdy = gy - n.y, gd = Math.hypot(gdx, gdy) || 1;
+                n.x += gdx / gd * sp; n.y += gdy / gd * sp;
+                applyFacing(n, gdx, gdy); n.dir = n.facingLeft ? -1 : 1; n.moving = true; n.motionState = actorStateOf(n);
             }
         }
         const bob = n.moving ? Math.abs(Math.sin(game.frame * 0.18 + i * 2.1)) * 4 : Math.sin(game.frame * 0.05 + i * 2.1) * 2;
@@ -10618,7 +10575,7 @@ function talkNpc() {
     if (game._nearNpc === null || game._nearNpc === undefined) return;
     game.talkNpcIdx = game._nearNpc; game.talkLine = 0;
     const mq = mainQuestState();
-    if (!mq.started && ((game.stage * 7 + game._nearNpc * 13) % 29) === 11) {
+    if (!mq.started && game._nearNpc === ((game.stage * 7 + 1) % 3)) {
         mq.started = true; saveGame(false);
         addText(game.player.x, game.player.y - 110, '📜 메인 퀘스트가 시작됐어요. 퀘스트 창을 확인하세요.', '#f59e0b');
         playSound('levelup');
@@ -10888,11 +10845,13 @@ function draw() {
             ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
             ctx.fillText('🏰 던전 입구', dp.x, dp.y - 135);
             ctx.restore();
-            const _db = document.getElementById('dungeon-btn'); if (_db) _db.style.display = (Math.hypot(game.player.x - dp.x, game.player.y - dp.y) < 150 && !game.activeUiTab) ? 'block' : 'none';
+            const _db = document.getElementById('dungeon-btn'); if (_db) { _db.textContent = '🏰 던전 — 입장하기'; _db.style.display = (Math.hypot(game.player.x - dp.x, game.player.y - dp.y) < 150 && !game.activeUiTab) ? 'block' : 'none'; }
         }
         if (!dp || dp.stage !== game.stage) { const _db2 = document.getElementById('dungeon-btn'); if (_db2) _db2.style.display = 'none'; }
     }
     if (game.dungeon) {
+        const _db3 = document.getElementById('dungeon-btn');
+        if (_db3) { _db3.style.display = game.activeUiTab ? 'none' : 'block'; _db3.textContent = '🏰 던전 — 마을로 나가기'; }
         const DMAP = ['....................................',
 '....................................',
 '....................................',
@@ -11121,8 +11080,18 @@ function draw() {
     ctx.restore();
     if (game._deathFx && game._deathFx.timer > 0) { const df = game._deathFx; const dp = 1 - df.timer / MOTION.deathFrames; ctx.save(); ctx.globalAlpha = 1 - dp; ctx.translate(df.x, df.y + dp * 10); if (df.job !== '노비스') ctx.rotate(dp * 1.2); drawJobSprite(ctx, df.job, 0, 2, 1.16, game.frame, { moving: false, attacking: false, dir: df.dir, dir8: df.dir8, dir16: df.dir16, deathTimer: df.timer, hpRatio: 0 }); ctx.restore(); df.timer--; }
 
-    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(p.x - 22, p.y - 72 + bob, 44, 18, 9); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.name, p.x, p.y - 59 + bob);
+    ctx.font = 'bold 11px sans-serif';
+    const _nameW = Math.max(44, ctx.measureText(p.name || '').width + 16);
+    const _titleName = typeof currentTitleName === 'function' ? currentTitleName() : '';
+    if (_titleName) {
+        ctx.font = 'bold 10px sans-serif';
+        const _tw = ctx.measureText(_titleName).width + 14;
+        ctx.fillStyle = 'rgba(120,72,0,0.82)'; ctx.beginPath(); ctx.roundRect(p.x - _tw / 2, p.y - 92 + bob, _tw, 16, 8); ctx.fill();
+        ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.fillText(_titleName, p.x, p.y - 80 + bob);
+        ctx.font = 'bold 11px sans-serif';
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(p.x - _nameW / 2, p.y - 72 + bob, _nameW, 18, 9); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(p.name, p.x, p.y - 59 + bob);
 
     game.texts.forEach(t => {
         const isDmg = /^-|CRIT|-\d/.test(t.text);

@@ -2,6 +2,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const GAME_FILE = fs.existsSync(path.join(__dirname, 'game.html'))
@@ -24,9 +25,35 @@ async function dbCmd(cmd) {
 }
 async function dbGet(key) { const v = await dbCmd(['GET', key]); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 async function dbSet(key, val) { await dbCmd(['SET', key, JSON.stringify(val)]); }
+function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); const hash = crypto.scryptSync(pw, salt, 64).toString('hex'); return salt + ':' + hash; }
+function checkPw(acc, pw) {
+    if (!acc) return false;
+    if (acc.pwHash) { const [salt, hash] = String(acc.pwHash).split(':'); if (!salt || !hash) return false; const calc = crypto.scryptSync(pw, salt, 64); const orig = Buffer.from(hash, 'hex'); return orig.length === calc.length && crypto.timingSafeEqual(orig, calc); }
+    return acc.pw === pw; // 구버전 평문 계정 (로그인 성공 시 해시로 교체)
+}
+function readBody(req, res, limit, cb) {
+    let body = '', tooBig = false;
+    req.on('data', c => { body += c; if (body.length > limit) tooBig = true; });
+    req.on('end', () => {
+        if (tooBig) { res.writeHead(413, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false, msg: '요청이 너무 커요.' })); }
+        cb(body);
+    });
+    req.on('error', () => { try { res.writeHead(400); res.end(); } catch (e) {} });
+}
+function sendToClients(data) {
+    for (const res of [...clients]) { try { res.write(data); } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} } }
+}
 // 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
 const FARM_CROP_GROW = { carrot:1, tomato:2, corn:3, pumpkin:5, strawberry:8, watermelon:12 };
-const farmPlots = Array.from({ length: 20 }, () => null);
+let farmPlots = Array.from({ length: 20 }, () => null);
+let farmReady = (async () => {
+    const savedFarm = await dbGet('farm:plots');
+    if (Array.isArray(savedFarm) && savedFarm.length === 20) farmPlots = savedFarm;
+    const savedNames = await dbGet('names:taken');
+    if (savedNames && typeof savedNames === 'object') for (const [k, v] of Object.entries(savedNames)) takenNames.set(k, v);
+})();
+function persistFarm() { dbSet('farm:plots', farmPlots); }
+function persistNames() { dbSet('names:taken', Object.fromEntries(takenNames)); }
 function farmClean() { const now = Date.now(); for (let i = 0; i < farmPlots.length; i++) if (farmPlots[i] && farmPlots[i].rentUntil < now) farmPlots[i] = null; }
 function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random() * 100; for (let i = 0; i < 7; i++) { r -= w[i]; if (r <= 0) return i; } return 0; }
 
@@ -34,10 +61,11 @@ function broadcast() {
     const now = Date.now();
     for (const [id, p] of players) if (now - p.lastSeen > 5000) players.delete(id);
     const list = [...players.values()].map(p => p.state);
-    const data = `data: ${JSON.stringify(list)}\n\n`;
-    for (const res of clients) res.write(data);
+    sendToClients(`data: ${JSON.stringify(list)}\n\n`);
 }
 setInterval(broadcast, 120);
+setInterval(() => sendToClients(': ping\n\n'), 25000);
+const chatLastAt = new Map();
 
 const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
@@ -48,9 +76,7 @@ const server = http.createServer((req, res) => {
             res.end(buf);
         });
     } else if (url === '/state' && req.method === 'POST') {
-        let body = '';
-        req.on('data', c => { body += c; if (body.length > 4096) req.destroy(); });
-        req.on('end', () => {
+        readBody(req, res, 4096, (body) => {
             try {
                 const s = JSON.parse(body);
                 if (s && typeof s.id === 'string') {
@@ -61,9 +87,11 @@ const server = http.createServer((req, res) => {
                             name: String(s.name || '플레이어').slice(0, 16),
                             job: String(s.job || '노비스').slice(0, 12),
                             level: Math.max(1, Math.min(999, +s.level || 1)),
-                            stage: Math.max(1, Math.min(10, +s.stage || 1)),
-                            x: +s.x || 0, y: +s.y || 0,
+                            stage: Math.max(1, Math.min(30, +s.stage || 1)),
+                            area: ['world', 'dungeon', 'farm'].includes(s.area) ? s.area : 'world',
+                            x: Math.max(-1000, Math.min(11000, +s.x || 0)), y: Math.max(-1000, Math.min(11000, +s.y || 0)),
                             dir: ['up', 'down', 'left', 'right'].includes(s.dir) ? s.dir : 'down',
+                            dir16: ['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft'].includes(s.dir16) ? s.dir16 : (['up','down','left','right'].includes(s.dir) ? s.dir : 'down'),
                             moving: !!s.moving, attacking: !!s.attacking
                         }
                     });
@@ -72,41 +100,38 @@ const server = http.createServer((req, res) => {
             res.writeHead(204); res.end();
         });
     } else if (url === '/name' && req.method === 'POST') {
-        let body = '';
-        req.on('data', c => { body += c; if (body.length > 1024) req.destroy(); });
-        req.on('end', () => {
+        readBody(req, res, 1024, async (body) => { await farmReady;
             let ok = false;
             try {
                 const m = JSON.parse(body);
                 const name = String(m.name || '').trim().slice(0, 16);
                 const id = String(m.id || '').slice(0, 40);
                 if (name && id) {
-                    const owner = takenNames.get(name);
-                    if (!owner || owner === id) { takenNames.set(name, id); ok = true; }
+                    const key = name.toLowerCase();
+                    const owner = takenNames.get(key);
+                    if (!owner || owner === id) { takenNames.set(key, id); persistNames(); ok = true; }
                 }
             } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok }));
         });
     } else if (url === '/chat' && req.method === 'POST') {
-        let body = '';
-        req.on('data', c => { body += c; if (body.length > 2048) req.destroy(); });
-        req.on('end', () => {
+        readBody(req, res, 2048, (body) => {
             try {
                 const m = JSON.parse(body);
                 const text = String(m.text || '').trim().slice(0, 80);
-                if (text) {
-                    const msg = { id: String(m.id || '').slice(0, 40), name: String(m.name || '플레이어').slice(0, 16), text };
-                    const data = `event: chat\ndata: ${JSON.stringify(msg)}\n\n`;
-                    for (const res of clients) res.write(data);
+                const chatId = String(m.id || '').slice(0, 40);
+                const nowMs = Date.now();
+                if (text && nowMs - (chatLastAt.get(chatId) || 0) >= 400) {
+                    chatLastAt.set(chatId, nowMs);
+                    const msg = { id: chatId, name: String(m.name || '플레이어').slice(0, 16), text };
+                    sendToClients(`event: chat\ndata: ${JSON.stringify(msg)}\n\n`);
                 }
             } catch (e) {}
             res.writeHead(204); res.end();
         });
     } else if (url === '/account' && req.method === 'POST') {
-        let body = '';
-        req.on('data', c => { body += c; if (body.length > 2097152) req.destroy(); });
-        req.on('end', async () => {
+        readBody(req, res, 2097152, async (body) => {
             let out = { ok: false, msg: '잘못된 요청이에요.' };
             try {
                 const m = JSON.parse(body || '{}');
@@ -114,12 +139,13 @@ const server = http.createServer((req, res) => {
                 const pw = String(m.pw || '').slice(0, 64);
                 if (id && pw) {
                     let acc = accounts.get(id) || await dbGet('account:' + id);
+                    const validData = Array.isArray(m.data) && m.data.length <= 3 ? m.data : null;
                     if (m.action === 'login') {
-                        if (!acc) { acc = { pw, data: m.data || null }; accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true, data: null }; }
-                        else if (acc.pw !== pw) out = { ok: false, msg: '비밀번호가 달라요.' };
-                        else out = { ok: true, data: acc.data };
+                        if (!acc) { acc = { pwHash: hashPw(pw), data: validData }; accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true, data: null }; }
+                        else if (!checkPw(acc, pw)) out = { ok: false, msg: '비밀번호가 달라요.' };
+                        else { if (!acc.pwHash) { acc.pwHash = hashPw(pw); delete acc.pw; accounts.set(id, acc); await dbSet('account:' + id, acc); } out = { ok: true, data: acc.data }; }
                     } else if (m.action === 'save') {
-                        if (acc && acc.pw === pw) { acc.data = m.data; accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true }; }
+                        if (acc && checkPw(acc, pw) && validData) { acc.data = validData; if (!acc.pwHash) { acc.pwHash = hashPw(pw); delete acc.pw; } accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true }; }
                         else out = { ok: false, msg: '계정을 확인하지 못했어요.' };
                     }
                 }
@@ -128,13 +154,14 @@ const server = http.createServer((req, res) => {
             res.end(JSON.stringify(out));
         });
     } else if (url === '/farm' && req.method === 'GET') {
-        farmClean();
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ plots: farmPlots }));
+        farmReady.then(() => {
+            farmClean();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ plots: farmPlots }));
+        });
     } else if (url === '/farm' && req.method === 'POST') {
-        let body = '';
-        req.on('data', c => { body += c; if (body.length > 2048) req.destroy(); });
-        req.on('end', () => {
+        readBody(req, res, 2048, async (body) => {
+            await farmReady;
             farmClean();
             let out = { ok: false, msg: '잘못된 요청' };
             try {
@@ -159,6 +186,7 @@ const server = http.createServer((req, res) => {
                     }
                 }
             } catch (e) {}
+            if (out.ok) persistFarm();
             out.plots = farmPlots;
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(out));
@@ -172,6 +200,7 @@ const server = http.createServer((req, res) => {
         res.write('retry: 2000\n\n');
         clients.add(res);
         req.on('close', () => clients.delete(res));
+        res.on('error', () => clients.delete(res));
     } else {
         res.writeHead(404); res.end();
     }
