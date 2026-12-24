@@ -2,7 +2,12 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="더월드">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fdf6e0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>더월드 (THE WORLD) - 확장판 v12.32 (메뉴 내 몬스터·스테이지·아이템 도감 추가)</title>
     <style>
         * {
@@ -198,8 +203,8 @@
         .dev-menu-item { padding-left: 18px; }
         #menu-bar {
             position: absolute;
-            top: 84px;
-            left: 14px;
+            top: 94px;
+            left: 10px;
             display: flex;
             gap: 6px;
             z-index: 12;
@@ -2512,8 +2517,8 @@ const JOB_TREE = {
 //       heal(회복) buff(무적+회복) drain(흡혈 광역) execute(처형) knockback(밀쳐내기)
 const JOB_SKILLS = {
     '노비스': [
-        { id: 'nova', fx: 'starNova', name: '스타 노바', icon: '✦', type: 'aoe', mp: 18, cdMax: 180, mult: 2.3, radius: 135, color: '#38bdf8', desc: '주변 몬스터에게 광역 피해를 줍니다.' },
-        { id: 'dash_strike', fx: 'windSlash', name: '바람 가르기', icon: '⚔', type: 'dash', mp: 14, cdMax: 150, mult: 2.0, radius: 105, color: '#a5f3fc', desc: '가장 가까운 적에게 돌진해 주변을 벱니다.' }
+        { id: 'stone_throw', fx: 'stoneThrow', name: '돌던지기', icon: '🪨', type: 'focused', mp: 10, cdMax: 120, mult: 2.2, radius: 260, targets: 1, color: '#a8a29e', desc: '돌을 던져 가장 가까운 적을 맞춥니다.' },
+        { id: 'power_strike', fx: 'powerStrike', name: '강하게 공격하기', icon: '💪', type: 'aoe', mp: 14, cdMax: 180, mult: 2.8, radius: 95, color: '#f59e0b', desc: '힘을 모아 주변 적을 강하게 내리칩니다.' }
     ],
     '전사': [
         { id: 'warrior_spin', fx: 'whirlwind', name: '회전 베기', icon: '🌀', type: 'knockback', mp: 16, cdMax: 170, mult: 2.6, radius: 125, color: '#f43f5e', desc: '회전하며 주변 적을 베고 밀쳐냅니다.' },
@@ -6124,6 +6129,22 @@ function drawNamedSkillEffect(e, progress, alpha) {
             const a = progress * 7 + (i / 6) * Math.PI * 2;
             star(e.x + Math.cos(a) * r * 1.7, e.y - 34 + Math.sin(a) * r * 1.7, 6, a, c);
         }
+    } else if (kind === 'stoneThrow') {
+        const sx = e.x + (progress - 0.5) * R * 2.2, sy = e.y - 70 + progress * 55 - Math.sin(progress * Math.PI) * 40;
+        ctx.fillStyle = '#78716c'; ctx.beginPath();
+        for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + progress * 9; const rr = 13 + (i % 2) * 4; i ? ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr) : ctx.moveTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#44403c'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(sx - 4, sy - 5, 4, 0, Math.PI * 2); ctx.fill();
+        for (let i = 1; i <= 4; i++) { ctx.fillStyle = `rgba(168,162,158,${alpha * 0.35 / i})`; ctx.beginPath(); ctx.arc(sx - i * 16, sy + i * 3, 7 - i, 0, Math.PI * 2); ctx.fill(); }
+    } else if (kind === 'powerStrike') {
+        const r = R * (0.3 + progress * 0.9);
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 7 * alpha + 2;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y + 10, r, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + seed; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * r * 0.35, e.y + 10 + Math.sin(a) * r * 0.15); ctx.lineTo(e.x + Math.cos(a) * r, e.y + 10 + Math.sin(a) * r * 0.42); ctx.stroke(); }
+        ctx.fillStyle = '#fbbf24'; ctx.font = `900 ${Math.round(26 + progress * 18)}px sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText('쾅!', e.x, e.y - 46 - progress * 16);
     } else if (kind === 'starNova') {
         const r = R * (0.25 + progress * 0.95);
         star(e.x, e.y - 18, r * 0.62, progress * 1.6, c);
