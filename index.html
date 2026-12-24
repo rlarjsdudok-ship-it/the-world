@@ -989,6 +989,7 @@
                 <button class="tool-popover-item" data-tab="codex" role="menuitem">도감</button>
                 <button class="tool-popover-item" data-tab="pet" role="menuitem">🐾 펫</button>
                 <button class="tool-popover-item" data-tab="quest" role="menuitem">📜 퀘스트</button>
+                <button class="tool-popover-item" onclick="accountLogin()" role="menuitem">👤 계정</button>
                 <button class="tool-popover-item" data-tab="shop" role="menuitem">🛒 상점</button>
                 <button class="tool-popover-item" data-tab="farm" role="menuitem">🌾 농장</button>
                 
@@ -4366,6 +4367,36 @@ function buildSavePayload() {
     };
 }
 
+// ===== 계정 (기기/브라우저가 바뀌어도 같은 캐릭터) =====
+let _accountSyncAt = 0;
+function accountInfo() { try { return JSON.parse(localStorage.getItem('the_world_account') || 'null'); } catch (e) { return null; } }
+async function accountRequest(payload) {
+    const r = await fetch('/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    return r.json();
+}
+async function accountLogin() {
+    if (location.protocol === 'file:') { alert('계정은 Render 링크나 앱에서만 쓸 수 있어요.'); return; }
+    const id = prompt('계정 아이디를 입력하세요. 처음이면 새로 만들어져요.');
+    if (!id) return;
+    const pw = prompt('비밀번호를 입력하세요.');
+    if (!pw) return;
+    try {
+        const res = await accountRequest({ action: 'login', id, pw, data: getSlotsData() });
+        if (!res.ok) { alert(res.msg || '로그인에 실패했어요.'); return; }
+        localStorage.setItem('the_world_account', JSON.stringify({ id, pw }));
+        if (res.data) { setSlotsData(res.data); alert('계정을 불러왔어요. 게임을 다시 시작하면 캐릭터가 적용돼요.'); }
+        else alert('계정을 만들었어요. 이제 이 아이디로 어디서든 같은 캐릭터를 쓸 수 있어요.');
+        accountSync(true);
+    } catch (e) { alert('서버에 연결하지 못했어요.'); }
+}
+async function accountSync(force) {
+    const acc = accountInfo();
+    if (!acc || location.protocol === 'file:') return;
+    const now = Date.now();
+    if (!force && now - _accountSyncAt < 15000) return;
+    _accountSyncAt = now;
+    try { await accountRequest({ action: 'save', id: acc.id, pw: acc.pw, data: getSlotsData() }); } catch (e) {}
+}
 function saveGame(showToast = false) {
     try {
         const payload = buildSavePayload();
@@ -4377,6 +4408,7 @@ function saveGame(showToast = false) {
             setSlotsData(slots);
         }
         localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        accountSync(false);
         if (showToast) addText(game.player.x, game.player.y - 64, '저장 완료!', '#4ade80');
     } catch (e) {}
 }
