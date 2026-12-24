@@ -1368,7 +1368,7 @@ const NOVICE_DIAG_IMG = new Image(); NOVICE_DIAG_IMG.src = 'data:image/webp;base
 function drawNoviceFrames(targetCtx, cx, cy, scale, animState) {
     const img = NOVICE_FRAMES_IMG;
     if (!img.complete || !img.naturalWidth) return false;
-    if (animState.diag !== undefined && animState.diag !== null && !animState.attacking && NOVICE_DIAG_IMG.complete && NOVICE_DIAG_IMG.naturalWidth) {
+    if (false && animState.diag !== undefined && animState.diag !== null && !animState.attacking && NOVICE_DIAG_IMG.complete && NOVICE_DIAG_IMG.naturalWidth) {
         const dw = NOVICE_DIAG_IMG.naturalWidth / 4, dh = NOVICE_DIAG_IMG.naturalHeight;
         const dH2 = 85 * scale, dW2 = dH2 * (dw / dh);
         targetCtx.save(); targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'high';
@@ -1380,7 +1380,7 @@ function drawNoviceFrames(targetCtx, cx, cy, scale, animState) {
     let row, frame;
     const t = (typeof game !== 'undefined' && game.frame) ? game.frame : 0;
     if (animState.attacking) { row = 3; frame = Math.min(3, Math.floor((14 - (animState.attackTimer ?? 7)) / 3.5)); }
-    else if (animState.moving) { row = 1; frame = Math.floor(((typeof game !== 'undefined' ? (game.walkPhase || 0) : 0)) * 1.6) % 4; if (frame < 0) frame += 4; }
+    else if (animState.moving) { row = 1; frame = Math.floor(((typeof game !== 'undefined' ? (game.walkPhase || 0) : 0)) * 1.6) % 4; if (frame < 0) frame += 4; if (animState.dir === 'right' && frame === 0) frame = 2; }
     else { row = 0; frame = Math.floor(t / 18) % 4; }
     const cW = img.naturalWidth / 16, cH = img.naturalHeight / 7;
     const dH = 92 * scale, dW = dH * (cW / cH);
@@ -3270,7 +3270,8 @@ function handleNorthBossDeath() {
     p.exp += exp;
     playSound('levelup');
     spawnConfetti(b.x, b.y, 65, 3.6);
-    addText(b.x, b.y - 65, '보스 처치!', '#fbbf24'); addText(g.x, g.y - 78, `+${exp} EXP`, '#3498db');
+    addText(b.x, b.y - 65, `보스 처치! +${exp} EXP`, '#fbbf24');
+    mainQuestDrop({ x: b.x, y: b.y, elite: true });
     spawnGroundLoot(b.x, b.y, 0.60, true);
     spawnGroundLoot(b.x + 24, b.y + 12, 0.60, true);
 
@@ -5304,7 +5305,7 @@ function questMaterial(item) {
     QUEST_DEFS.forEach(q => {
         if (q.type !== 'material' || q.stage !== game.stage) return;
         const s = questState(q.id);
-        if (s.claimed || s.progress >= q.goal) return;
+        if (!s.accepted || s.claimed || s.progress >= q.goal) return;
         s.progress += (item.count || 1);
         if (s.progress >= q.goal) { addText(game.player.x, game.player.y - 84, `📜 퀘스트 완료! ${q.title}`, '#f59e0b'); playSound('levelup'); }
     });
@@ -5328,7 +5329,7 @@ function questKill(type) {
     QUEST_DEFS.forEach(q => {
         if (q.stage !== game.stage || q.type !== type) return;
         const s = questState(q.id);
-        if (s.claimed || s.progress >= q.goal) return;
+        if (!s.accepted || s.claimed || s.progress >= q.goal) return;
         s.progress++;
         if (s.progress >= q.goal) {
             addText(game.player.x, game.player.y - 84, `📜 퀘스트 완료! ${q.title}`, '#f59e0b');
@@ -5382,46 +5383,99 @@ function claimQuest(id) {
 }
 
 // ===== 메인 퀘스트 (주는 NPC는 비밀) =====
-const MAIN_QUESTS = [
-    { title: '잠든 달', desc: '슬라임킹을 진정시키고 마을에 다음 스테이지 포탈을 여세요.', gold: 50000, check: () => game.stage >= 2 || questState('q1_boss').progress >= 1 },
-    { title: '이슬의 울음', desc: 'ST.2 이슬 언덕에 도달하세요.', gold: 100000, check: () => game.stage >= 2 },
-    { title: '봉인의 틈', desc: '달의여신 엘라에게 기도하세요.', gold: 150000, check: () => !!(game.quests._flags && game.quests._flags.prayed) },
-    { title: '균열이 닿지 않는 땅', desc: '차원문으로 농장에 가보세요.', gold: 200000, check: () => !!(game.quests._flags && game.quests._flags.farm) },
-    { title: '협곡의 심장 소리', desc: 'ST.5 균열 협곡에 도달하세요.', gold: 500000, check: () => game.stage >= 5 },
-    { title: '균열 틈의 공간', desc: '던전에 입장하세요.', gold: 700000, check: () => !!(game.quests._flags && game.quests._flags.dungeon) },
-    { title: '세계의 속', desc: 'ST.8 용암 분지에 도달하세요.', gold: 1500000, check: () => game.stage >= 8 },
-    { title: '정령계', desc: 'ST.11 정령계에 도달하세요.', gold: 3000000, check: () => game.stage >= 11 },
-    { title: '힘으로만 오르는 길', desc: 'ST.12 봉인의 회랑에 도달하세요. 개발자모드로는 갈 수 없어요.', gold: 6000000, check: () => game.stage >= 12 },
-    { title: '시간의 폐허', desc: 'ST.15 시간의 폐허에 도달하세요.', gold: 12000000, check: () => game.stage >= 15 },
-];
+const MAIN_QUEST_ITEMS = ['달빛 조각','이슬 구슬','고목의 씨앗','안개 실타래','협곡의 심장석','서리 결정','잿빛 열쇠','용암 핵','심연의 눈물','신화의 깃털','정령의 씨앗','봉인의 파편','죽은 신의 꽃','그림자 조개','시간의 모래','달빛 뼈','균열의 심장','전장의 깃발','봉인석 조각','계단의 열쇠','창조의 실','달빛 조각 II','이슬 구슬 II','고목의 씨앗 II','안개 실타래 II','협곡의 심장석 II','서리 결정 II','잿빛 열쇠 II','용암 핵 II','심연의 눈물 II'];
+const MAIN_QUESTS = Array.from({ length: 30 }, (_, i) => {
+    const stage = i + 1;
+    return {
+        stage,
+        title: `ST.${stage} ${getStageConfig(stage).name}`,
+        item: MAIN_QUEST_ITEMS[i],
+        need: 2 + ((i * 7) % 9),
+        dropChance: 0.05,
+        npcIdx: i % 3,
+        gold: 50000 * stage,
+        desc: `ST.${stage}에서 몬스터를 잡아 ${MAIN_QUEST_ITEMS[i]} ${2 + ((i * 7) % 9)}개를 모아, 이 스테이지나 아래 스테이지의 마을 사람에게 전해주세요.`,
+    };
+});
 function mainQuestState() {
     if (!game.quests) game.quests = {};
-    if (!game.quests._main) game.quests._main = { started: false, step: 0 };
+    if (!game.quests._main) game.quests._main = { started: false, step: 0, count: 0 };
     if (!game.quests._flags) game.quests._flags = {};
+    if (game.quests._main.count === undefined) game.quests._main.count = 0;
     return game.quests._main;
 }
 function mainQuestFlag(k) { mainQuestState(); game.quests._flags[k] = true; }
+function mainQuestDrop(g) {
+    const mq = mainQuestState();
+    const q = MAIN_QUESTS[mq.step];
+    if (!mq.started || !q) return;
+    if (game.stage !== q.stage) return;
+    if (mq.count >= q.need) return;
+    if (Math.random() >= (g.elite ? 0.15 : q.dropChance)) return;
+    mq.count++;
+    addText(g.x, g.y - 100, `📜 ${q.item} 획득! (${mq.count}/${q.need})`, '#f59e0b');
+    playSound('coin');
+    saveGame(false);
+}
 function claimMainQuest() {
     const mq = mainQuestState(); const q = MAIN_QUESTS[mq.step];
-    if (!mq.started || !q || !q.check()) return;
-    game.gold += q.gold; mq.step++;
+    if (!mq.started || !q || mq.count < q.need) return;
+    game.gold += q.gold; mq.step++; mq.count = 0;
     addText(game.player.x, game.player.y - 90, `📜 메인 퀘스트 완료! +${q.gold.toLocaleString()}G`, '#f59e0b');
     playSound('levelup'); saveGame(false); renderModal();
+}
+// ===== 얽힌 퀘스트 그물 (메인 퀘스트와 연결된 가지 퀘스트) =====
+const WEB_QUESTS = Array.from({ length: 30 }, (_, i) => {
+    const stage = i + 1;
+    return [
+        { stage, title: `${getStageConfig(stage).name}의 부탁`, item: MAIN_QUEST_ITEMS[i] + ' 조각', need: 2 + ((i * 3) % 6), npcIdx: (i + 1) % 3, gold: 20000 * stage, unlockStep: i },
+        { stage: Math.max(1, stage - 1), title: `되돌아간 길 ${stage}`, item: MAIN_QUEST_ITEMS[Math.max(0, i - 1)] + ' 흔적', need: 2 + ((i * 5) % 7), npcIdx: (i + 2) % 3, gold: 15000 * stage, unlockStep: i },
+    ];
+}).flat();
+function webQuestState() {
+    if (!game.quests._web) game.quests._web = {};
+    return game.quests._web;
+}
+function webQuestDrop(g) {
+    const mq = mainQuestState();
+    if (!mq.started) return;
+    const st = webQuestState();
+    WEB_QUESTS.forEach((q, idx) => {
+        if (mq.step < q.unlockStep) return;
+        if (game.stage !== q.stage) return;
+        const cur = st[idx] || { count: 0, done: false };
+        if (cur.done || cur.count >= q.need) return;
+        if (Math.random() >= (g.elite ? 0.12 : 0.04)) return;
+        cur.count++; st[idx] = cur;
+        addText(g.x, g.y - 118, `🕸️ ${q.item} 획득! (${cur.count}/${q.need})`, '#a78bfa');
+    });
+}
+function renderWebQuestHtml() {
+    const mq = mainQuestState();
+    if (!mq.started) return '';
+    const st = webQuestState();
+    const rows = WEB_QUESTS.map((q, idx) => {
+        if (mq.step < q.unlockStep) return '';
+        const cur = st[idx] || { count: 0, done: false };
+        if (cur.done) return '';
+        return `<div class="ref-card"><div class="ref-left"><div class="ref-name">🕸️ ${q.title}</div><div class="ref-desc">ST.${q.stage}에서 ${q.item} ${cur.count}/${q.need} · 보상 ${q.gold.toLocaleString()}G<br>모으면 마을 사람에게 전해주세요.</div></div></div>`;
+    }).join('');
+    return rows ? `<div class="ref-sub">🕸️ 얽힌 퀘스트</div>` + rows : '';
 }
 function renderMainQuestHtml() {
     const mq = mainQuestState();
     if (!mq.started) return `<div class="ref-card"><div class="ref-left"><div class="ref-name">📜 메인 퀘스트</div><div class="ref-desc">아직 시작되지 않았어요. 마을 사람들 중 누군가가 당신을 기다리고 있어요. 말을 걸어보세요.</div></div></div>`;
     const q = MAIN_QUESTS[mq.step];
     if (!q) return `<div class="ref-card"><div class="ref-left"><div class="ref-name">📜 메인 퀘스트 — 전부 완료</div><div class="ref-desc">이야기는 아직 끝나지 않았어요. 더 높은 스테이지에서 실마리가 이어져요.</div></div></div>`;
-    const done = q.check();
-    return `<div class="ref-card"><div class="ref-left"><div class="ref-name">📜 메인 퀘스트 ${mq.step + 1}/${MAIN_QUESTS.length} — ${q.title}</div><div class="ref-desc">${q.desc}<br>보상 ${q.gold.toLocaleString()}G</div></div><div class="ref-btns"><button class="inc-btn" ${done ? '' : 'disabled'} onclick="claimMainQuest()">${done ? '🎁 보상 받기' : '진행 중'}</button></div></div>`;
+    const done = mq.count >= q.need;
+    return `<div class="ref-card"><div class="ref-left"><div class="ref-name">📜 메인 퀘스트 ${mq.step + 1}/${MAIN_QUESTS.length} — ${q.title}</div><div class="ref-desc">${q.desc}<br>${q.item} ${mq.count}/${q.need} · 보상 ${q.gold.toLocaleString()}G${done ? '<br>마을 사람에게 전해주세요.' : ''}</div></div><div class="ref-btns"><button class="inc-btn" disabled>${done ? '전달 대기' : '진행 중'}</button></div></div>`;
 }
 function renderQuestBody() {
     const list = QUEST_DEFS.filter(q => q.stage === game.stage);
     const doneCount = QUEST_DEFS.filter(q => questState(q.id).claimed).length;
-    let html = renderMainQuestHtml();
-    html += `<div class="ref-sub">현재 스테이지(ST.${game.stage}) 퀘스트예요. 완료하면 좋은 장비를 보상으로 받아요. 전체 완료 ${doneCount}/${QUEST_DEFS.length}</div>`;
-    html += list.map(q => {
+    let html = renderMainQuestHtml() + renderWebQuestHtml();
+    html += `<div class="ref-sub">현재 스테이지(ST.${game.stage}) 퀘스트예요. 마을 사람에게 말을 걸면 퀘스트를 받아요. 전체 완료 ${doneCount}/${QUEST_DEFS.length}</div>`;
+    html += list.filter(q => questState(q.id).accepted).map(q => {
         const s = questState(q.id);
         const npc = (THEME_NPC_NAMES[q.stage - 1] || [])[q.type === 'normal' ? 0 : q.type === 'elite' ? 1 : 2] || '';
         const pct = Math.min(100, Math.round(s.progress / q.goal * 100));
@@ -5448,6 +5502,7 @@ function handleMonsterDeath(g) {
     addText(g.x, g.y - 78, `+${exp} EXP`, '#3498db');
     spawnGroundLoot(g.x, g.y, g.elite ? 0.30 : undefined, false, !!g.elite);
     if (Math.random() < 0.1) spawnMaterialDrop(g.x + 18, g.y + 10, g.speciesIdx, g.elite ? 2 : 1);
+    mainQuestDrop(g); webQuestDrop(g);
 
     setTimeout(() => {
         g.hp = g.maxHp; g.skillIdx = undefined; g.x = g.sx; g.y = g.sy; g.tx = g.sx; g.ty = g.sy; g.aggro = false;
@@ -8230,7 +8285,7 @@ function update() {
             if (dist > huntRange) {
                 p.x += (dx / dist) * moveSpd * 0.92;
                 p.y += (dy / dist) * moveSpd * 0.92;
-                p.facingLeft = dx < 0;
+                p.facingLeft = dx < 0; p.facingDir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
                 p.moving = true;
             } else if (game.frame % 30 === 0) {
                 const healSk = game.skills.find(s => (s.type === 'heal' || s.type === 'buff') && s.cd <= 0 && p.mp >= s.mp);
@@ -9102,9 +9157,36 @@ function talkNpc() {
         addText(game.player.x, game.player.y - 110, '📜 메인 퀘스트가 시작됐어요. 퀘스트 창을 확인하세요.', '#f59e0b');
         playSound('levelup');
     }
+    const _q = MAIN_QUESTS[mq.step];
+    if (mq.started && _q && mq.count >= _q.need && game._nearNpc === _q.npcIdx && game.stage <= _q.stage) {
+        claimMainQuest();
+        addText(game.player.x, game.player.y - 130, '📜 퀘스트 아이템을 전했어요!', '#f59e0b');
+    }
+    const _web = webQuestState();
+    WEB_QUESTS.forEach((wq, wi) => {
+        const cur = _web[wi];
+        if (cur && !cur.done && cur.count >= wq.need && game._nearNpc === wq.npcIdx && game.stage <= wq.stage) {
+            cur.done = true; game.gold += wq.gold;
+            addText(game.player.x, game.player.y - 150, `🕸️ 얽힌 퀘스트 완료! +${wq.gold.toLocaleString()}G`, '#a78bfa');
+            playSound('levelup'); saveGame(false);
+        }
+    });
     game.activeUiTab = 'npc'; renderModal();
 }
-function nextNpcLine() { game.talkLine = (game.talkLine || 0) + 1; renderModal(); }
+function nextNpcLine() {
+    game.talkLine = (game.talkLine || 0) + 1;
+    const _types = ['normal', 'elite', 'material', 'boss'];
+    const _q = QUEST_DEFS.find(q => q.stage === game.stage && q.type === _types[game.talkNpcIdx || 0] && !questState(q.id).accepted) || (game.talkNpcIdx === 1 ? QUEST_DEFS.find(q => q.stage === game.stage && q.type === 'boss' && !questState(q.id).accepted) : null);
+    if (_q && game.talkLine >= 2) {
+        const qs = questState(_q.id);
+        if (!qs.accepted && !qs.claimed) {
+            qs.accepted = true;
+            addText(game.player.x, game.player.y - 140, `📜 퀘스트 수락: ${_q.title}`, '#f59e0b');
+            playSound('coin'); saveGame(false);
+        }
+    }
+    renderModal();
+}
 
 function drawIllustratedObjects() {
     drawThemeNpcs();
@@ -9576,13 +9658,7 @@ function draw() {
     const _diag = (p.moving && Math.abs(_lx) > 0.05 && Math.abs(_ly) > 0.05)
         ? (_ly > 0 ? (_lx > 0 ? 0 : 1) : (_lx > 0 ? 2 : 3)) : null;
     game._poseState = { moving: p.moving, attacking: p.attackTimer > 0, dir: curDir, diag: _diag, attackTimer: p.attackTimer, hpRatio: p.hp / Math.max(1, p.maxHp) };
-    if (game._poseBlend > 0 && game._prevPose) {
-        ctx.save();
-        ctx.globalAlpha = 0.55 * (game._poseBlend / 6);
-        drawJobSprite(ctx, p.job, 0, 2, 1.16, game.frame, game._prevPose);
-        ctx.restore();
-        game._poseBlend--;
-    }
+
     drawJobSprite(ctx, p.job, 0, 2, 1.16, game.frame, game._poseState);
     ctx.restore();
 
