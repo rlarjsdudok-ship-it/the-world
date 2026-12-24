@@ -9217,7 +9217,7 @@ function drawThemeNpcs() {
     const names = THEME_NPC_NAMES[(game.stage - 1) % 11] || THEME_NPC_NAMES[0];
     const walkers = npcWalkers();
     walkers.forEach((n, i) => {
-        if (!game.dungeon && !game.farmMap && !game.activeUiTab) {
+        if (!game.dungeon && !game.farmMap && !game.activeUiTab && !(game._talkBubble && game._talkBubble.idx === i)) {
             const dx = n.tx - n.x, dy = n.ty - n.y, dist = Math.hypot(dx, dy);
             if (n.wait > 0) { n.wait--; n.moving = false; }
             else if (dist < 8) { n.wait = 180 + Math.random() * 300; pickNpcTarget(n); n.moving = false; }
@@ -9238,8 +9238,10 @@ function drawThemeNpcs() {
         }
         drawNpcNameplate(x, n.y + 8, names[i]);
         const p = game.player;
-        if (Math.hypot(p.x - x, p.y - n.y) < 110) {
-            const line = THEME_NPC_LINES[(Math.floor(game.frame / 240) + idx) % THEME_NPC_LINES.length];
+        if (Math.hypot(p.x - x, p.y - n.y) < 110 || (game._talkBubble && game._talkBubble.idx === i)) {
+            const line = (game._talkBubble && game._talkBubble.idx === i)
+                ? game._talkBubble.lines[Math.min(game._talkBubble.line, game._talkBubble.lines.length - 1)]
+                : THEME_NPC_LINES[(Math.floor(game.frame / 240) + idx) % THEME_NPC_LINES.length];
             ctx.font = 'bold 12px sans-serif';
             const tw = ctx.measureText(line).width + 18;
             ctx.fillStyle = 'rgba(255,253,248,0.95)'; ctx.strokeStyle = 'rgba(110,69,37,0.5)'; ctx.lineWidth = 1.5;
@@ -9257,6 +9259,7 @@ function drawThemeNpcs() {
     }
 }
 function talkNpc() {
+    if (game._talkBubble) { nextNpcLine(); return; }
     if (game._nearNpc === null || game._nearNpc === undefined) return;
     game.talkNpcIdx = game._nearNpc; game.talkLine = 0;
     const mq = mainQuestState();
@@ -9279,19 +9282,44 @@ function talkNpc() {
             playSound('levelup'); saveGame(false);
         }
     });
-    game.activeUiTab = 'npc'; renderModal();
+    const _names = THEME_NPC_NAMES[(game.stage - 1) % 11] || THEME_NPC_NAMES[0];
+    const _nm = _names[game.talkNpcIdx || 0];
+    game._talkBubble = { idx: game.talkNpcIdx, line: 0, lines: ['안녕하세요, 모험가님! 저는 ' + _nm + '예요.', ...THEME_NPC_LINES, '퀘스트 창에서 제 의뢰를 확인할 수 있어요. 잘 부탁해요!'] };
+    renderModal();
+}
+
+function questAskHtml() {
+    if (!game._questAsk) return '';
+    return `<div style="position:absolute;left:50%;bottom:170px;transform:translateX(-50%);z-index:30;background:rgba(255,253,248,0.97);border:2px solid #a97e3f;border-radius:16px;padding:14px 16px;text-align:center;box-shadow:0 8px 24px rgba(60,40,20,.3)">
+        <div style="font-weight:900;margin-bottom:10px">📜 퀘스트를 받을까요?<br><span style="font-size:13px;color:#6e5b47">${game._questAsk.title}</span></div>
+        <button class="action-btn skill" onclick="answerQuestAsk(true)">받을게요</button>
+        <button class="action-btn" onclick="answerQuestAsk(false)">다음에요</button>
+    </div>`;
+}
+function showQuestAsk() {
+    let el = document.getElementById('quest-ask');
+    if (!el) { el = document.createElement('div'); el.id = 'quest-ask'; document.body.appendChild(el); }
+    el.innerHTML = questAskHtml();
+}
+function answerQuestAsk(yes) {
+    const q = game._questAsk; game._questAsk = null;
+    if (yes && q) {
+        const qs = questState(q.id);
+        qs.accepted = true; qs.progress = 0;
+        addText(game.player.x, game.player.y - 140, `📜 퀘스트 수락: ${q.title}`, '#f59e0b');
+        playSound('coin'); saveGame(false);
+    }
+    const _el = document.getElementById('quest-ask'); if (_el) _el.innerHTML = '';
+    renderModal();
 }
 function nextNpcLine() {
     game.talkLine = (game.talkLine || 0) + 1;
+    if (game._talkBubble) { game._talkBubble.line++; if (game._talkBubble.line >= game._talkBubble.lines.length) game._talkBubble = null; }
     const _types = ['normal', 'elite', 'material', 'boss'];
     const _q = QUEST_DEFS.find(q => q.stage === game.stage && q.type === _types[game.talkNpcIdx || 0] && !questState(q.id).accepted) || (game.talkNpcIdx === 1 ? QUEST_DEFS.find(q => q.stage === game.stage && q.type === 'boss' && !questState(q.id).accepted) : null);
     if (_q && game.talkLine >= 2) {
         const qs = questState(_q.id);
-        if (!qs.accepted && !qs.claimed) {
-            qs.accepted = true;
-            addText(game.player.x, game.player.y - 140, `📜 퀘스트 수락: ${_q.title}`, '#f59e0b');
-            playSound('coin'); saveGame(false);
-        }
+        if (!qs.accepted && !qs.claimed && !game._questAsk) { game._questAsk = _q; showQuestAsk(); }
     }
     renderModal();
 }
