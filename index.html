@@ -7053,7 +7053,7 @@ const quickSlotEl = document.getElementById('skill-quickslot');
 function addItemToBag(item) {
     if (!item) return;
     if (item.type === 'material' || item.type === 'crop') { const ex = game.bag.find(it => it && it.type === item.type && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
-    if (item.type === 'title') { game.title = item.titleId; addText(p.x, p.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
+    if (item.type === 'title') { game.title = item.titleId; addText(game.player.x, game.player.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
     if (item.type === 'potion') {
         const existing = game.bag.find(it =>
             it && it.type === 'potion' &&
