@@ -1226,9 +1226,9 @@ const VIEW_W = 430;
 const VIEW_H = 932;
 // 화면 밀도에 맞춰 내부 해상도를 높여 선명하게 렌더링 (최소 2배 슈퍼샘플링)
 const _deviceDpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-let RENDER_SCALE = Math.min(1.5, Math.max(1.3, _deviceDpr * 0.58)); // PERF_FIX_V1
+let RENDER_SCALE = Math.min(1.45, Math.max(1.2, _deviceDpr * 0.55)); // OPTIMIZE_V1
 const RENDER_SCALE_MAX = 1.6; // PERF_FIX_V1
-const RENDER_SCALE_MIN = 1.05; // PERF_FIX_V1 버벅이면 여기까지 내려간다
+const RENDER_SCALE_MIN = 1.0; // OPTIMIZE_V1 심하게 버벅일 때만
 let PERF_TIER = 0; // 0 보통, 1 가볍게, 2 더 가볍게 (프레임 놓침이 쌓이면 자동 전환)
 canvas.width = Math.round(VIEW_W * RENDER_SCALE);
 canvas.height = Math.round(VIEW_H * RENDER_SCALE);
@@ -1263,7 +1263,7 @@ function initPixiEngine() {
         window.__pixiEngine = { name: 'PixiJS', version: PIXI.VERSION, app: app, sprite: spr, texture: tex, village: villageScene };
         var tickFn = function () { loop(performance.now()); };
         window.__pixiEngine.tickFn = tickFn;
-        app.ticker.add(tickFn);
+        app.ticker.maxFPS = 60; app.ticker.add(tickFn); // OPTIMIZE_V1 120Hz 화면에서도 60틱
         view.addEventListener('webglcontextlost', function (ev) {
             ev.preventDefault();
             try { app.ticker.remove(tickFn); app.destroy(false); } catch (e2) {}
@@ -1289,7 +1289,7 @@ function presentPixiFrame() {
     // 화면 출력은 게임 캔버스가 직접 맡는다. 가려진 Pixi 캔버스에 전체 화면
     // 텍스처를 매 프레임 업로드하던 것이 버벅임의 큰 원인이어서 제거했다.
     // 마을 스프라이트 상태(위치·알파)만 동기화해 캔버스 그리기가 그대로 쓴다.
-    try { syncPixiVillage(); } catch (err) {}
+    if ((game.frame & 1) === 0) { try { syncPixiVillage(); } catch (err) {} } // OPTIMIZE_V1
 }
 
 
@@ -1482,6 +1482,9 @@ function villageGroundDraw(alphaMain) {
     const d = villageShape(), cx = CENTER_X, cy = CENTER_Y;
     const img = VILLAGE_IMG.ground;
     if (!img || !img.complete || !img.naturalWidth) return;
+    const _vw2 = game._bakeRect ? game._bakeRect.w : VIEW_W / (game.zoom || 1), _vh2 = game._bakeRect ? game._bakeRect.h : VIEW_H / (game.zoom || 1); // OPTIMIZE_V2
+    const _near = (x, y, rx, ry) => x + rx > game.camX && x - rx < game.camX + _vw2 && y + ry > game.camY && y - ry < game.camY + _vh2;
+    if (!_near(cx, cy, Math.max(d.hx, d.hy) + 320, Math.max(d.hx, d.hy) + 320)) return;
     const featherPath = (cell, px, makePath, steps) => steps.forEach(([g, a]) =>
         villageTileFill(cell, px, () => makePath(g), a));
     // 마을 전체 잔디 (꽃잔디 타일): 성벽 밖 들판으로 서서히 녹아든다
@@ -1497,19 +1500,20 @@ function villageGroundDraw(alphaMain) {
         [[120, 0.035], [96, 0.058], [76, 0.19], [58, 0.27], [42, 0.32], [28, 0.34], [16, 0.33], [6, 0.22], [0, 0.05]]);
     // 시설 마당 (전직의성소·엘라·차원전이)
     d.fac.forEach(([dx, dy]) => {
+        if (!_near(cx + dx, cy + dy + 30, 240, 190)) return; // OPTIMIZE_V2
         featherPath(9, 120, g => ctx.ellipse(cx + dx, cy + dy + 30, 150 + g, 105 + g * 0.72, 0, 0, Math.PI * 2),
             [[82, 0.036], [62, 0.10], [44, 0.31], [28, 0.43], [14, 0.50], [0, 0.41]]);
     });
     // 십자 대로 (조약돌): 양옆 가장자리가 잔디로 번진다
     const rw = Math.min(d.road, 86);
-    [[92, 0.037], [70, 0.10], [52, 0.27], [36, 0.38], [22, 0.46], [10, 0.48], [0, 0.27]].forEach(([g, a]) => {
-        villageTileFill(1, 140, () => ctx.rect(cx - rw - g, cy - d.hy - 170 - g, rw * 2 + g * 2, d.hy * 2 + 340 + g * 2), a);
-        villageTileFill(1, 140, () => ctx.rect(cx - d.hx - 170 - g, cy - rw - g, d.hx * 2 + 340 + g * 2, rw * 2 + g * 2), a);
+    [[92, 0.037], [70, 0.10], [52, 0.27], [36, 0.38], [22, 0.46], [10, 0.48], [0, 0.27]].forEach(([g, a]) => { // OPTIMIZE_V2
+        if (_near(cx, cy, rw + g, d.hy + 170 + g)) villageTileFill(1, 140, () => ctx.rect(cx - rw - g, cy - d.hy - 170 - g, rw * 2 + g * 2, d.hy * 2 + 340 + g * 2), a);
+        if (_near(cx, cy, d.hx + 170 + g, rw + g)) villageTileFill(1, 140, () => ctx.rect(cx - d.hx - 170 - g, cy - rw - g, d.hx * 2 + 340 + g * 2, rw * 2 + g * 2), a);
     });
     // 중앙 광장 (석판) + 모자이크 메달리온: 원형 경계 없이 번진다
     const pr = d.plaza;
-    [[100, 0.037], [76, 0.10], [56, 0.28], [38, 0.39], [22, 0.49], [10, 0.46], [0, 0.24]].forEach(([g, a]) =>
-        villageTileFill(9, 190, () => ctx.arc(cx, cy, pr + g, 0, Math.PI * 2), a));
+    if (_near(cx, cy, pr + 110, pr + 110)) [[100, 0.037], [76, 0.10], [56, 0.28], [38, 0.39], [22, 0.49], [10, 0.46], [0, 0.24]].forEach(([g, a]) =>
+        villageTileFill(9, 190, () => ctx.arc(cx, cy, pr + g, 0, Math.PI * 2), a)); // OPTIMIZE_V2
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     const _med = document.createElement('canvas'); _med.width = _med.height = 52;
     const _mg = _med.getContext('2d'); _mg.imageSmoothingEnabled = true; _mg.imageSmoothingQuality = 'high';
@@ -1765,7 +1769,7 @@ function syncPixiVillage() {
         else if (s._anim === 'sanctuary') s._yOff = Math.sin(t * 0.045) * 3;
         else if (s._anim === 'lamp') s.alpha = 0.94 + Math.sin(t * 0.1 + s._dx) * 0.06;
         // Overhead: 플레이어와 겹치는 건물·나무는 반투명하게 (몸이 보이게)
-        if (s._sheet === 'p' && s._size >= 130 && !['warp', 'lamp', 'fountain', 'sanctuary', 'goddess'].includes(s._anim)) {
+        if (s._sheet === 'p' && s._size >= 130 && s._anim !== 'warp' && s._anim !== 'lamp' && s._anim !== 'fountain' && s._anim !== 'sanctuary' && s._anim !== 'goddess') { // OPTIMIZE_V1
             const overlap = Math.abs(px - s._dx) < s._size * 0.42 && py < s._dy + 6 && py > s._dy - s._size * 0.72;
             const target = overlap ? 0.38 : 1;
             s.alpha += (target - s.alpha) * 0.25;
@@ -1869,10 +1873,15 @@ function drawVillageCanvas() {
         if (sheet !== 'theme') drawContactShadow(x, y - 4, w * 0.36, Math.max(6, h * 0.07), 0.20);
         drawVillageThemeCell(col, x, y + yOff, w, h, alpha, rot || 0, pulse);
     };
-    const items = [];
-    castleWallItems().forEach(([sheet, cell, dx, dy, w, h, rot]) => items.push([sheet, cell, dx, dy, w, h, rot, '']));
-    villageLayoutItems().forEach(it => items.push(it)); // VILLAGE_SHAPE_V1
-    items.sort((p, q) => p[3] - q[3]).forEach(([sheet, cell, dx, dy, w, h, rot, anim]) => drawOne(sheet, cell, dx, dy, w, h, rot, anim));
+    const _vk = (Number(game.stage) || 1) + '|' + CENTER_X + '|' + CENTER_Y; // OPTIMIZE_V3 목록은 스테이지마다 고정
+    if (!window._villageItemsCache || window._villageItemsCache.key !== _vk) {
+        const items = [];
+        castleWallItems().forEach(([sheet, cell, dx, dy, w, h, rot]) => items.push([sheet, cell, dx, dy, w, h, rot, '']));
+        villageLayoutItems().forEach(it => items.push(it));
+        items.sort((p, q) => p[3] - q[3]);
+        window._villageItemsCache = { key: _vk, items };
+    }
+    window._villageItemsCache.items.forEach(([sheet, cell, dx, dy, w, h, rot, anim]) => drawOne(sheet, cell, dx, dy, w, h, rot, anim));
     drawVillageLabels();
     return true;
 }
@@ -1968,7 +1977,7 @@ function mapPoint(dx,dy){return [Math.max(150,Math.min(WORLD_W-150,CENTER_X+dx))
 const MAP_TRAIL_DEFS=[[520,0,735,-205,1015,-330],[520,0,745,215,1025,345],[-520,0,-735,-205,-1015,-330],[-520,0,-745,215,-1025,345],[0,-520,-300,-720,-560,-880],[0,-520,300,-720,560,-880],[0,520,-260,760,-430,1015],[0,520,260,760,430,1015]];
 let _mapTrailCache=null,_mapTrailKey='';
 function mapTrailSegments(){const key=CENTER_X+','+CENTER_Y;if(_mapTrailCache&&_mapTrailKey===key)return _mapTrailCache;const R=[];MAP_TRAIL_DEFS.forEach(a=>{const p0=mapPoint(a[0],a[1]),pc=mapPoint(a[2],a[3]),p1=mapPoint(a[4],a[5]);let prev=p0;for(let i=1;i<=10;i++){const t=i/10,u=1-t;const pt=[u*u*p0[0]+2*u*t*pc[0]+t*t*p1[0],u*u*p0[1]+2*u*t*pc[1]+t*t*p1[1]];R.push([prev,pt]);prev=pt;}});_mapTrailCache=R;_mapTrailKey=key;return R;}
-function mapClearings(){return [['EAST',1015,-330],['EAST',1025,345],['WEST',-1015,-330],['WEST',-1025,345],['NORTH',-560,-880],['NORTH',560,-880],['SOUTH',-430,1015],['SOUTH',430,1015]].map(([zone,dx,dy])=>{const [x,y]=mapPoint(dx,dy);return {zone,x,y};});}
+let _clearingsCache=null;function mapClearings(){const k=CENTER_X+','+CENTER_Y;if(_clearingsCache&&_clearingsCache.k===k)return _clearingsCache.v;const v=[['EAST',1015,-330],['EAST',1025,345],['WEST',-1015,-330],['WEST',-1025,345],['NORTH',-560,-880],['NORTH',560,-880],['SOUTH',-430,1015],['SOUTH',430,1015]].map(([zone,dx,dy])=>{const [x,y]=mapPoint(dx,dy);return {zone,x,y};});_clearingsCache={k,v};return v;} // OPTIMIZE_V3
 function mapOnTrail(x,y,pad=92){return mapTrailSegments().some(([a,b])=>mapDistSeg(x,y,a[0],a[1],b[0],b[1])<=pad);}
 function mapInClearing(x,y,pad=175){return mapClearings().some(c=>Math.hypot(x-c.x,y-c.y)<=pad);}
 function mapLandmarkPos(){const side=CENTER_X<1200?1:-1;return {x:Math.max(300,Math.min(WORLD_W-300,CENTER_X+side*565)),y:560};}
@@ -3966,6 +3975,7 @@ const game = {
     maxStage: 30,
     unlockedStages: [1],
     autoHunt: false,
+    autoSellRarities: {}, // AUTO_SELL_V1 등급별 자동판매 설정
     jobTier: 0, // 0: 노비스, 1: 1차 전직, 2: 2차 전직
     devMode: false, // 개발자모드 (툴바에서 토글, 저장 안 됨)
     devSection: 'character', // 개발자 메뉴: character/level/gold/stage
@@ -6293,10 +6303,10 @@ function updateGroundDrops() {
             d.z = Math.sin(game.frame * 0.08 + d.bobPhase) * 2.5 + 2.5;
         }
         if (Math.hypot(p.x - d.x, p.y - d.y) <= 38) {
-            addItemToBag(d.item);
+            const _picked = addItemToBag(d.item, { autoSellLoot: true }); // AUTO_SELL_V1
             questMaterial(d.item);
             playSound('coin');
-            addText(p.x, p.y - 78, `${d.item.name} 획득!`, d.color);
+            if (!(_picked && _picked.autoSold)) addText(p.x, p.y - 78, `${d.item.name} 획득!`, d.color);
             game.groundDrops.splice(i, 1);
             if (game.activeUiTab === 'bag') renderModal();
         }
@@ -6727,6 +6737,7 @@ function applySaveDataToGame(data, slotIdx) {
     game.unlockedStages = Array.isArray(data.unlockedStages) && data.unlockedStages.length ? [...new Set(data.unlockedStages.filter(s => s >= 1 && s <= 30))] : [1];
     if (!game.unlockedStages.includes(game.stage)) game.unlockedStages.push(game.stage);
     game.autoHunt = !!data.autoHunt;
+    game.autoSellRarities = (data.autoSellRarities && typeof data.autoSellRarities === 'object') ? { ...data.autoSellRarities } : {}; // AUTO_SELL_V1
     game.jobTier = Math.max(0, Math.min(3, typeof data.jobTier === 'number' ? data.jobTier : 0));
     game.baseJob = data.baseJob || '노비스';
     game.invFilter = data.invFilter || 'equip';
@@ -6980,7 +6991,7 @@ async function confirmCreateCharacter() {
     }
 
     activeSlotIndex = pendingCreateSlot;
-    game.stage = 1; game.unlockedStages = [1]; game.dungeon = null; game.farmMap = false; game.autoHunt = false;
+    game.stage = 1; game.unlockedStages = [1]; game.dungeon = null; game.farmMap = false; game.autoHunt = false; game.autoSellRarities = {}; // AUTO_SELL_V1
     game.groundDrops = []; game.effects = []; game.particles = []; game.texts = []; game._pendingHits = [];
     game.goddessBuff = null; game._talkBubble = null; game._questAsk = null; game.pet = null; game.pets = {}; game.petPos = null;
     game.quests = {}; game.daily = null; game.title = null; game.quickOff = {}; game.invFilter = 'equip'; game.activeUiTab = null;
@@ -7050,6 +7061,7 @@ function buildSavePayload() {
         stage: game.stage,
         unlockedStages: game.unlockedStages,
         autoHunt: game.autoHunt,
+        autoSellRarities: { ...(game.autoSellRarities || {}) }, // AUTO_SELL_V1
         jobTier: game.jobTier,
         baseJob: game.baseJob,
         invFilter: game.invFilter,
@@ -10910,12 +10922,13 @@ function tierGrowColor(sk) {
 }
 
 // 상호작용 버튼이 여럿 동시에 떠도 같은 자리에 겹치지 않게 위로 쌓는다.
-let _interactionBtnSig = '';
-function layoutInteractionButtons() {
-    const ids = ['goddess-btn','heal-btn','sanctuary-btn','warp-btn','talk-btn','dungeon-btn','farm-btn','pray-btn'];
-    const visible = ids.map(id => document.getElementById(id)).filter(el => el && el.style.display && el.style.display !== 'none');
+let _interactionBtnSig = '', _interactionBtnEls = null, _padHintEl = null;
+function layoutInteractionButtons() { // OPTIMIZE_V1 DOM 조회 캐시
+    if (!_interactionBtnEls || _interactionBtnEls.length < 8)
+        _interactionBtnEls = ['goddess-btn','heal-btn','sanctuary-btn','warp-btn','talk-btn','dungeon-btn','farm-btn','pray-btn'].map(id => document.getElementById(id)).filter(Boolean);
+    const visible = _interactionBtnEls.filter(el => el.style.display && el.style.display !== 'none');
     const chatOpenNow = !!window._chatOpen && !(typeof game !== 'undefined' && game.activeUiTab);
-    const hint = document.getElementById('pad-hint');
+    const hint = _padHintEl || (_padHintEl = document.getElementById('pad-hint'));
     const hintVisible = !!(hint && hint.style.display && hint.style.display !== 'none');
     const sig = visible.map(el => el.id).join(',') + '|' + (chatOpenNow ? 1 : 0) + '|' + (hintVisible ? 1 : 0);
     if (sig === _interactionBtnSig) return;
@@ -12808,8 +12821,9 @@ function useQuickPotion(kind) {
 }
 
 const quickSlotEl = document.getElementById('skill-quickslot');
-function addItemToBag(item) {
+function addItemToBag(item, opts) {
     if (!item) return;
+    if (opts && opts.autoSellLoot) { const sold = tryAutoSellLoot(item); if (sold) return sold; } // AUTO_SELL_V1: 주운 장비만
     if (item.type === 'material' || item.type === 'crop') { const ex = game.bag.find(it => it && it.type === item.type && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
     if (item.type === 'title') { game.title = item.titleId; addText(game.player.x, game.player.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
     if (item.type === 'potion') {
@@ -12852,7 +12866,7 @@ function stackBagPotions() {
 }
 
 function renderQuickSlots() {
-    quickSlotEl.style.display = game.activeUiTab ? 'none' : 'flex';
+    const _qsDisp = game.activeUiTab ? 'none' : 'flex'; if (quickSlotEl.style.display !== _qsDisp) quickSlotEl.style.display = _qsDisp; // OPTIMIZE_V1
     const p = game.player;
     const pot = getPotionSummary();
     if (game.quickOff) { delete game.quickOff['potion_hp']; delete game.quickOff['potion_mp']; }
@@ -12881,29 +12895,31 @@ function renderQuickSlots() {
         const _linkReady = !!(p._skillTimeline && TIMELINE_LINK_KINDS.has(p._skillTimeline.kind)
             && p._skillTimeline.skillId === sk.id && p._skillTimeline.phase === 'recovery'
             && p._skillTimeline.hitIndex === 1 && !p._skillTimeline.linked);
-        if (btns[i]) { // LEARN_2D_V1 버튼은 항상 눌린다. 못 쓰면 이유/예약으로 답한다
-            btns[i].disabled = false;
-            btns[i].classList.toggle('qb-dim', !_linkReady && (sk.cd > 0 || p.mp < sk.mp));
-            btns[i].classList.toggle('qb-buffered', !!(game._skillBuffer && game._skillBuffer.id === sk.id));
+        if (btns[i]) { // OPTIMIZE_V1 바뀔 때만 DOM 갱신
+            if (btns[i].disabled) btns[i].disabled = false;
+            const _dim = !_linkReady && (sk.cd > 0 || p.mp < sk.mp);
+            if (btns[i].classList.contains('qb-dim') !== _dim) btns[i].classList.toggle('qb-dim', _dim);
+            const _buf = !!(game._skillBuffer && game._skillBuffer.id === sk.id);
+            if (btns[i].classList.contains('qb-buffered') !== _buf) btns[i].classList.toggle('qb-buffered', _buf);
             const _ready = sk._readyFlash !== undefined && game.frame - sk._readyFlash < 28;
-            if (_ready && !btns[i].classList.contains('qb-ready')) btns[i].classList.add('qb-ready');
-            if (!_ready) btns[i].classList.remove('qb-ready');
+            if (btns[i].classList.contains('qb-ready') !== _ready) btns[i].classList.toggle('qb-ready', _ready);
         }
         if (cds[i]) {
             const show = sk.cd > 0 || _linkReady;
-            cds[i].style.display = show ? '' : 'none';
-            if (show) cds[i].textContent = _linkReady ? '연계!' : (sk.cd / 60).toFixed(1);
+            const _d = show ? '' : 'none';
+            if (cds[i].style.display !== _d) cds[i].style.display = _d;
+            if (show) { const _t = _linkReady ? '연계!' : (sk.cd / 60).toFixed(1); if (cds[i].textContent !== _t) cds[i].textContent = _t; }
         }
     });
     let bi = equippedSkills.length;
     if (showHp) {
-        if (btns[bi]) btns[bi].disabled = pot.hpIdx < 0;
-        if (cds[bi]) { cds[bi].style.display = potCd > 0 ? '' : 'none'; if (potCd > 0) cds[bi].textContent = potCd.toFixed(1); }
+        if (btns[bi] && btns[bi].disabled !== (pot.hpIdx < 0)) btns[bi].disabled = pot.hpIdx < 0;
+        if (cds[bi]) { const _d = potCd > 0 ? '' : 'none'; if (cds[bi].style.display !== _d) cds[bi].style.display = _d; if (potCd > 0 && cds[bi].textContent !== potCd.toFixed(1)) cds[bi].textContent = potCd.toFixed(1); }
         bi++;
     }
     if (showMp) {
-        if (btns[bi]) btns[bi].disabled = pot.mpIdx < 0;
-        if (cds[bi]) { cds[bi].style.display = potCd > 0 ? '' : 'none'; if (potCd > 0) cds[bi].textContent = potCd.toFixed(1); }
+        if (btns[bi] && btns[bi].disabled !== (pot.mpIdx < 0)) btns[bi].disabled = pot.mpIdx < 0;
+        if (cds[bi]) { const _d = potCd > 0 ? '' : 'none'; if (cds[bi].style.display !== _d) cds[bi].style.display = _d; if (potCd > 0 && cds[bi].textContent !== potCd.toFixed(1)) cds[bi].textContent = potCd.toFixed(1); }
     }
     if (!sig.replace(/[#\-:,]/g, '')) quickSlotEl.style.display = 'none';
 }
@@ -12984,31 +13000,87 @@ function sellBagItem(idx) {
     playSound('coin'); renderModal();
 }
 
+
+// ===== AUTO_SELL_V1: 등급별 자동판매 =====
+const AUTO_SELL_RARITIES = [
+    { rarity:'common', label:'일반', color:'#64748b' },
+    { rarity:'uncommon', label:'고급', color:'#16a34a' },
+    { rarity:'rare', label:'희귀', color:'#2563eb' },
+    { rarity:'epic', label:'영웅', color:'#9333ea' },
+    { rarity:'legendary', label:'전설', color:'#ea580c' },
+    { rarity:'ancient', label:'고대', color:'#0891b2' },
+    { rarity:'mythic', label:'신화', color:'#dc2626' }
+];
+function normalizeRarity(rarity) {
+    return { worn:'common', unique:'rare', legend:'legendary', myth:'mythic' }[rarity]
+        || (AUTO_SELL_RARITIES.some(r => r.rarity === rarity) ? rarity : 'common');
+}
+function autoSellSettings() {
+    if (!game.autoSellRarities || typeof game.autoSellRarities !== 'object') game.autoSellRarities = {};
+    AUTO_SELL_RARITIES.forEach(r => { game.autoSellRarities[r.rarity] = !!game.autoSellRarities[r.rarity]; });
+    return game.autoSellRarities;
+}
+function autoSellPrice(it) { return Math.max(0, Math.floor(Number(it && it.price) || 40)) * Math.max(1, Math.floor(Number(it && it.count) || 1)); }
+function tryAutoSellLoot(item) {
+    if (!item || item.type !== 'equip') return null;
+    const rarity = normalizeRarity(item.rarity);
+    if (!autoSellSettings()[rarity]) return null;
+    const gold = autoSellPrice(item);
+    const meta = AUTO_SELL_RARITIES.find(r => r.rarity === rarity);
+    game.gold += gold;
+    addText(game.player.x, game.player.y - 96, `💰 자동판매 [${meta.label}] ${item.name} +${formatKoreanNum(gold)}G`, '#fde047');
+    return { autoSold:true, rarity, gold };
+}
+function toggleAutoSellRarity(rarity) {
+    rarity = normalizeRarity(rarity);
+    const settings = autoSellSettings();
+    settings[rarity] = !settings[rarity];
+    playSound('coin'); saveGame(false); renderModal();
+    return settings[rarity];
+}
 function sellRarityBulk(rarity) {
-    let sold = 0;
-    game.bag = game.bag.filter(it => {
-        if (it.type === 'equip' && it.rarity === rarity) { sold += (it.price || 40) * (it.count || 1); return false; }
+    rarity = normalizeRarity(rarity);
+    let gold = 0, count = 0;
+    game.bag = (game.bag || []).filter(it => {
+        if (it && it.type === 'equip' && normalizeRarity(it.rarity) === rarity) {
+            gold += autoSellPrice(it); count += Math.max(1, Math.floor(Number(it.count) || 1)); return false;
+        }
         return true;
     });
-    if (sold > 0) { game.gold += sold; playSound('coin'); }
+    const meta = AUTO_SELL_RARITIES.find(r => r.rarity === rarity);
+    if (count > 0) {
+        game.gold += gold; playSound('coin');
+        addText(game.player.x, game.player.y - 84, `💰 [${meta.label}] 장비 ${formatKoreanNum(count)}개 판매 +${formatKoreanNum(gold)}G`, '#fde047');
+        saveGame(false);
+    } else {
+        addText(game.player.x, game.player.y - 84, `[${meta.label}] 등급 장비가 없어요`, '#fbbf24');
+    }
     renderModal();
+    return { count, gold };
+}
+function autoSellHtml() {
+    const settings = autoSellSettings();
+    const cards = AUTO_SELL_RARITIES.map(meta => {
+        const items = (game.bag || []).filter(it => it && it.type === 'equip' && normalizeRarity(it.rarity) === meta.rarity);
+        const count = items.reduce((s, it) => s + Math.max(1, Math.floor(Number(it.count) || 1)), 0);
+        const gold = items.reduce((s, it) => s + autoSellPrice(it), 0);
+        const on = settings[meta.rarity];
+        return `<div style="background:${on ? '#fff1d6' : '#fffaf0'};border:2px solid ${on ? '#f59e0b' : '#e7d8bd'};border-radius:14px;padding:9px;text-align:center">
+            <div style="font-weight:900;color:${meta.color};font-size:15px">${meta.label}</div>
+            <div class="eq-sub" style="margin:3px 0 7px">가방 ${formatKoreanNum(count)}개 · ${formatKoreanNum(gold)}g</div>
+            <button class="inv-bulk-btn" style="width:100%;padding:8px 4px;${on ? '' : 'background:#e5e7eb !important;color:#6b7280 !important;'}" onclick="toggleAutoSellRarity('${meta.rarity}')">${on ? '자동판매 켜짐' : '자동판매 꺼짐'}</button>
+            <button class="eq-btn ghost" style="width:100%;margin-top:6px;padding:7px 4px" onclick="sellRarityBulk('${meta.rarity}')">지금판매</button>
+        </div>`;
+    }).join('');
+    return `<div class="ref-sec">💰 자동 판매 — 켠 등급 장비는 주울 때 바로 팔려요</div>
+        <div class="ref-sub">등급은 일반·고급·희귀·영웅·전설·고대·신화예요. 착용 해제·교환·퀘스트 보상 장비는 자동판매되지 않고, 지금 가방에 있는 장비는 지금판매를 눌러야 팔려요.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:10px 0 8px">${cards}</div>`;
 }
 
 function getRarityMeta(rarity) {
-    const map = {
-        worn:      { cls: 'rarity-name-worn', label: '낡은' },
-        common:    { cls: 'rarity-name-common', label: '일반' },
-        uncommon:  { cls: 'rarity-name-uncommon', label: '고급' },
-        rare:      { cls: 'rarity-name-rare', label: '희귀' },
-        unique:    { cls: 'rarity-name-unique', label: '유니크' },
-        epic:      { cls: 'rarity-name-epic', label: '영웅' },
-        legend:    { cls: 'rarity-name-legend', label: '전설' },
-        legendary: { cls: 'rarity-name-legendary', label: '전설' },
-        ancient:   { cls: 'rarity-name-ancient', label: '고대' },
-        myth:      { cls: 'rarity-name-myth', label: '신화' },
-        mythic:    { cls: 'rarity-name-mythic', label: '신화' }
-    };
-    return map[rarity] || map.common;
+    const normalized = normalizeRarity(rarity);
+    const meta = AUTO_SELL_RARITIES.find(r => r.rarity === normalized) || AUTO_SELL_RARITIES[0];
+    return { cls: 'rarity-name-' + normalized, label: meta.label };
 }
 
 function getCompareSlotKey(slot) {
@@ -13284,26 +13356,11 @@ function renderEquipBagBody(mode) {
     }
     const cards = gridHtml + detailHtml;
 
-    const counts = {
-        worn: game.bag.filter(i => i.type==='equip' && i.rarity==='worn').length,
-        rare: game.bag.filter(i => i.type==='equip' && i.rarity==='rare').length,
-        unique: game.bag.filter(i => i.type==='equip' && i.rarity==='unique').length,
-        epic: game.bag.filter(i => i.type==='equip' && i.rarity==='epic').length,
-        legend: game.bag.filter(i => i.type==='equip' && i.rarity==='legend').length
-    };
-
     return tabsHtml + `
         <div class="ref-sub">아이콘을 누르면 설명이 보여요.</div>${autoEquipHtml}
         <div class="inv-filters">${chips.map(c => `<button class="inv-chip ${filter===c.k?'active':''}" onclick="game.invFilter='${c.k}';renderModal();">${c.label} ${c.count}</button>`).join('')}</div>
         ${cards}
-        <div class="ref-sec">등급별 일괄 판매 — 누르면 그 등급을 한 번에 팔아요</div>
-        <div class="inv-bulk">
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('worn')">낡은 ${counts.worn}개</button>
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('rare')">레어 ${counts.rare}개</button>
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('unique')">유니크 ${counts.unique}개</button>
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('epic')">에픽 ${counts.epic}개</button>
-            <button class="inv-bulk-btn" onclick="sellRarityBulk('legend')">전설 ${counts.legend}개</button>
-        </div>
+        ${autoSellHtml()}
         <div class="inv-footer-note">보유 골드 ${formatKoreanNum(game.gold)}g · 체력 ${formatKoreanNum(p.hp)}/${formatKoreanNum(p.maxHp)}</div>
     `;
 }
@@ -13872,7 +13929,7 @@ if (location.protocol.startsWith('http')) {
             } catch (err) {}
         };
         setInterval(() => {
-            if (!gameStarted || window._chatComposing || (document.activeElement && document.activeElement.id === 'chat-input')) return; // chat_fix2
+            if (!gameStarted || window._chatComposing) return; // OPTIMIZE_V1 채팅 열어도 멀티 유지
             const p = game.player;
             fetch('/state', {
                 method: 'POST',
@@ -14711,7 +14768,7 @@ function update() {
 
     const stNow = getCombatStats();
     const atkInterval = Math.max(12, Math.round(MOTION.attackFrames * (100 / (100 + stNow.atkSpdBonus)))); // 기본 50틱 = 초당 1.2번
-    if (game.frame % 10 === 0 && !window._chatComposing && !(document.activeElement && document.activeElement.id === 'chat-input')) renderQuickSlots();
+    if (game.frame % 12 === 0 && !window._chatComposing) renderQuickSlots(); // OPTIMIZE_V1
     if (!playerFrozen && !p.moving && p.attackTimer === 0 && game.frame >= (p._nextBasicAttackFrame || 0)) {
         let nearest = null, bestDist = stNow.autoRange, isBoss = false;
         for (const g of game.golems) {
@@ -14919,16 +14976,16 @@ function update() {
     if (PERF_TIER === 0 && game.particles.length < 95 && game.frame % 3 === 0) spawnConfetti(CENTER_X, CENTER_Y - 10, 2, 0.4);
     const _pCap = PERF_TIER >= 2 ? 120 : PERF_TIER >= 1 ? 170 : 240;
     if (game.particles.length > _pCap) game.particles.splice(0, game.particles.length - _pCap);
-    game.particles = game.particles.filter(pt => { if (pt.delay > 0) { pt.delay--; return true; } if (pt.grav) pt.vy += pt.grav; pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; return pt.life > 0; });
+    { let _w = 0; for (let _i = 0; _i < game.particles.length; _i++) { const pt = game.particles[_i]; if (pt.delay > 0) pt.delay--; else { if (pt.grav) pt.vy += pt.grav; pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; if (pt.life <= 0) continue; } game.particles[_w++] = pt; } game.particles.length = _w; } // OPTIMIZE_V1
     if (game._deathGhosts && game._deathGhosts.length) game._deathGhosts = game._deathGhosts.filter(gh => { gh.x += gh.vx; gh.y += gh.vy; gh.vx *= 0.92; gh.vy = gh.vy * 0.92 + 0.14; gh.rot += gh.rotV; gh.life -= 0.028; return gh.life > 0; });
     if (game._pendingHits && game._pendingHits.length) {
         const _hits = game._pendingHits; game._pendingHits = [];
         _hits.forEach(h => { if (--h.delay <= 0) h.fn(); else game._pendingHits.push(h); });
     }
-    game.effects = game.effects.filter(e => --e.life > 0);
+    { let _w = 0; for (let _i = 0; _i < game.effects.length; _i++) { const e = game.effects[_i]; if (--e.life > 0) game.effects[_w++] = e; } game.effects.length = _w; } // OPTIMIZE_V1
     if (game.shake > 0) game.shake = Math.max(0, game.shake - 0.55);
     if (game.texts.length > 70) game.texts.splice(0, game.texts.length - 70);
-    game.texts = game.texts.filter(t => { t.y -= 1.0; t.life -= 0.022; return t.life > 0; });
+    { let _w = 0; for (let _i = 0; _i < game.texts.length; _i++) { const t = game.texts[_i]; t.y -= 1.0; t.life -= 0.022; if (t.life > 0) game.texts[_w++] = t; } game.texts.length = _w; } // OPTIMIZE_V1
 }
 
 // ===== 일러스트 그래픽: 스테이지별 팔레트와 오브젝트 =====
@@ -15675,7 +15732,7 @@ function drawHqGround(x,y,w,h,alpha,composite){
     const img=hqThemeImg(); if(!img) return false;
     const _tk=hqThemeKey(game.stage); const T=_tk==='stone'?440:_tk==='holy'?520:704; // MAP_ALL_THEME_V2
     ctx.save(); ctx.globalAlpha=0.97;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
     ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
     for(let ty=Math.floor(y/T)*T;ty<y+h;ty+=T) for(let tx=Math.floor(x/T)*T;tx<x+w;tx+=T){
         ctx.drawImage(img,tx,ty,T+1,T+1); // MAP_QUALITY_V3: 이음새 없는 텍스처라 거울 없이 반복
@@ -15687,7 +15744,7 @@ function drawHqSprite(kind,x,baseY,w,h,flip,alpha){
     if(!hqMapReady(kind)) return false;
     const img=MAP_HQ_IMG[kind];
     ctx.save(); ctx.globalAlpha=alpha===undefined?1:alpha;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
     if(flip){ ctx.translate(x,0); ctx.scale(-1,1); ctx.translate(-x,0); }
     ctx.drawImage(img,x-w/2,baseY-h,w,h);
     ctx.restore(); return true;
@@ -15696,7 +15753,7 @@ function drawHqDetail(cell,x,baseY,w,flip,alpha){
     if(!hqMapReady('detail')) return false;
     const img=MAP_HQ_IMG.detail,cw=img.naturalWidth/4,ch=img.naturalHeight/2,h=w*0.75;
     ctx.save(); ctx.globalAlpha=alpha===undefined?1:alpha;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
     if(flip){ ctx.translate(x,0); ctx.scale(-1,1); ctx.translate(-x,0); }
     ctx.drawImage(img,(cell%4)*cw,Math.floor(cell/4)*ch,cw,ch,x-w/2,baseY-h,w,h);
     ctx.restore(); return true;
@@ -15921,7 +15978,8 @@ function drawMapForeground() {
             const p = game.player;
             const overlap = o.x !== undefined && ((p && Math.abs(o.x - p.x) < 105 && o.y - p.y > 0 && o.y - p.y < 210)
                 || (game.golems || []).some(g => g.hp > 0 && Math.abs(o.x - g.x) < 98 && o.y - g.y > -6 && o.y - g.y < 196));
-            ctx.save(); ctx.globalAlpha = overlap ? 0.35 : 1; o.fn(); ctx.restore();
+            if (!overlap) return; // OPTIMIZE_V3 이미 본체 레이어에 그려져 있어 겹칠 때만 다시 그린다
+            ctx.save(); ctx.globalAlpha = 0.35; o.fn(); ctx.restore();
         });
     } finally { game._mapFgPass = false; ctx.globalAlpha = 1; }
 }
@@ -16125,13 +16183,25 @@ function autoTileMask(occ, tx, ty) {
     if (occ(tx - 1, ty - 1)) m |= 128;  // 북서
     return m;
 }
+const _autoTileScratch = [null, null, null];
+function _scratchCanvas(slot, w, h) { // OPTIMIZE_V1
+    let c = _autoTileScratch[slot];
+    if (!c) { c = document.createElement('canvas'); _autoTileScratch[slot] = c; }
+    if (c.width < w) c.width = w;
+    if (c.height < h) c.height = h;
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    try { g.filter = 'none'; } catch (e) {}
+    g.clearRect(0, 0, w, h);
+    return c;
+}
 function drawAutoTileLayer(occ, fill, edge, opts) {
     // 64x32 마름모 영역 모양은 유지하되, 타일별 그림·테두리선 없이
     // 영역 전체를 연속 패턴으로 채우고 가장자리는 옅은 확장층으로 번지게 한다.
     opts = opts || {};
-    const vw = VIEW_W / (game.zoom || 1), vh = VIEW_H / (game.zoom || 1);
-    let x0 = game.camX - 64, x1 = game.camX + vw + 64;
-    let y0 = game.camY - 32, y1 = game.camY + vh + 32;
+    const vw = game._bakeRect ? game._bakeRect.w : VIEW_W / (game.zoom || 1), vh = game._bakeRect ? game._bakeRect.h : VIEW_H / (game.zoom || 1); // OPTIMIZE_V2
+    let x0 = game.camX - 96, x1 = game.camX + vw + 96;
+    let y0 = game.camY - 64, y1 = game.camY + vh + 64;
     if (opts.bounds) {
         x0 = Math.max(x0, CENTER_X + opts.bounds[0] * AUTO_TILE - 64);
         x1 = Math.min(x1, CENTER_X + opts.bounds[1] * AUTO_TILE + 64);
@@ -16164,7 +16234,7 @@ function drawAutoTileLayer(occ, fill, edge, opts) {
     // 경계선 없음: 영역 모양 마스크를 블러해서 알파가 연속으로 번지게 한다.
     // 단계별 층을 겹치면 윤곽 띠가 남으므로 마스크 한 장으로 부드럽게 만든다.
     const _mw = Math.max(2, Math.ceil((x1 - x0) / 2)), _mh = Math.max(2, Math.ceil((y1 - y0) / 2)); // PERF_FIX_V2
-    const _mask = document.createElement('canvas'); _mask.width = _mw; _mask.height = _mh;
+    const _mask = _scratchCanvas(0, _mw, _mh); // OPTIMIZE_V1
     const _mg2 = _mask.getContext('2d');
     _mg2.fillStyle = '#fff'; _mg2.beginPath();
     for (const [cx, cy] of centers) {
@@ -16174,16 +16244,16 @@ function drawAutoTileLayer(occ, fill, edge, opts) {
         _mg2.moveTo(px, py - hh); _mg2.lineTo(px + hw, py); _mg2.lineTo(px, py + hh); _mg2.lineTo(px - hw, py); _mg2.closePath();
     }
     _mg2.fill();
-    const _blur = document.createElement('canvas'); _blur.width = _mw; _blur.height = _mh;
+    const _blur = _scratchCanvas(1, _mw, _mh); // OPTIMIZE_V1
     const _bg = _blur.getContext('2d');
     const _br = (opts.dense ? 15 : 24) / 2; // PERF_FIX_V2 절반 해상도 블러
-    if ('filter' in _bg) { _bg.filter = 'blur(' + _br + 'px)'; _bg.drawImage(_mask, 0, 0); _bg.filter = 'none'; }
+    if ('filter' in _bg) { _bg.filter = 'blur(' + _br + 'px)'; _bg.drawImage(_mask, 0, 0, _mw, _mh, 0, 0, _mw, _mh); _bg.filter = 'none'; }
     else { // 블러 미지원: 어긋난 복사로 대신 번지게
         _bg.globalAlpha = 0.25;
-        [[-_br,0],[_br,0],[0,-_br],[0,_br],[0,0]].forEach(([dx,dy]) => _bg.drawImage(_mask, dx, dy)); // PERF_FIX_V2
+        [[-_br,0],[_br,0],[0,-_br],[0,_br],[0,0]].forEach(([dx,dy]) => _bg.drawImage(_mask, 0, 0, _mw, _mh, dx, dy, _mw, _mh)); // OPTIMIZE_V1
         _bg.globalAlpha = 1;
     }
-    const _layer = document.createElement('canvas'); _layer.width = _mw; _layer.height = _mh;
+    const _layer = _scratchCanvas(2, _mw, _mh); // OPTIMIZE_V1
     const _lg = _layer.getContext('2d');
     const _mainCtx = ctx; ctx = _lg;
     _lg.setTransform(0.5, 0, 0, 0.5, -x0 / 2, -y0 / 2); // PERF_FIX_V2 패턴 위상 월드 고정
@@ -16194,9 +16264,10 @@ function drawAutoTileLayer(occ, fill, edge, opts) {
     ctx = _mainCtx;
     _lg.setTransform(1, 0, 0, 1, 0, 0);
     _lg.globalCompositeOperation = 'destination-in';
-    _lg.drawImage(_blur, 0, 0);
+    _lg.drawImage(_blur, 0, 0, _mw, _mh, 0, 0, _mw, _mh);
+    _lg.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.globalAlpha = alpha;
-    ctx.drawImage(_layer, x0, y0, _mw * 2, _mh * 2); // PERF_FIX_V2
+    ctx.drawImage(_layer, 0, 0, _mw, _mh, x0, y0, _mw * 2, _mh * 2); // OPTIMIZE_V1
     ctx.restore();
     if (opts.cobble) {
         for (const [cx, cy, i, r] of centers) {
@@ -16893,7 +16964,7 @@ function nmDecoLayout(v) {
 // 큰 끊김이 생기므로, 준비 안 된 조각이 있으면 그 프레임은 옛 방식으로 그린다.
 // 여유 있을 때는 주변 조각을 미리 구워 경계 crossing 끊김을 없앤다.
 const _groundChunks = new Map();
-const GROUND_CHUNK = 640, GROUND_CHUNK_SCALE = 1.25, GROUND_PARTS = 6;
+const GROUND_CHUNK = 640, GROUND_CHUNK_SCALE = 1.15, GROUND_PARTS = 24; // OPTIMIZE_V4
 let _groundVisibleKeys = new Set();
 function _groundChunkEntry(cx, cy) {
     const key = game.stage + '|' + CENTER_X + '|' + CENTER_Y + '|' + cx + '|' + cy + '|' + (hqThemeReady() && hqMapReady('detail') ? 'hq' : 'nohq') + '|' + (villageSpritesReady() ? 'vil' : 'novil') // STAGE_MATCH_V1;
@@ -16903,7 +16974,7 @@ function _groundChunkEntry(cx, cy) {
     c.width = c.height = Math.round(GROUND_CHUNK * GROUND_CHUNK_SCALE);
     e = { c, cx, cy, key, parts: 0 };
     _groundChunks.set(key, e);
-    while (_groundChunks.size > 20) { // PERF_FIX_V1 줌아웃에서도 완성 조각 유지
+    while (_groundChunks.size > 16) { // OPTIMIZE_V1
         let evicted = false;
         for (const k of _groundChunks.keys()) {
             if (!_groundVisibleKeys.has(k)) { _groundChunks.delete(k); evicted = true; break; }
@@ -16912,21 +16983,22 @@ function _groundChunkEntry(cx, cy) {
     }
     return e;
 }
-function _bakeGroundPart(e) {
+function _bakeGroundPart(e) { // OPTIMIZE_V2 215x160씩 12조각
     if (e.parts >= GROUND_PARTS) return;
     const col = e.parts % 3, row = Math.floor(e.parts / 3);
-    const px = e.cx + col * 215, py = e.cy + row * 466;
+    const px = e.cx + col * 215, py = e.cy + row * 80;
+    const pw = col < 2 ? 215 : 210, ph = 80; // OPTIMIZE_V4
     const g = e.c.getContext('2d');
     const mainCtx = ctx, camX = game.camX, camY = game.camY, zoom = game.zoom;
     ctx = g;
-    game.zoom = 2; // 뷰포트 계산 범위가 조각 한 칸(215x466)과 같아지게
     game.camX = px; game.camY = py;
+    game._bakeRect = { x: px, y: py, w: pw, h: ph }; // 레이어 계산 범위를 조각으로 제한
     g.setTransform(GROUND_CHUNK_SCALE, 0, 0, GROUND_CHUNK_SCALE, -e.cx * GROUND_CHUNK_SCALE, -e.cy * GROUND_CHUNK_SCALE);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
     g.save();
-    g.beginPath(); g.rect(px, py, col < 2 ? 215 : 210, row < 1 ? 466 : 174); g.clip(); // 겹침 이중 그리기가 만드는 줄 방지
+    g.beginPath(); g.rect(px, py, pw, ph); g.clip();
     try { drawIllustratedGroundRaw(); }
-    finally { g.restore(); ctx = mainCtx; game.camX = camX; game.camY = camY; game.zoom = zoom; }
+    finally { g.restore(); ctx = mainCtx; game.camX = camX; game.camY = camY; game.zoom = zoom; game._bakeRect = null; }
     e.parts++;
 }
 function drawIllustratedGround() {
@@ -16946,25 +17018,29 @@ function drawIllustratedGround() {
     ctx.fillStyle = getStageVisual().base;
     ctx.fillRect(game.camX - 4, game.camY - 4, vw + 8, vh + 8);
     // 조각이 구워지는 동안에도 평평한 사각형 경계가 안 보이게 질감 바닥을 먼저 깐다
-    if (pending || game.camX < 80 || game.camY < 80 || game.camX + vw > WORLD_W - 80 || game.camY + vh > WORLD_H - 80) {
-        if (drawHqGround(game.camX - 64, game.camY - 32, vw + 128, vh + 64, 0.97)) {
-            const _pv = getStageVisual();
-            ctx.save(); ctx.globalAlpha = 0.17; ctx.fillStyle = _pv.base;
-            ctx.fillRect(game.camX - 64, game.camY - 32, vw + 128, vh + 64);
-            ctx.globalAlpha = 0.07; ctx.fillStyle = _pv.light;
-            ctx.fillRect(game.camX - 64, game.camY - 32, vw + 128, vh + 64); ctx.restore();
-        } else fillSoftMapPattern('ground', 0, Math.min(29, Math.max(0, (Number(game.stage) || 1) - 1)),
-                game.camX - 64, game.camY - 32, vw + 128, vh + 64, 1);
+    const _edge = game.camX < 80 || game.camY < 80 || game.camX + vw > WORLD_W - 80 || game.camY + vh > WORLD_H - 80;
+    if (pending || _edge) { // OPTIMIZE_V5
+        const _rects = _edge ? [[game.camX - 64, game.camY - 32, vw + 128, vh + 64]]
+            : entries.filter(e => e.parts < GROUND_PARTS).map(e => [e.cx - 8, e.cy - 8, GROUND_CHUNK + 16, GROUND_CHUNK + 16]);
+        const _pv = getStageVisual();
+        for (const [rx, ry, rw2, rh2] of _rects) {
+            if (drawHqGround(rx, ry, rw2, rh2, 0.97)) {
+                ctx.save(); ctx.globalAlpha = 0.17; ctx.fillStyle = _pv.base;
+                ctx.fillRect(rx, ry, rw2, rh2);
+                ctx.globalAlpha = 0.07; ctx.fillStyle = _pv.light;
+                ctx.fillRect(rx, ry, rw2, rh2); ctx.restore();
+            } else fillSoftMapPattern('ground', 0, Math.min(29, Math.max(0, (Number(game.stage) || 1) - 1)), rx, ry, rw2, rh2, 1);
+        }
     }
     if (pending) {
         // 준비 안 된 조각이 있어도 바닥 전체를 다시 그리지 않는다 (이동 버벅임 주범).
         // 구워진 부분까지만 붙인 뒤 프레임당 한 칸씩 마저 굽는다.
         for (const e of entries) if (e.parts > 0) ctx.drawImage(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK);
-        if (!(game.player && (game.player.skillTimer > 0 || game.player.attackTimer > 0))) _bakeGroundPart(pending); // PERF_FIX_V1 프레임당 1칸, 전투 중 중단
+        if (!window._typingPerf && !(game.player && (game.player.skillTimer > 0 || game.player.attackTimer > 0))) { for (let _b = 0; _b < 3 && pending.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < 7; _b++) _bakeGroundPart(pending); } // OPTIMIZE_V5
     } else {
         for (const e of entries) ctx.drawImage(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK);
         // 여유 있을 때 주변 조각 미리 굽기 (매 프레임 한 칸, 이동 방향 이웃부터)
-        if (PERF_TIER === 0 && game.frame % 2 === 0 && !(game.player.skillTimer > 0 || game.player.attackTimer > 0)) { // PERF_FIX_V1 미리굽기는 여유 있을 때만
+        if (PERF_TIER === 0 && !window._typingPerf && (window._workMsAvgPerf || 0) < 7 && game.frame % 2 === 0 && !(game.player.skillTimer > 0 || game.player.attackTimer > 0)) { // OPTIMIZE_V1
             const _mv = game.player.moving ? dir16Vector(game.player.facingDir16 || game.player.facingDir || 'down') : [0, 0];
             const _vx = _mv[0], _vy = _mv[1];
             // 이동 방향 이웃만 미리 굽는다. 네 방향 다 구우면 캐시(12칸)보다 많아
@@ -16991,7 +17067,7 @@ function drawIllustratedGroundRaw() {
     if (game.dungeon) { ctx.fillStyle = '#241a12'; ctx.fillRect(game.camX - 60, game.camY - 60, VIEW_W + 120, VIEW_H + 120); return; }
     if (game.farmMap) { ctx.fillStyle = '#a8cf8e'; ctx.fillRect(game.camX - 60, game.camY - 60, VIEW_W + 120, VIEW_H + 120); return; }
     const seed = (Number(game.stage) || 1) * 131;
-    const vw = VIEW_W / (game.zoom || 1), vh = VIEW_H / (game.zoom || 1);
+    const vw = game._bakeRect ? game._bakeRect.w : VIEW_W / (game.zoom || 1), vh = game._bakeRect ? game._bakeRect.h : VIEW_H / (game.zoom || 1); // OPTIMIZE_V2
     // 1) 바닥: 64x32 마름모 아이소메트릭 타일 (행 간격 16, 홀수 행 32 어긋남)
     ctx.fillStyle = v.base;
     ctx.fillRect(game.camX - 64, game.camY - 32, vw + 128, vh + 64);
@@ -17015,6 +17091,7 @@ function drawIllustratedGroundRaw() {
     });
     // 공터마다 스테이지 대표 바닥을 깔아 사냥터 중심이 테마로 읽힌다 (선 없음)
     mapClearings().forEach((c, ci) => {
+        if (c.x < game.camX - 360 || c.x > game.camX + vw + 360 || c.y < game.camY - 320 || c.y > game.camY + vh + 320) return; // OPTIMIZE_V2
         // 공터 경계선 없이: 넓힌 타원을 옅게 겹쳐 사냥터 바닥으로 번진다
         [[104, 0.023], [80, 0.057], [58, 0.175], [38, 0.216], [20, 0.201], [0, 0.118]].forEach(([g, a]) => {
             ctx.save();
@@ -17114,14 +17191,18 @@ function drawGroundDeco(v) {
     drawHqGroundScatter();
     drawStageCracks(v);
     drawStageLandmark(v);
-    nmDecoLayout(v).forEach(o => {
-        if ((game.zoom || 1) < 0.55 && o.col >= 2) return; // PERF_FIX_V1 줌아웃 작은 장식 생략
-        if (!nmVisible(o.x, o.y, 220)) return;
+    const _layout = nmDecoLayout(v); // OPTIMIZE_V3 y 정렬본에서 보이는 구간만
+    const _vh3 = VIEW_H / (game.zoom || 1);
+    let _lo = 0, _hi = _layout.length;
+    while (_lo < _hi) { const _mid = (_lo + _hi) >> 1; if (_layout[_mid].y < game.camY - 240) _lo = _mid + 1; else _hi = _mid; }
+    for (let _i = _lo; _i < _layout.length && _layout[_i].y < game.camY + _vh3 + 240; _i++) { const o = _layout[_i];
+        if ((game.zoom || 1) < 0.55 && o.col >= 2) continue;
+        if (!nmVisible(o.x, o.y, 220)) continue;
         if (drawThemeObject(o.col, o.x, o.y, o.s, o.seed % 2 === 0)) return;
         if (o.col < 2) nmTree(v, o.x, o.y, o.s, o.seed);
         else if (o.col === 2) nmBush(v, o.x, o.y, o.s);
         else nmTuft(v, o.x, o.y, o.s, o.seed);
-    });
+    }
 }
 function drawStageFeatures() { /* 새 맵: 지형 특징은 장식 군집으로 통합 */ }
 
@@ -17495,7 +17576,7 @@ function drawChibiFancyGround(v) {
     const seed = (Number(game.stage) || 1) * 977 + 41;
     // 1) 사냥터 꽃밭 덩어리: 노이즈처럼 뭉쳐서, 길·마을·보스방은 비운다
     const STEP = 196; // FLOWER_LESS_V1
-    const vw = VIEW_W / (game.zoom || 1), vh = VIEW_H / (game.zoom || 1);
+    const vw = game._bakeRect ? game._bakeRect.w : VIEW_W / (game.zoom || 1), vh = game._bakeRect ? game._bakeRect.h : VIEW_H / (game.zoom || 1); // OPTIMIZE_V2
     const gx0 = Math.max(0, Math.floor((game.camX - 140) / STEP)), gx1 = Math.min(Math.ceil(WORLD_W / STEP), Math.ceil((game.camX + vw + 140) / STEP));
     const gy0 = Math.max(0, Math.floor((game.camY - 140) / STEP)), gy1 = Math.min(Math.ceil(WORLD_H / STEP), Math.ceil((game.camY + vh + 140) / STEP));
     const bc = (typeof bossRoomCenter === 'function') ? bossRoomCenter() : { x: CENTER_X, y: 260 };
@@ -17796,6 +17877,7 @@ function drawMapLayerProps() {
 function drawMapLayerOverhead() { drawMapForeground(); }
 
 function draw() {
+    window._drawStart = performance.now(); // OPTIMIZE_V4 굽기 예산 판단
     ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'medium';
@@ -17818,7 +17900,7 @@ function draw() {
     drawIllustratedGround();
     if (game.farmMap) drawFarmMap();
     // [Entities] spawn·portal·npc·mob_zone 좌표 / [Collision] 서버 검증용 그리드
-    game._mapEntities = mapLayerEntities(); buildMapCollisionGrid();
+    if (!game._mapEntities || game.frame % 30 === 0) { game._mapEntities = mapLayerEntities(); buildMapCollisionGrid(); } // OPTIMIZE_V1
     // [Decal] 발자국·포탈 마커
     drawMapLayerDecal();
 
@@ -18311,7 +18393,7 @@ function startWithLoading() {
 document.getElementById('title-screen').addEventListener('pointerdown', startWithLoading);
 document.getElementById('cs-name-input')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) confirmCreateCharacter(); });
 
-setInterval(() => { if (gameStarted && !window._chatComposing && !(document.activeElement && document.activeElement.id === 'chat-input')) saveGame(false); }, 5000); // chat_fix2
+setInterval(() => { if (gameStarted && !window._chatComposing) saveGame(false); }, 5000); // OPTIMIZE_V1
 window.addEventListener('beforeunload', () => { if (gameStarted) saveGame(false); });
 window.addEventListener('pagehide', () => { if (gameStarted) saveGame(false); });
 
@@ -18384,57 +18466,61 @@ let _workMsAvg = 8, _frameCount = 0, _tickAcc = 0, _lastRafAt = 0, _scaleCooldow
 let _pendingRenderScale = null; // 해상도 변경은 다음 프레임 그리기 직전에만 적용 (아래 loop 참고)
 // 게임 틱은 초당 60 기준이다. 120/90Hz 화면에서 rAF마다 업데이트+그리기를 하면
 // 일이 두 배로 늘고 게임 속도도 빨라지므로, 틱이 쌓였을 때만 한 번 돈다.
+let _typingFrame = 0, _wasTyping = false; // OPTIMIZE_V1
 function loop(now) {
     if (!window.__pixiEngine) requestAnimationFrame(loop);
     now = now || performance.now();
     if (!_lastRafAt) _lastRafAt = now;
     let dt = now - _lastRafAt; _lastRafAt = now;
-    if (dt > 26 && dt < 250) _missCount++; // vsync를 놓친 프레임 (GPU 병목 감지)
+    if (dt > 21 && dt < 250) _missCount++; // OPTIMIZE_V1 놓친 프레임 감지 강화
     if (dt > 250) dt = 250;
     _tickAcc += dt;
     if (_tickAcc < 16.0) return;
-    const _steps = _tickAcc >= 33.334 ? 2 : 1; // PERF_FIX_V1 늦으면 업데이트 2번으로 속도 유지
+    const _steps = _tickAcc >= 33.334 ? 2 : 1;
     _tickAcc = Math.min(_tickAcc - 16.667 * _steps, 8.333);
-    // chat_korean_v5: 글자 입력 중에는 게임 업데이트/그리기를 완전히 멈춘다.
-    // 1/6로 줄여도 무거운 draw가 메인 스레드를 잡아 한글 조합이 늦게 떴다.
+    // OPTIMIZE_V1: 글자 입력 중에도 화면을 멈추지 않는다. 월드는 60틱으로 계속
+    // 돌리고 그리기만 조합 중 20fps / 비조합 30fps로 낮춰 한글 조합 여유를 남긴다.
     const _ae = document.activeElement;
-    if (_ae && (_ae.tagName === 'TEXTAREA' || (_ae.tagName === 'INPUT' && (_ae.type === 'text' || _ae.type === 'password')))) return;
-    // 최적화: 프레임 간격(vsync 고정값)이 아니라 실제 작업 시간을 재서 해상도를 조절한다.
-    // 간격 기준으로 올리면 16.7ms라 매초 해상도를 올렸다 내리며 캔버스 리사이즈가 반복돼 버벅였다.
+    const _typing = !!(_ae && (_ae.tagName === 'TEXTAREA' || (_ae.tagName === 'INPUT' && (_ae.type === 'text' || _ae.type === 'password'))));
+    window._typingPerf = _typing;
+    if (_typing && !_wasTyping) _typingFrame = 0;
+    _wasTyping = _typing;
+    const _drawEvery = _typing ? (window._chatComposing ? 3 : 2) : 1;
+    const _doDraw = !_typing || (++_typingFrame % _drawEvery === 0);
     const _work0 = performance.now();
-    if (_pendingRenderScale !== null && _pendingRenderScale !== RENDER_SCALE) {
+    if (_doDraw && _pendingRenderScale !== null && _pendingRenderScale !== RENDER_SCALE) {
         RENDER_SCALE = _pendingRenderScale;
         canvas.width = Math.round(VIEW_W * RENDER_SCALE);
         canvas.height = Math.round(VIEW_H * RENDER_SCALE);
     }
-    _pendingRenderScale = null;
+    if (_doDraw) _pendingRenderScale = null;
     if (!gameStarted) {
-        if (!_titleScreenEl) _titleScreenEl = document.getElementById('title-screen');
-        if (!_titleScreenEl || _titleScreenEl.style.display !== 'none') drawTitleScene(); // 숨겨진 타이틀은 안 그림
-    } else { update(); if (_steps > 1) update(); draw(); } // PERF_FIX_V1
+        if (_doDraw) {
+            if (!_titleScreenEl) _titleScreenEl = document.getElementById('title-screen');
+            if (!_titleScreenEl || _titleScreenEl.style.display !== 'none') drawTitleScene();
+        }
+    } else { update(); if (_steps > 1) update(); if (_doDraw) draw(); }
+    if (!_doDraw) return; // 입력 중 안 그리는 틱은 여기서 끝 (메인 스레드 양보)
     presentPixiFrame();
     const _work = performance.now() - _work0;
     if (_work >= 0 && _work < 250) _workMsAvg = _workMsAvg * 0.92 + _work * 0.08;
+    window._workMsAvgPerf = _workMsAvg;
     if (_scaleCooldown > 0) _scaleCooldown--;
-    if (++_frameCount >= 30) { // PERF_FIX_V1 0.5초마다 판단
+    if (++_frameCount >= 30) { // 0.5초마다 판단
         _frameCount = 0;
         let next = RENDER_SCALE;
-        const _zoomCap = (game.zoom || 1) < 0.6 ? 1.2 : RENDER_SCALE_MAX; // PERF_FIX_V1 줌아웃 해상도 상한
-        if (RENDER_SCALE > _zoomCap) { next = _zoomCap; _scaleCooldown = 300; }
-        else if (_missCount >= 4 || _workMsAvg > 10.5) {
-            if (PERF_TIER < 2) PERF_TIER++; // 해상도보다 효과부터 줄여 선명도를 지킨다
-            else next = Math.max(RENDER_SCALE_MIN, RENDER_SCALE - 0.1); // PERF_FIX_V1
-            _scaleCooldown = 900; // 내린 뒤 15초는 다시 안 올림 (진동 방지)
-        } else if (_workMsAvg < 6.5 && _missCount <= 1 && PERF_TIER === 0
-                   && _scaleCooldown === 0 && RENDER_SCALE < _zoomCap) {
-            next = Math.min(_zoomCap, RENDER_SCALE + 0.05); // PERF_FIX_V1
+        const _zoomCap = (game.zoom || 1) < 0.6 ? 1.2 : RENDER_SCALE_MAX;
+        if (RENDER_SCALE > _zoomCap) { next = _zoomCap; _scaleCooldown = 240; }
+        else if (_missCount >= 3 || _workMsAvg > 9.5) { // OPTIMIZE_V1 더 빨리 가볍게
+            if (PERF_TIER < 2) PERF_TIER++;
+            else next = Math.max(RENDER_SCALE_MIN, RENDER_SCALE - 0.15);
+            _scaleCooldown = 240; // 4초 뒤 회복 시도 (진동 방지)
+        } else if (_workMsAvg < 5.5 && _missCount === 0 && _scaleCooldown === 0) { // OPTIMIZE_V1 여유 생기면 단계 회복
+            if (PERF_TIER > 0) { PERF_TIER--; _scaleCooldown = 240; }
+            else if (RENDER_SCALE < _zoomCap) next = Math.min(_zoomCap, RENDER_SCALE + 0.05);
         }
         _missCount = 0;
-        if (next !== RENDER_SCALE) {
-            // 여기서 바로 canvas.width를 바꾸면 방금 present한 텍스처가 비워진 검은 캔버스로
-            // 업로드돼 검은 화면이 한 프레임 깜빡인다. 다음 프레임 그리기 직전으로 미룬다.
-            _pendingRenderScale = Math.round(next * 100) / 100;
-        }
+        if (next !== RENDER_SCALE) _pendingRenderScale = Math.round(next * 100) / 100;
     }
 }
 
