@@ -2302,7 +2302,7 @@ const JOB_RUN_CYCLE_IMAGES = {}; Object.entries(JOB_RUN_CYCLE_SOURCES).forEach((
 // 절반만 보정해 자세는 살리고 크기 튐만 줄인다. 가로·세로 같은 배율이라
 // 그림이 휘지 않는다. 측정은 셀 64px로 줄인 복사본으로 직업·종류당 한 번만 한다.
 const CHAR_SIZE_CACHE = {};
-function charFrameNorm(jobName, kind, row, col) {
+function charFrameNorm(jobName, kind, row, col) { // MOVE_SIZE_V1 행 고정 배율
     const key = jobName + '|' + kind;
     let arr = CHAR_SIZE_CACHE[key];
     if (!arr) {
@@ -2311,7 +2311,6 @@ function charFrameNorm(jobName, kind, row, col) {
             : JOB_ATTACK_ATLAS_IMAGES[jobName];
         if (!img || !img.complete || !img.naturalWidth) return { k: 1, bottom: 0.835 };
         const cols = kind === 'walk' ? 9 : kind === 'run' ? 8 : 6;
-        const power = kind === 'attack' ? 0.55 : 1;
         const lo = kind === 'attack' ? 0.93 : 0.90;
         const hi = kind === 'attack' ? 1.10 : 1.15;
         const aw = cols * 64, ah = 3 * 64;
@@ -2321,7 +2320,8 @@ function charFrameNorm(jobName, kind, row, col) {
         let data;
         try { data = c.getImageData(0, 0, aw, ah).data; }
         catch (e) { return { k: 1, bottom: 0.835 }; }
-        arr = [];
+        // 프레임마다 실루엣 높이·발 위치만 측정한다 (배율은 아래에서 행마다 하나)
+        const raw = [];
         for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
             let minY = 999, maxY = -1;
             for (let y = r * 64; y < (r + 1) * 64; y++)
@@ -2330,12 +2330,21 @@ function charFrameNorm(jobName, kind, row, col) {
                         if (y < minY) minY = y;
                         if (y > maxY) maxY = y;
                     }
-            if (maxY < 0) { arr.push({ k: 1, bottom: 0.835 }); continue; }
-            const h = (maxY - minY + 1) / 64;
-            arr.push({
-                k: Math.max(lo, Math.min(hi, Math.pow(0.60 / h, power))),
-                bottom: (maxY + 1 - r * 64) / 64
-            });
+            if (maxY < 0) { raw.push({ h: 0.60, bottom: 0.835 }); continue; }
+            raw.push({ h: (maxY - minY + 1) / 64, bottom: (maxY + 1 - r * 64) / 64 });
+        }
+        // MOVE_SIZE_V1: 배율은 방향 행마다 중앙 실루엣 높이 하나로 고정한다.
+        // 프레임마다 배율을 바꾸면 웅크린 프레임에서 몸이 커지고 무기가 높이로
+        // 잡힌 프레임에서 몸이 작아져 이동 중 크기가 출렁인다. 행 고정 배율이면
+        // 걷기·달리기·공격 내내 몸 크기가 같고, 방향을 바꿔도 키가 같다.
+        // 발 기준선(bottom)은 프레임별로 붙여 머리 위치가 튀지 않게 한다.
+        arr = [];
+        for (let r = 0; r < 3; r++) {
+            const hs = raw.slice(r * cols, (r + 1) * cols).map(v => v.h).sort((a, b) => a - b);
+            const med = hs[Math.floor(hs.length / 2)] || 0.60;
+            const kRow = Math.max(lo, Math.min(hi, 0.60 / med));
+            for (let cc = 0; cc < cols; cc++)
+                arr.push({ k: kRow, bottom: raw[r * cols + cc].bottom });
         }
         CHAR_SIZE_CACHE[key] = arr;
     }
@@ -2352,7 +2361,14 @@ function charSizeAudit() {
                 const k = charFrameNorm(job, kind, r, cc).k;
                 mn = Math.min(mn, k); mx = Math.max(mx, k); n++;
             }
-        out[kind] = { frames: n, factorMin: +mn.toFixed(3), factorMax: +mx.toFixed(3) };
+        let rowSpread = 0; // MOVE_SIZE_V1 같은 행 안에서는 배율이 전부 같아야 한다
+        for (const job of Object.keys(JOB_WALK_CYCLE_SOURCES))
+            for (let r = 0; r < 3; r++) {
+                const ks = [];
+                for (let cc = 0; cc < cols; cc++) ks.push(charFrameNorm(job, kind, r, cc).k);
+                rowSpread = Math.max(rowSpread, Math.max(...ks) - Math.min(...ks));
+            }
+        out[kind] = { frames: n, factorMin: +mn.toFixed(3), factorMax: +mx.toFixed(3), rowSpreadMax: +rowSpread.toFixed(6) };
     }
     return out;
 }
