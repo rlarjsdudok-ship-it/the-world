@@ -100,11 +100,83 @@ function removeFromParty(playerId, msg) {
     if (msg) for (const id of party.members) sendToPlayer(id, 'partyMsg', { text: msg });
 }
 
+
+
+// ===== TRADE_V1 유저 간 아이템 교환 =====
+// 인벤토리는 클라이언트 소유라 서버는 세션 중계와 형태 검사를 맡는다.
+// 양쪽 준비 완료 -> 최종 확인 단계 -> 양쪽 최종 확인 시에만 확정 메시지를 보낸다.
+// 내용을 바꾸면 양쪽 준비/확인이 모두 풀린다.
+const tradeSessions = new Map(); // tradeId -> {id,a,b,names,offers,ready,confirm,phase,lastAt}
+const tradeByPlayer = new Map(); // playerId -> tradeId
+const tradeInvites = new Map();  // targetId -> {fromId,fromName,expires}
+let tradeSeq = 0;
+function tradeNum(v, cap) { const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(cap, Math.round(n))) : 0; }
+function sanitizeTradeItem(it) {
+    if (!it || typeof it !== 'object') return null;
+    const types = ['equip', 'potion', 'material', 'crop', 'ticket', 'consumable'];
+    const rarities = ['worn', 'common', 'uncommon', 'rare', 'unique', 'epic', 'legend', 'legendary', 'ancient', 'myth', 'mythic'];
+    const slots = ['weapon', 'helm', 'armor', 'gloves', 'boots', 'necklace', 'ring', 'bracelet'];
+    if (!types.includes(it.type) || !it.name) return null;
+    const out = {
+        id: String(it.id || 'item').slice(0, 48), name: String(it.name).slice(0, 48),
+        type: it.type, category: String(it.category || '').slice(0, 20),
+        rarity: rarities.includes(it.rarity) ? it.rarity : 'common',
+        count: Math.max(1, tradeNum(it.count || 1, 999999)),
+        price: tradeNum(it.price, 1e12), stage: Math.max(1, Math.min(30, tradeNum(it.stage || 1, 30)))
+    };
+    if (slots.includes(it.slot)) out.slot = it.slot;
+    for (const k of ['atk', 'def', 'hp', 'mp', 'healHp', 'healMp']) if (it[k]) out[k] = tradeNum(it[k], 1e15);
+    if (it.trait) out.trait = String(it.trait).slice(0, 32);
+    if (it.setId) out.setId = String(it.setId).slice(0, 24);
+    if (it.matIdx != null) out.matIdx = Math.min(63, tradeNum(it.matIdx, 63));
+    if (it.cropId) { out.cropId = String(it.cropId).slice(0, 20); out.grade = Math.min(6, tradeNum(it.grade, 6)); }
+    if (/^#[0-9a-fA-F]{6}$/.test(it.color || '')) out.color = it.color;
+    if (it.bonus && typeof it.bonus === 'object') {
+        out.bonus = {};
+        for (const k of ['str', 'dex', 'int', 'vit']) if (it.bonus[k]) out.bonus[k] = tradeNum(it.bonus[k], 1e12);
+        if (!Object.keys(out.bonus).length) delete out.bonus;
+    }
+    if (Array.isArray(it.specials)) {
+        out.specials = it.specials.slice(0, 6).filter(sp => sp && typeof sp === 'object').map(sp => {
+            const s = { type: String(sp.type || '').slice(0, 24), value: tradeNum(sp.value, 100000),
+                        label: String(sp.label || '').slice(0, 90) };
+            if (sp.chance != null) s.chance = Math.min(100, tradeNum(sp.chance, 100));
+            if (sp.skillId) s.skillId = String(sp.skillId).slice(0, 40);
+            return s;
+        }).filter(sp => sp.type);
+        if (!out.specials.length) delete out.specials;
+    }
+    return out;
+}
+function sanitizeTradeOffer(offer) {
+    const items = (offer && Array.isArray(offer.items) ? offer.items : [])
+        .slice(0, 8).map(sanitizeTradeItem).filter(Boolean);
+    return { items, gold: tradeNum(offer && offer.gold, 999999999999) };
+}
+function tradeStateOf(s) {
+    return { tradeId: s.id, seq: s.seq || 0, phase: s.phase, offers: s.offers, ready: s.ready, confirm: s.confirm };
+}
+function broadcastTrade(s) {
+    for (const pid of [s.a, s.b]) sendToPlayer(pid, 'tradeState', tradeStateOf(s));
+}
+function endTradeSession(s) {
+    tradeSessions.delete(s.id);
+    if (tradeByPlayer.get(s.a) === s.id) tradeByPlayer.delete(s.a);
+    if (tradeByPlayer.get(s.b) === s.id) tradeByPlayer.delete(s.b);
+}
+function cancelTradeSession(s, msg, exceptId) {
+    endTradeSession(s);
+    for (const pid of [s.a, s.b]) if (pid !== exceptId)
+        sendToPlayer(pid, 'tradeCancel', { tradeId: s.id, msg });
+}
+
 let broadcastTick = 0;
 function broadcast() {
     const now = Date.now();
-    for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); }
+    for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); const _ts = tradeSessions.get(tradeByPlayer.get(id)); if (_ts) cancelTradeSession(_ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', id); } // TRADE_V1
     for (const [tid, inv] of partyInvites) if (inv.expires < now) { partyInvites.delete(tid); const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
+    for (const [tid, inv] of tradeInvites) if (inv.expires < now) tradeInvites.delete(tid); // TRADE_V1
+    for (const s of [...tradeSessions.values()]) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
     const list = [...players.values()].map(p => ({ ...p.state, partyId: playerParty.get(p.state.id) || null }));
     sendToClients(`data: ${JSON.stringify(list)}\n\n`);
     if (++broadcastTick % 4 === 0) for (const party of parties.values()) broadcastParty(party);
@@ -132,7 +204,7 @@ const server = http.createServer((req, res) => {
                             id: s.id.slice(0, 40),
                             name: String(s.name || '플레이어').slice(0, 16),
                             job: String(s.job || '노비스').slice(0, 12),
-                            level: Math.max(1, Math.min(999, +s.level || 1)),
+                            level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
                             stage: Math.max(1, Math.min(30, +s.stage || 1)),
                             area: ['world', 'dungeon', 'farm'].includes(s.area) ? s.area : 'world',
                             x: Math.max(-1000, Math.min(11000, +s.x || 0)), y: Math.max(-1000, Math.min(11000, +s.y || 0)),
@@ -211,6 +283,89 @@ const server = http.createServer((req, res) => {
                     if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 내보낼 수 있어요' };
                     else if (!party.members.has(targetId)) out = { ok: false, msg: '파티원이 아니에요' };
                     else { sendToPlayer(targetId, 'partyMsg', { text: '파티에서 내보내졌어요' }); removeFromParty(targetId, '파티원이 내보내졌어요'); out = { ok: true }; }
+                }
+            } catch (e) {}
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(out));
+        });
+    } else if (url === '/trade' && req.method === 'POST') { // TRADE_V1
+        readBody(req, res, 65536, (body) => {
+            let out = { ok: false, msg: '잘못된 요청이에요' };
+            try {
+                const m = JSON.parse(body || '{}');
+                const id = String(m.id || '').slice(0, 40);
+                const name = String(m.name || '플레이어').slice(0, 16);
+                const targetId = String(m.targetId || '').slice(0, 40);
+                const session = tradeSessions.get(tradeByPlayer.get(id));
+                if (id && m.action === 'invite' && targetId && targetId !== id) {
+                    if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+                    else if (tradeByPlayer.has(id)) out = { ok: false, msg: '이미 교환 중이에요' };
+                    else if (tradeByPlayer.has(targetId)) out = { ok: false, msg: '상대는 이미 교환 중이에요' };
+                    else {
+                        tradeInvites.set(targetId, { fromId: id, fromName: name, expires: Date.now() + 30000 });
+                        sendToPlayer(targetId, 'tradeInvite', { fromId: id, fromName: name });
+                        out = { ok: true };
+                    }
+                } else if (id && m.action === 'accept') {
+                    const inv = tradeInvites.get(id);
+                    if (!inv || inv.expires < Date.now()) out = { ok: false, msg: '교환 신청이 만료됐어요' };
+                    else if (!players.has(inv.fromId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+                    else if (tradeByPlayer.has(id) || tradeByPlayer.has(inv.fromId)) out = { ok: false, msg: '이미 교환 중이에요' };
+                    else {
+                        tradeInvites.delete(id);
+                        const s = { id: 'trade' + (++tradeSeq), a: inv.fromId, b: id,
+                            names: { [inv.fromId]: inv.fromName, [id]: name },
+                            offers: { [inv.fromId]: { items: [], gold: 0 }, [id]: { items: [], gold: 0 } },
+                            ready: {}, confirm: {}, phase: 'offer', seq: 0, lastAt: Date.now() };
+                        tradeSessions.set(s.id, s);
+                        tradeByPlayer.set(s.a, s.id); tradeByPlayer.set(s.b, s.id);
+                        sendToPlayer(s.a, 'tradeStart', { tradeId: s.id, partnerId: s.b, partnerName: name });
+                        sendToPlayer(s.b, 'tradeStart', { tradeId: s.id, partnerId: s.a, partnerName: inv.fromName });
+                        out = { ok: true };
+                    }
+                } else if (id && m.action === 'decline') {
+                    const inv = tradeInvites.get(id);
+                    if (inv) { tradeInvites.delete(id); sendToPlayer(inv.fromId, 'tradeMsg', { text: name + '님이 교환을 거절했어요' }); }
+                    out = { ok: true };
+                } else if (session && m.tradeId === session.id && m.action === 'offer') {
+                    if (session.phase !== 'offer' || session.ready[id]) out = { ok: false, msg: '준비 완료를 해제해야 내용을 바꿀 수 있어요' };
+                    else {
+                        session.offers[id] = sanitizeTradeOffer(m.offer);
+                        session.ready = {}; session.confirm = {}; session.seq++; session.lastAt = Date.now();
+                        broadcastTrade(session);
+                        out = { ok: true, state: tradeStateOf(session) };
+                    }
+                } else if (session && m.tradeId === session.id && m.action === 'ready') {
+                    if (session.phase !== 'offer') out = { ok: false, msg: '이미 최종 확인 단계예요' };
+                    else {
+                        session.ready[id] = !!m.ready; session.seq++; session.lastAt = Date.now();
+                        if (session.ready[session.a] && session.ready[session.b]) {
+                            session.phase = 'confirm'; session.confirm = {};
+                        }
+                        broadcastTrade(session);
+                        out = { ok: true, state: tradeStateOf(session) };
+                    }
+                } else if (session && m.tradeId === session.id && m.action === 'confirm') {
+                    if (session.phase !== 'confirm') out = { ok: false, msg: '아직 최종 확인 단계가 아니에요' };
+                    else {
+                        session.confirm[id] = true; session.seq++; session.lastAt = Date.now();
+                        if (session.confirm[session.a] && session.confirm[session.b]) {
+                            const doneA = { tradeId: session.id, partnerName: session.names[session.b], receive: session.offers[session.b] };
+                            const doneB = { tradeId: session.id, partnerName: session.names[session.a], receive: session.offers[session.a] };
+                            endTradeSession(session);
+                            sendToPlayer(session.a, 'tradeDone', doneA);
+                            sendToPlayer(session.b, 'tradeDone', doneB);
+                            out = { ok: true };
+                        } else {
+                            broadcastTrade(session);
+                            out = { ok: true, state: tradeStateOf(session) };
+                        }
+                    }
+                } else if (session && m.tradeId === session.id && m.action === 'cancel') {
+                    cancelTradeSession(session, name + '님이 교환을 취소했어요. 올린 아이템은 돌려받았어요', id);
+                    out = { ok: true };
+                } else if (id && ['offer', 'ready', 'confirm', 'cancel'].includes(m.action)) {
+                    out = { ok: false, msg: '교환이 이미 끝났거나 취소됐어요' };
                 }
             } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
