@@ -57,11 +57,57 @@ function persistNames() { dbSet('names:taken', Object.fromEntries(takenNames)); 
 function farmClean() { const now = Date.now(); for (let i = 0; i < farmPlots.length; i++) if (farmPlots[i] && farmPlots[i].rentUntil < now) farmPlots[i] = null; }
 function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random() * 100; for (let i = 0; i < 7; i++) { r -= w[i]; if (r <= 0) return i; } return 0; }
 
+
+// ===== PARTY_V1 파티 =====
+const parties = new Map();       // partyId -> {id, leader, members:Set}
+const playerParty = new Map();   // playerId -> partyId
+const partyInvites = new Map();  // targetId -> {fromId, fromName, partyId, expires}
+const clientsById = new Map();   // playerId -> Set(res)
+let partySeq = 0;
+function sendToPlayer(id, event, obj) {
+    const set = clientsById.get(id); if (!set) return;
+    for (const res of [...set]) { try { res.write(`event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`); } catch (e) { set.delete(res); } }
+}
+function partyStateOf(party) {
+    if (!party) return { partyId: null, leader: null, members: [] };
+    return { partyId: party.id, leader: party.leader, members: [...party.members].map(id => {
+        const st = players.get(id) && players.get(id).state;
+        return st ? { id, name: st.name, job: st.job, level: st.level, stage: st.stage, area: st.area,
+                      hp: st.hp || 0, maxHp: st.maxHp || 0, mp: st.mp || 0, maxMp: st.maxMp || 0, online: true }
+                  : { id, name: '플레이어', job: '', level: 1, stage: 1, area: 'world', hp: 0, maxHp: 0, mp: 0, maxMp: 0, online: false };
+    }) };
+}
+function broadcastParty(party) {
+    const state = partyStateOf(party);
+    for (const id of party.members) sendToPlayer(id, 'party', state);
+}
+function dissolveParty(party, msg) {
+    for (const id of party.members) {
+        playerParty.delete(id);
+        sendToPlayer(id, 'party', { partyId: null, leader: null, members: [] });
+        if (msg) sendToPlayer(id, 'partyMsg', { text: msg });
+    }
+    parties.delete(party.id);
+}
+function removeFromParty(playerId, msg) {
+    const party = parties.get(playerParty.get(playerId));
+    if (!party) return;
+    party.members.delete(playerId); playerParty.delete(playerId);
+    sendToPlayer(playerId, 'party', { partyId: null, leader: null, members: [] });
+    if (party.members.size < 2) { dissolveParty(party, '파티원이 나가서 파티가 해산됐어요'); return; }
+    if (party.leader === playerId) party.leader = [...party.members][0];
+    broadcastParty(party);
+    if (msg) for (const id of party.members) sendToPlayer(id, 'partyMsg', { text: msg });
+}
+
+let broadcastTick = 0;
 function broadcast() {
     const now = Date.now();
-    for (const [id, p] of players) if (now - p.lastSeen > 5000) players.delete(id);
-    const list = [...players.values()].map(p => p.state);
+    for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); }
+    for (const [tid, inv] of partyInvites) if (inv.expires < now) { partyInvites.delete(tid); const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
+    const list = [...players.values()].map(p => ({ ...p.state, partyId: playerParty.get(p.state.id) || null }));
     sendToClients(`data: ${JSON.stringify(list)}\n\n`);
+    if (++broadcastTick % 4 === 0) for (const party of parties.values()) broadcastParty(party);
 }
 setInterval(broadcast, 120);
 setInterval(() => sendToClients(': ping\n\n'), 25000);
@@ -92,7 +138,9 @@ const server = http.createServer((req, res) => {
                             x: Math.max(-1000, Math.min(11000, +s.x || 0)), y: Math.max(-1000, Math.min(11000, +s.y || 0)),
                             dir: ['up', 'down', 'left', 'right'].includes(s.dir) ? s.dir : 'down',
                             dir16: ['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft'].includes(s.dir16) ? s.dir16 : (['up','down','left','right'].includes(s.dir) ? s.dir : 'down'),
-                            moving: !!s.moving, attacking: !!s.attacking
+                            moving: !!s.moving, attacking: !!s.attacking,
+                            hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
+                            mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0))
                         }
                     });
                 }
@@ -114,6 +162,78 @@ const server = http.createServer((req, res) => {
             } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok }));
+        });
+    } else if (url === '/party' && req.method === 'POST') {
+        readBody(req, res, 2048, (body) => {
+            let out = { ok: false, msg: '잘못된 요청이에요' };
+            try {
+                const m = JSON.parse(body || '{}');
+                const id = String(m.id || '').slice(0, 40);
+                const name = String(m.name || '플레이어').slice(0, 16);
+                const targetId = String(m.targetId || '').slice(0, 40);
+                if (id && m.action === 'invite' && targetId && targetId !== id) {
+                    if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+                    else if (playerParty.has(targetId)) out = { ok: false, msg: '상대는 이미 파티 중이에요' };
+                    else {
+                        let party = parties.get(playerParty.get(id));
+                        if (party && party.members.size >= 4) out = { ok: false, msg: '파티는 최대 4명까지예요' };
+                        else {
+                            if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); }
+                            partyInvites.set(targetId, { fromId: id, fromName: name, partyId: party.id, expires: Date.now() + 30000 });
+                            sendToPlayer(targetId, 'partyInvite', { fromId: id, fromName: name });
+                            broadcastParty(party);
+                            out = { ok: true };
+                        }
+                    }
+                } else if (id && m.action === 'accept') {
+                    const inv = partyInvites.get(id);
+                    const party = inv && parties.get(inv.partyId);
+                    if (!inv || inv.expires < Date.now() || !party) out = { ok: false, msg: '초대가 만료됐어요' };
+                    else if (playerParty.has(id)) out = { ok: false, msg: '이미 파티 중이에요' };
+                    else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
+                    else {
+                        partyInvites.delete(id);
+                        party.members.add(id); playerParty.set(id, party.id);
+                        broadcastParty(party);
+                        for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyMsg', { text: name + '님이 파티에 들어왔어요' });
+                        out = { ok: true, msg: '파티에 들어갔어요' };
+                    }
+                } else if (id && m.action === 'decline') {
+                    const inv = partyInvites.get(id);
+                    if (inv) { partyInvites.delete(id); sendToPlayer(inv.fromId, 'partyMsg', { text: name + '님이 초대를 거절했어요' });
+                        const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
+                    out = { ok: true };
+                } else if (id && m.action === 'leave') {
+                    removeFromParty(id, name + '님이 파티를 나갔어요');
+                    out = { ok: true, msg: '파티를 나갔어요' };
+                } else if (id && m.action === 'kick' && targetId) {
+                    const party = parties.get(playerParty.get(id));
+                    if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 내보낼 수 있어요' };
+                    else if (!party.members.has(targetId)) out = { ok: false, msg: '파티원이 아니에요' };
+                    else { sendToPlayer(targetId, 'partyMsg', { text: '파티에서 내보내졌어요' }); removeFromParty(targetId, '파티원이 내보내졌어요'); out = { ok: true }; }
+                }
+            } catch (e) {}
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(out));
+        });
+    } else if (url === '/party-effect' && req.method === 'POST') {
+        readBody(req, res, 2048, (body) => {
+            try {
+                const m = JSON.parse(body || '{}');
+                const id = String(m.id || '').slice(0, 40);
+                const party = parties.get(playerParty.get(id));
+                if (party) {
+                    const msg = { id, name: String(m.name || '플레이어').slice(0, 16),
+                        skillName: String(m.skillName || '스킬').slice(0, 24),
+                        heal: Math.max(0, Math.min(1e7, +m.heal || 0)),
+                        mpRestore: Math.max(0, Math.min(1e5, +m.mpRestore || 0)),
+                        invincible: Math.max(0, Math.min(600, +m.invincible || 0)),
+                        color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#4ade80' };
+                    if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0)
+                        for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyEffect', msg);
+                }
+            } catch (e) {}
+            res.writeHead(204); res.end();
         });
     } else if (url === '/chat' && req.method === 'POST') {
         readBody(req, res, 2048, (body) => {
@@ -199,8 +319,12 @@ const server = http.createServer((req, res) => {
         });
         res.write('retry: 2000\n\n');
         clients.add(res);
-        req.on('close', () => clients.delete(res));
-        res.on('error', () => clients.delete(res));
+        const evId = new URLSearchParams(req.url.split('?')[1] || '').get('id');
+        if (evId) { if (!clientsById.has(evId)) clientsById.set(evId, new Set()); clientsById.get(evId).add(res);
+            const party = parties.get(playerParty.get(evId)); if (party) sendToPlayer(evId, 'party', partyStateOf(party)); }
+        const cleanup = () => { clients.delete(res); if (evId && clientsById.has(evId)) { clientsById.get(evId).delete(res); if (!clientsById.get(evId).size) clientsById.delete(evId); } };
+        req.on('close', cleanup);
+        res.on('error', cleanup);
     } else if ((req.method === 'GET' || req.method === 'HEAD') && /^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3)$/.test(url) && url !== '/server.js') {
         // 그림·음악 팩 파일(pack1.js 등) 정적 서빙 - index.html과 같은 폴더의 파일만
         const filePath = path.join(__dirname, path.basename(url));
