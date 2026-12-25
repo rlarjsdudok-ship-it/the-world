@@ -44,7 +44,7 @@ function sendToClients(data) {
     for (const res of [...clients]) { try { res.write(data); } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} } }
 }
 // 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
-const FARM_CROP_GROW = { carrot:1, tomato:2, corn:3, pumpkin:5, strawberry:8, watermelon:12 };
+const FARM_CROP_GROW = { carrot:1, tomato:2, corn:3, pumpkin:5, strawberry:8, watermelon:12, wheat:1, potato:2, cabbage:4, garlic:6, grape:10, peach:15 }; // LEARN15_V1 작물 12종
 let farmPlots = Array.from({ length: 20 }, () => null);
 let farmReady = (async () => {
     const savedFarm = await dbGet('farm:plots');
