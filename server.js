@@ -201,6 +201,18 @@ const server = http.createServer((req, res) => {
         clients.add(res);
         req.on('close', () => clients.delete(res));
         res.on('error', () => clients.delete(res));
+    } else if ((req.method === 'GET' || req.method === 'HEAD') && /^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3)$/.test(url) && url !== '/server.js') {
+        // 그림·음악 팩 파일(pack1.js 등) 정적 서빙 - index.html과 같은 폴더의 파일만
+        const filePath = path.join(__dirname, path.basename(url));
+        fs.stat(filePath, (err, st) => {
+            if (err || !st.isFile()) { res.writeHead(404); return res.end(); }
+            const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
+            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+            const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' }[path.extname(url)] || 'application/octet-stream';
+            res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': 'no-cache' });
+            if (req.method === 'HEAD') return res.end();
+            fs.createReadStream(filePath).pipe(res);
+        });
     } else {
         res.writeHead(404); res.end();
     }
