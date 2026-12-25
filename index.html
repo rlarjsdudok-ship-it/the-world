@@ -1216,6 +1216,53 @@ window.__pixiReady = (async function () {
 <script>
 const canvas = document.getElementById('gameCanvas');
 let ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }); // 바닥 조각 캐시를 구울 때 잠시 교체한다
+// ===== LAG_FIX_V1: 거대 아틀라스 셀 캐시 =====
+// 큰 파일 스킬 아틀라스는 2688x13664처럼 GPU 텍스처 한계를 넘는 크기가 있어,
+// 매 프레임 거기서 셀을 잘라 그리면 소프트웨어 경로로 떨어져 크게 버벅인다.
+// 9인자 drawImage 중 거대 이미지의 부분 셀만 작은 캔버스로 한 번 추출해 재사용한다.
+// 미리보기처럼 작은 그림은 건드리지 않는다 (화질·셀 규격 그대로).
+(function () {
+    if (window.__lagCellCache) return;
+    const cache = new Map(); let cachePx = 0, imgSeq = 0;
+    const MAX_PX = 28 * 1024 * 1024;
+    const proto = CanvasRenderingContext2D.prototype, orig = proto.drawImage;
+    window.__lagCellCache = cache;
+    proto.drawImage = function (img, sx, sy, sw, sh, dx, dy, dw, dh) {
+        if (!window.__lagCellOff && arguments.length === 9 && img && img.tagName === 'IMG' && img.naturalWidth && !this.__lagExtract
+            && (img.naturalWidth > 8192 || img.naturalHeight > 8192 || img.naturalWidth * img.naturalHeight > 12000000)
+            && sw > 0 && sh > 0 && sw < img.naturalWidth && sh < img.naturalHeight && sw <= 512 && sh <= 512) {
+            if (!img.__lagId) img.__lagId = ++imgSeq;
+            const key = img.__lagId + '|' + Math.round(sx * 2) + '|' + Math.round(sy * 2) + '|' + Math.round(sw * 2) + '|' + Math.round(sh * 2);
+            let cell = cache.get(key);
+            if (cell) { cache.delete(key); cache.set(key, cell); }
+            else {
+                cell = document.createElement('canvas');
+                cell.width = Math.max(1, Math.ceil(sw)); cell.height = Math.max(1, Math.ceil(sh));
+                const g = cell.getContext('2d'); g.__lagExtract = true; g.imageSmoothingEnabled = false;
+                orig.call(g, img, sx, sy, sw, sh, 0, 0, sw, sh);
+                cell.__px = cell.width * cell.height;
+                cache.set(key, cell); cachePx += cell.__px;
+                while (cachePx > MAX_PX && cache.size > 1) {
+                    const k = cache.keys().next().value;
+                    cachePx -= cache.get(k).__px; cache.delete(k);
+                }
+            }
+            return orig.call(this, cell, 0, 0, sw, sh, dx, dy, dw, dh);
+        }
+        return orig.apply(this, arguments);
+    };
+})();
+// LAG_FIX_V1: 큰 캐시 캔버스는 화면에 보이는 부분만 그린다 (과잉 칠하기 제거)
+function lagDrawCropped(c, x, y, w, h, srcScale) {
+    if (window.__lagCropOff || ctx.canvas !== canvas) { ctx.drawImage(c, x, y, w, h); return; }
+    const vw = VIEW_W / (game.zoom || 1), vh = VIEW_H / (game.zoom || 1);
+    const x0 = Math.max(x, game.camX - 10), y0 = Math.max(y, game.camY - 10);
+    const x1 = Math.min(x + w, game.camX + vw + 10), y1 = Math.min(y + h, game.camY + vh + 10);
+    if (x1 <= x0 || y1 <= y0) return;
+    const s = srcScale || 1;
+    ctx.drawImage(c, (x0 - x) * s, (y0 - y) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
+}
+
 const prayBtn = document.getElementById('pray-btn');
 const sanctuaryBtn = document.getElementById('sanctuary-btn');
 const warpBtn = document.getElementById('warp-btn');
@@ -1226,9 +1273,9 @@ const VIEW_W = 430;
 const VIEW_H = 932;
 // 화면 밀도에 맞춰 내부 해상도를 높여 선명하게 렌더링 (최소 2배 슈퍼샘플링)
 const _deviceDpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-let RENDER_SCALE = Math.min(1.45, Math.max(1.2, _deviceDpr * 0.55)); // OPTIMIZE_V1
-const RENDER_SCALE_MAX = 1.6; // PERF_FIX_V1
-const RENDER_SCALE_MIN = 1.0; // OPTIMIZE_V1 심하게 버벅일 때만
+let RENDER_SCALE = Math.min(1.25, Math.max(1.1, _deviceDpr * 0.5)); // LAG_FIX_V1 부드러움 우선 상한
+const RENDER_SCALE_MAX = 1.25; // LAG_FIX_V1
+const RENDER_SCALE_MIN = 0.9; // LAG_FIX_V1 심하게 버벅일 때만
 let PERF_TIER = 0; // 0 보통, 1 가볍게, 2 더 가볍게 (프레임 놓침이 쌓이면 자동 전환)
 canvas.width = Math.round(VIEW_W * RENDER_SCALE);
 canvas.height = Math.round(VIEW_H * RENDER_SCALE);
@@ -1263,14 +1310,14 @@ function initPixiEngine() {
         window.__pixiEngine = { name: 'PixiJS', version: PIXI.VERSION, app: app, sprite: spr, texture: tex, village: villageScene };
         var tickFn = function () { loop(performance.now()); };
         window.__pixiEngine.tickFn = tickFn;
-        app.ticker.maxFPS = 60; app.ticker.add(tickFn); // OPTIMIZE_V1 120Hz 화면에서도 60틱
+        app.ticker.maxFPS = 60; // LAG_FIX_V1 루프는 rAF 단일 경로로만 돈다 (티커 위상 지터 제거)
         view.addEventListener('webglcontextlost', function (ev) {
             ev.preventDefault();
             try { app.ticker.remove(tickFn); app.destroy(false); } catch (e2) {}
             window.__pixiEngine = null;
             if (view.parentNode) view.parentNode.removeChild(view);
             canvas.style.display = 'block';
-            loop(performance.now());
+            if (window.__startGameLoop) window.__startGameLoop();
         });
         console.log('PixiJS engine on', PIXI.VERSION);
         return true;
@@ -1322,7 +1369,7 @@ function drawVillageThemeCell(col, x, yBottom, w, h, alpha, rot, pulse) {
     ctx.save();
     ctx.globalAlpha = alpha === undefined ? 1 : alpha;
     if ((Number(game.stage) || 1) >= 22) ctx.globalAlpha *= 0.92; // PERF_FIX_V1 filter 대신 알파
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; // PERF_FIX_V1
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */; // PERF_FIX_V1
     if (rot) { ctx.translate(x, yBottom - h / 2); ctx.rotate(rot); ctx.drawImage(img, col * cw, row * ch, cw, ch, -w * p / 2, -h * p / 2, w * p, h * p); }
     else { ctx.translate(x, yBottom); ctx.drawImage(img, col * cw, row * ch, cw, ch, -w * p / 2, -h * p, w * p, h * p); }
     ctx.restore();
@@ -1837,8 +1884,8 @@ function drawVillageGroundTiles() {
         try { drawVillageGroundTilesRaw(); } finally { ctx = mainCtx; }
         _villageGroundCache2 = { key, c, x: cx - R, y: cy - R, w: R * 2 };
     }
-    ctx.drawImage(_villageGroundCache2.c, _villageGroundCache2.x, _villageGroundCache2.y,
-        _villageGroundCache2.w, _villageGroundCache2.w);
+    lagDrawCropped(_villageGroundCache2.c, _villageGroundCache2.x, _villageGroundCache2.y,
+        _villageGroundCache2.w, _villageGroundCache2.w, SC); // LAG_FIX_V1
 }
 
 function drawVillageGroundTilesRaw() { // PERF_FIX_V1 VILLAGE_SHAPE_V1
@@ -1853,6 +1900,9 @@ function drawVillageGroundTilesRaw() { // PERF_FIX_V1 VILLAGE_SHAPE_V1
 function drawVillageCanvas() {
     if (game.dungeon || game.farmMap || !villageSpritesReady()) return false;
     if (!nmVisible(CENTER_X, CENTER_Y, 1250)) return true;
+    { const _vs = villageShape(); const _vw = VIEW_W / (game.zoom || 1), _vh = VIEW_H / (game.zoom || 1); // LAG_FIX_V1 마을이 화면 밖이면 순회 생략
+      if (game.camX > CENTER_X + _vs.hx + 360 || game.camX + _vw < CENTER_X - _vs.hx - 360 ||
+          game.camY > CENTER_Y + _vs.hy + 360 || game.camY + _vh < CENTER_Y - _vs.hy - 360) return true; }
     // VILLAGE_THEME_V1: 현재 스테이지 테마 행으로 시설·장식·성벽을 그린다 (건물 없음)
     const cellMap = { 0: 0, 1: 1, 2: 2, 3: 3, 8: 4, 9: 5, 10: 6, 11: 7 };
     const t = game.frame || 0;
@@ -2960,10 +3010,10 @@ function dirMotionWalk(phase, running) {
             airborne: f8 === 2 || f8 === 6,
             armSwing: armSwing * 1.35, torsoTwist, headLag, capeLag,
             // 접지 때 몸이 내려가고 공중 구간에서 가장 높이 뜬다
-            bob: 1.6 - 6.8 * airK + headLag * 0.18,
+            bob: 0.7 - 3.0 * airK + headLag * 0.06, // LAG_FIX_V1 위아래 흔들림 축소
             sway: 0,
             // 망토·머리카락은 진행 반대쪽으로 늦게 휘날리는 강체 지연 이동
-            shift: Math.sin(cycle) * 0.30 + capeLag * 0.45 - airK * 0.5,
+            shift: Math.sin(cycle) * 0.18 + capeLag * 0.25 - airK * 0.3, // LAG_FIX_V1
             // 공중에서는 접지 그림자가 작아지고 옅어진다
             shadowK: 1 - 0.38 * airK, shadowAlphaK: 1 - 0.45 * airK,
             squashY: 1
@@ -2979,10 +3029,10 @@ function dirMotionWalk(phase, running) {
         airborne: false,
         armSwing, torsoTwist, headLag, capeLag,
         // 프레임 사이를 위치 보간으로 잇는다: 닿을 때 내려가고 모음에서 올라간다 (변형 없음)
-        bob: -(0.5 - 0.5 * Math.cos(step * Math.PI)) * 1.35 + headLag * 0.14,
+        bob: -(0.5 - 0.5 * Math.cos(step * Math.PI)) * 0.5 + headLag * 0.04, // LAG_FIX_V1
         sway: 0,
         // 체중 이동 + 망토/머리카락 지연을 한 박자 늦은 강체 이동으로 표현
-        shift: Math.sin(cycle) * 0.58 + capeLag * 0.28,
+        shift: Math.sin(cycle) * 0.3 + capeLag * 0.15, // LAG_FIX_V1
         shadowK: 1, shadowAlphaK: 1,
         squashY: 1
     };
@@ -2992,7 +3042,7 @@ function dirMotionIdle(t) {
     const f4 = Math.floor((t || 0) / 18) % 4;
     const k = ((t || 0) % 72) / 72 * Math.PI * 2;
     const br = Math.sin(k) + Math.sin(k * 2) * 0.22; // 들숨·날숨 비대칭 호흡 곡선
-    return { frame: f4, pose: DIR_MOTION.walkIdlePose, breathH: 1, sway: 0, bob: br * -0.55, shift: Math.sin(k * 0.5) * 0.55 };
+    return { frame: f4, pose: DIR_MOTION.walkIdlePose, breathH: 1, sway: 0, bob: br * -0.22, shift: Math.sin(k * 0.5) * 0.25 }; // LAG_FIX_V1
 }
 // 공격 8박자 자세 (직업/노비스, 스킬은 같은 박자 압축)
 function dirMotionAttack(timer, skill, novice, theta, animState) {
@@ -3268,7 +3318,7 @@ function poseStateOf(a, extra = {}) {
     // 그림을 눌러 돌리지 않고, 도는 반대쪽으로 작은 강체 지연 이동만 준다.
     const turnDir = Math.sign(a._turnDiff || a._turnVel || 0);
     const turnLagShift = -turnDir * _turnAmt * 1.15;
-    const turnStepBob = -Math.abs(Math.sin((a._turnAccum || 0) * 2.4 * Math.PI)) * _turnAmt * 1.05;
+    const turnStepBob = -Math.abs(Math.sin((a._turnAccum || 0) * 2.4 * Math.PI)) * _turnAmt * 0.45; // LAG_FIX_V1
     return Object.assign({
         state, moving: state === 'walk' || state === 'run', running: state === 'run',
         attacking: state === 'attack' || state === 'skill',
@@ -3625,7 +3675,7 @@ function drawNoviceFrames(targetCtx, cx, cy, scale, animState) {
         const _cW = _turnImg.naturalWidth / 9, _cH = _turnImg.naturalHeight / 4;
         const _dH = 87 * scale, _dW = _dH * (_cW / _cH); // 회전 시트 캐릭터가 커서 공격 시트와 크기 맞춤
         targetCtx.save();
-        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'medium';
+        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
         const _bobN = (_wk.bob * _blend + _id.bob * (1 - _blend)) * scale;
         const _swayN = _wk.sway * _blend + _id.sway * (1 - _blend);
         targetCtx.translate(cx + ((_idx > 8 ? -1 : 1) * _wk.shift * _blend + (animState.turnLagShift || 0)) * scale, feetY + _bobN + (animState.turnStepBob || 0) * scale - 8 * scale); // 발 기준선 고정, 망토 지연만 강체 이동
@@ -3635,7 +3685,7 @@ function drawNoviceFrames(targetCtx, cx, cy, scale, animState) {
         targetCtx.restore(); return true;
     }
     targetCtx.save();
-    targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'medium';
+    targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     applyDirMotionTransform(targetCtx, animState, cx, feetY, scale, 1, {});
     applyAttackBodyMotion(targetCtx, animState, '노비스', cx, feetY, scale, 1);
     targetCtx.drawImage(src, pose * cW, row * cH, cW, cH, cx - dW / 2, feetY - dH * squash + _wb, dW, dH * squash);
@@ -3698,7 +3748,7 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
         const effFlip = atkFlip !== null ? atkFlip : (dm.flip ? -1 : 1);
         applyDirMotionTransform(targetCtx, animState, cx, feetY, scale, effFlip, extra);
         applyAttackBodyMotion(targetCtx, animState, jobName, cx, feetY, scale, effFlip);
-        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'medium';
+        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
         const atkImg = JOB_ATTACK_ATLAS_IMAGES[jobName];
         // 크기 고정: 프레임별 보정 배율을 발 기준선(실루엣 아래쪽 0.835 지점)과
         // 몸 앵커를 축으로 걸어, 프레임이 바뀌어도 실루엣 높이와 발 위치가 안 변한다.
@@ -3735,7 +3785,7 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
     if (animState.diag !== undefined && animState.diag !== null && !animState.attacking && diagImg && diagImg.complete && diagImg.naturalWidth) {
         const cW = diagImg.naturalWidth / 4, cH = diagImg.naturalHeight;
         const dH = 85 * scale, dW = dH * (cW / cH);
-        targetCtx.save(); targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'medium';
+        targetCtx.save(); targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
         targetCtx.drawImage(diagImg, animState.diag * cW, 0, cW, cH, cx - dW / 2, cy - dH + 20 * scale, dW, dH);
         targetCtx.restore(); return true;
     }
@@ -3746,7 +3796,7 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
         const wCellW = walkImg.naturalWidth / 4, wCellH = walkImg.naturalHeight;
         const dH = 85 * scale, dW = dH * (wCellW / wCellH);
         targetCtx.save();
-        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'medium';
+        targetCtx.imageSmoothingEnabled = true; targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
         targetCtx.drawImage(walkImg, wIdx * wCellW, 0, wCellW, wCellH, cx - dW / 2, cy - dH + 20 * scale, dW, dH);
         targetCtx.restore();
         return true;
@@ -3767,7 +3817,7 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
         targetCtx.translate(-cx, 0);
     }
     targetCtx.imageSmoothingEnabled = true;
-    targetCtx.imageSmoothingQuality = 'medium';
+    targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     targetCtx.drawImage(
         sheet.img,
         idx * cellW, 0, cellW, cellH,
@@ -4712,7 +4762,7 @@ function drawJobSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, animSta
     const breath = Math.cos(frame * 0.07) * 0.8 * scale;
     targetCtx.save();
     targetCtx.imageSmoothingEnabled = true;
-    targetCtx.imageSmoothingQuality = 'medium';
+    targetCtx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     targetCtx.translate(cx, cy + bob);
 
     // Ground aura & shadow
@@ -4922,7 +4972,7 @@ function hydrateJobPreviewCanvases() {
         const cctx = c.getContext('2d');
         cctx.setTransform(2, 0, 0, 2, 0, 0);
         cctx.imageSmoothingEnabled = true;
-        cctx.imageSmoothingQuality = 'medium';
+        cctx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
         cctx.clearRect(0, 0, 64, 82);
         drawJobSprite(cctx, job, 32, 57, 0.60, game.frame); // 카드(64x82) 안에 머리·발 전부 들어가는 크기
     });
@@ -14827,8 +14877,8 @@ function update() {
         game._lookY = (game._lookY || 0) + (_gy - (game._lookY || 0)) * 0.06;
         p._lookPrevX = p.x; p._lookPrevY = p.y;
     }
-    game.camX += (tx + (game._lookX || 0) - game.camX) * 0.12;
-    game.camY += (ty + (game._lookY || 0) - game.camY) * 0.12;
+    game.camX += (tx + (game._lookX || 0) - game.camX) * 0.16; // LAG_FIX_V1
+    game.camY += (ty + (game._lookY || 0) - game.camY) * 0.16;
 
     const nearGoddess = Math.hypot(p.x - game.goddess.x, p.y - game.goddess.y) < 120;
     const nearSanctuary = isNearJobSanctuary();
@@ -15748,7 +15798,7 @@ function drawHqGround(x,y,w,h,alpha,composite){
     const img=hqThemeImg(); if(!img) return false;
     const _tk=hqThemeKey(game.stage); const T=_tk==='stone'?440:_tk==='holy'?520:704; // MAP_ALL_THEME_V2
     ctx.save(); ctx.globalAlpha=0.97;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='low' /* LAG_FIX_V1 */; // OPTIMIZE_V2
     ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
     for(let ty=Math.floor(y/T)*T;ty<y+h;ty+=T) for(let tx=Math.floor(x/T)*T;tx<x+w;tx+=T){
         ctx.drawImage(img,tx,ty,T+1,T+1); // MAP_QUALITY_V3: 이음새 없는 텍스처라 거울 없이 반복
@@ -15760,7 +15810,7 @@ function drawHqSprite(kind,x,baseY,w,h,flip,alpha){
     if(!hqMapReady(kind)) return false;
     const img=MAP_HQ_IMG[kind];
     ctx.save(); ctx.globalAlpha=alpha===undefined?1:alpha;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='low' /* LAG_FIX_V1 */; // OPTIMIZE_V2
     if(flip){ ctx.translate(x,0); ctx.scale(-1,1); ctx.translate(-x,0); }
     ctx.drawImage(img,x-w/2,baseY-h,w,h);
     ctx.restore(); return true;
@@ -15769,7 +15819,7 @@ function drawHqDetail(cell,x,baseY,w,flip,alpha){
     if(!hqMapReady('detail')) return false;
     const img=MAP_HQ_IMG.detail,cw=img.naturalWidth/4,ch=img.naturalHeight/2,h=w*0.75;
     ctx.save(); ctx.globalAlpha=alpha===undefined?1:alpha;
-    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // OPTIMIZE_V2
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='low' /* LAG_FIX_V1 */; // OPTIMIZE_V2
     if(flip){ ctx.translate(x,0); ctx.scale(-1,1); ctx.translate(-x,0); }
     ctx.drawImage(img,(cell%4)*cw,Math.floor(cell/4)*ch,cw,ch,x-w/2,baseY-h,w,h);
     ctx.restore(); return true;
@@ -15803,7 +15853,7 @@ const MAP_CHIBI_SPEC = {ground:[12,30],theme:[8,30],town:[4,4],facility:[3,6],wa
 function drawMapCell(name,col,row,x,y,w,h,flip){
     const img=MAP_CHIBI_IMG[name]; if(!img||!img.complete||!img.naturalWidth) return false;
     const spec=MAP_CHIBI_SPEC[name], cw=img.naturalWidth/spec[0], ch=img.naturalHeight/spec[1];
-    ctx.save(); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium'; // PERF_FIX_V1
+    ctx.save(); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='low' /* LAG_FIX_V1 */; // PERF_FIX_V1
     if(flip){ ctx.translate(x+w/2,0); ctx.scale(-1,1); ctx.translate(-(x+w/2),0); }
     ctx.drawImage(img,col*cw,row*ch,cw,ch,x,y,w,h);
     ctx.restore(); return true;
@@ -16980,7 +17030,7 @@ function nmDecoLayout(v) {
 // 큰 끊김이 생기므로, 준비 안 된 조각이 있으면 그 프레임은 옛 방식으로 그린다.
 // 여유 있을 때는 주변 조각을 미리 구워 경계 crossing 끊김을 없앤다.
 const _groundChunks = new Map();
-const GROUND_CHUNK = 640, GROUND_CHUNK_SCALE = 1.15, GROUND_PARTS = 24; // OPTIMIZE_V4
+const GROUND_CHUNK = 640, GROUND_CHUNK_SCALE = 1.15, GROUND_PARTS = 24; // LAG_FIX_V1
 let _groundVisibleKeys = new Set();
 function _groundChunkEntry(cx, cy) {
     const key = game.stage + '|' + CENTER_X + '|' + CENTER_Y + '|' + cx + '|' + cy + '|' + (hqThemeReady() && hqMapReady('detail') ? 'hq' : 'nohq') + '|' + (villageSpritesReady() ? 'vil' : 'novil') // STAGE_MATCH_V1;
@@ -17003,14 +17053,14 @@ function _bakeGroundPart(e) { // OPTIMIZE_V2 215x160씩 12조각
     if (e.parts >= GROUND_PARTS) return;
     const col = e.parts % 3, row = Math.floor(e.parts / 3);
     const px = e.cx + col * 215, py = e.cy + row * 80;
-    const pw = col < 2 ? 215 : 210, ph = 80; // OPTIMIZE_V4
+    const pw = col < 2 ? 215 : 210, ph = 80; // LAG_FIX_V1
     const g = e.c.getContext('2d');
     const mainCtx = ctx, camX = game.camX, camY = game.camY, zoom = game.zoom;
     ctx = g;
     game.camX = px; game.camY = py;
     game._bakeRect = { x: px, y: py, w: pw, h: ph }; // 레이어 계산 범위를 조각으로 제한
     g.setTransform(GROUND_CHUNK_SCALE, 0, 0, GROUND_CHUNK_SCALE, -e.cx * GROUND_CHUNK_SCALE, -e.cy * GROUND_CHUNK_SCALE);
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     g.save();
     g.beginPath(); g.rect(px, py, pw, ph); g.clip();
     try { drawIllustratedGroundRaw(); }
@@ -17036,8 +17086,11 @@ function drawIllustratedGround() {
     // 조각이 구워지는 동안에도 평평한 사각형 경계가 안 보이게 질감 바닥을 먼저 깐다
     const _edge = game.camX < 80 || game.camY < 80 || game.camX + vw > WORLD_W - 80 || game.camY + vh > WORLD_H - 80;
     if (pending || _edge) { // OPTIMIZE_V5
-        const _rects = _edge ? [[game.camX - 64, game.camY - 32, vw + 128, vh + 64]]
-            : entries.filter(e => e.parts < GROUND_PARTS).map(e => [e.cx - 8, e.cy - 8, GROUND_CHUNK + 16, GROUND_CHUNK + 16]);
+        const _rects = (_edge ? [[game.camX - 64, game.camY - 32, vw + 128, vh + 64]]
+            : entries.filter(e => e.parts < GROUND_PARTS).map(e => [e.cx - 8, e.cy - 8, GROUND_CHUNK + 16, GROUND_CHUNK + 16]))
+            .map(([rx, ry, rw, rh]) => { const x0 = Math.max(rx, game.camX - 10), y0 = Math.max(ry, game.camY - 10); // LAG_FIX_V1 보이는 부분만
+                return [x0, y0, Math.min(rx + rw, game.camX + vw + 10) - x0, Math.min(ry + rh, game.camY + vh + 10) - y0]; })
+            .filter(r => r[2] > 0 && r[3] > 0);
         const _pv = getStageVisual();
         for (const [rx, ry, rw2, rh2] of _rects) {
             if (drawHqGround(rx, ry, rw2, rh2, 0.97)) {
@@ -17051,12 +17104,12 @@ function drawIllustratedGround() {
     if (pending) {
         // 준비 안 된 조각이 있어도 바닥 전체를 다시 그리지 않는다 (이동 버벅임 주범).
         // 구워진 부분까지만 붙인 뒤 프레임당 한 칸씩 마저 굽는다.
-        for (const e of entries) if (e.parts > 0) ctx.drawImage(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK);
-        if (!window._typingPerf && !(game.player && (game.player.skillTimer > 0 || game.player.attackTimer > 0))) { for (let _b = 0; _b < 3 && pending.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < 7; _b++) _bakeGroundPart(pending); } // OPTIMIZE_V5
+        for (const e of entries) if (e.parts > 0) lagDrawCropped(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK, GROUND_CHUNK_SCALE); // LAG_FIX_V1
+        if (!window._typingPerf && !(game.player && (game.player.skillTimer > 0 || game.player.attackTimer > 0))) { for (let _b = 0; _b < 2 && pending.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < 4; _b++) _bakeGroundPart(pending); } // LAG_FIX_V1 예산 안에서 최대 두 칸
     } else {
-        for (const e of entries) ctx.drawImage(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK);
+        for (const e of entries) lagDrawCropped(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK, GROUND_CHUNK_SCALE); // LAG_FIX_V1
         // 여유 있을 때 주변 조각 미리 굽기 (매 프레임 한 칸, 이동 방향 이웃부터)
-        if (PERF_TIER === 0 && !window._typingPerf && (window._workMsAvgPerf || 0) < 7 && game.frame % 2 === 0 && !(game.player.skillTimer > 0 || game.player.attackTimer > 0)) { // OPTIMIZE_V1
+        if (PERF_TIER < 2 && !window._typingPerf && (window._workMsAvgPerf || 0) < 7 && game.frame % 2 === 0 && !(game.player.skillTimer > 0 || game.player.attackTimer > 0)) { // OPTIMIZE_V1
             const _mv = game.player.moving ? dir16Vector(game.player.facingDir16 || game.player.facingDir || 'down') : [0, 0];
             const _vx = _mv[0], _vy = _mv[1];
             // 이동 방향 이웃만 미리 굽는다. 네 방향 다 구우면 캐시(12칸)보다 많아
@@ -17698,7 +17751,7 @@ function drawChibiFancyTown(v) {
         finally { ctx = mainCtx; game.camX = camX; game.camY = camY; game.zoom = zoom; }
         _fancyTownCache = c;
     }
-    ctx.drawImage(_fancyTownCache, CENTER_X - 840, CENTER_Y - 840);
+    lagDrawCropped(_fancyTownCache, CENTER_X - 840, CENTER_Y - 840, 1680, 1680, 1); // LAG_FIX_V1
 }
 
 // ===== 새 맵 디자인 끝 =====
@@ -17896,7 +17949,7 @@ function draw() {
     window._drawStart = performance.now(); // OPTIMIZE_V4 굽기 예산 판단
     ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'medium';
+    ctx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     ctx.fillStyle = game.dungeon ? '#241a12' : game.farmMap ? '#a8cf8e' : (getStageVisual().base || '#d7e2bd');
     ctx.fillRect(0, 0, VIEW_W, VIEW_H); // clearRect는 alpha:false라 검게 비워진다
     ctx.globalAlpha = 1;
@@ -17909,7 +17962,7 @@ function draw() {
     if (game._camKickX) { game._camKickX *= 0.72; if (Math.abs(game._camKickX) < 0.05) game._camKickX = 0; }
     if (game._camKickY) { game._camKickY *= 0.72; if (Math.abs(game._camKickY) < 0.05) game._camKickY = 0; }
     ctx.scale(game.zoom || 1, (game.zoom || 1) * TILT_25D); // 2.5D 시점
-    ctx.translate(-Math.floor(game.camX) + shakeX, -Math.floor(game.camY) + shakeY);
+    ctx.translate(-game.camX + shakeX, -game.camY + shakeY); // LAG_FIX_V1 정수 반올림 계단 제거
 
     game._mapFg = [];
     // [Ground] 잔디·흙길·타일 바닥
@@ -18240,8 +18293,8 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
 
     const p = game.player;
     const walkBlend = game.walkBlend || 0;
-    const walkBob = -Math.abs(Math.sin((game.walkPhase || 0) * MOTION.walkPhaseFactor * Math.PI / 2)) * 2.0;
-    const idleBob = Math.sin(game.frame * 0.08) * -0.6;
+    const walkBob = -Math.abs(Math.sin((game.walkPhase || 0) * MOTION.walkPhaseFactor * Math.PI / 2)) * 0.55; // LAG_FIX_V1
+    const idleBob = Math.sin(game.frame * 0.08) * -0.25;
     const _runWk = (p.running && walkBlend > 0.35 && !(p.attackTimer > 0 || p.skillTimer > 0))
         ? dirMotionWalk(game.walkPhase, true) : null;
     const bob = (p.attackTimer > 0 || p.skillTimer > 0) ? 0
@@ -18253,7 +18306,7 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.imageSmoothingQuality = 'medium';
+    ctx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     // 이동 모션: 기울기 없음. 팔·몸·머리 움직임은 걷기 시트 프레임이 만든다.
     const squashY = 1;
     // 방향전환: 바뀐 순간 몸이 살짝 눌렸다 펴지며 돌아서는 느낌
@@ -18270,7 +18323,7 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
     }
     const hitShake = p.hitTimer > 0 ? Math.sin(p.hitTimer * 2.4) * 2.2 : 0;
     const _recoilK = p._recoilT > 0 ? p._recoilT / 7 : 0;
-    ctx.translate(Math.floor(p.x + hitShake + (p._recoilX || 0) * _recoilK), Math.floor(p.y + (p._recoilY || 0) * _recoilK));
+    ctx.translate(p.x + hitShake + (p._recoilX || 0) * _recoilK, p.y + (p._recoilY || 0) * _recoilK); // LAG_FIX_V1
     ctx.scale(turnSquashX, 1);
     // 노비스는 drawNoviceFrames가 왼쪽 자세를 직접 그리고(회전 시트 거울 반전 포함),
     // 직업은 drawJobSheetSprite가 왼쪽을 반전한다. 여기서 또 반전하면 이중 반전이 돼
@@ -18409,7 +18462,7 @@ function startWithLoading() {
 document.getElementById('title-screen').addEventListener('pointerdown', startWithLoading);
 document.getElementById('cs-name-input')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) confirmCreateCharacter(); });
 
-setInterval(() => { if (gameStarted && !window._chatComposing) saveGame(false); }, 5000); // OPTIMIZE_V1
+setInterval(() => { if (gameStarted && !window._chatComposing && !(game.player && (game.player.moving || game.player.attackTimer > 0 || game.player.skillTimer > 0))) saveGame(false); }, 8000); // LAG_FIX_V1 이동 중 저장 끊김 방지
 window.addEventListener('beforeunload', () => { if (gameStarted) saveGame(false); });
 window.addEventListener('pagehide', () => { if (gameStarted) saveGame(false); });
 
@@ -18423,7 +18476,7 @@ function drawTitleScene() {
     }
     tctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
     tctx.imageSmoothingEnabled = false;
-    tctx.imageSmoothingQuality = 'medium';
+    tctx.imageSmoothingQuality = 'low' /* LAG_FIX_V1 */;
     const w = VIEW_W, h = VIEW_H, t = performance.now() * 0.001;
     const sky = tctx.createLinearGradient(0, 0, 0, h * 0.72);
     sky.addColorStop(0, '#8fd0f2'); sky.addColorStop(0.55, '#fce4be'); sky.addColorStop(1, '#f8d29c');
@@ -18483,17 +18536,23 @@ let _pendingRenderScale = null; // 해상도 변경은 다음 프레임 그리�
 // 게임 틱은 초당 60 기준이다. 120/90Hz 화면에서 rAF마다 업데이트+그리기를 하면
 // 일이 두 배로 늘고 게임 속도도 빨라지므로, 틱이 쌓였을 때만 한 번 돈다.
 let _typingFrame = 0, _wasTyping = false; // OPTIMIZE_V1
+let _loopStarted = false, _lastDrawAt = 0;
+window.__startGameLoop = function () { if (_loopStarted) return; _loopStarted = true; requestAnimationFrame(loop); };
 function loop(now) {
-    if (!window.__pixiEngine) requestAnimationFrame(loop);
+    requestAnimationFrame(loop); // LAG_FIX_V1 rAF 단일 경로 (Pixi 티커 위상 지터 제거)
     now = now || performance.now();
     if (!_lastRafAt) _lastRafAt = now;
     let dt = now - _lastRafAt; _lastRafAt = now;
-    if (dt > 21 && dt < 250) _missCount++; // OPTIMIZE_V1 놓친 프레임 감지 강화
     if (dt > 250) dt = 250;
     _tickAcc += dt;
-    if (_tickAcc < 16.0) return;
-    const _steps = _tickAcc >= 33.334 ? 2 : 1;
-    _tickAcc = Math.min(_tickAcc - 16.667 * _steps, 8.333);
+    // LAG_FIX_V1: 쌓인 시간만큼 틱을 돌리고 나머지는 버리지 않는다.
+    // 120Hz에서 8.3ms씩 쌓여 정확히 두 번에 한 틱, 끊긴 뒤에는 따라잡아
+    // 느려졌다 빨라지는 출렁임 없이 일정한 속도를 유지한다.
+    let _steps = Math.floor(_tickAcc / 16.667);
+    if (_steps < 1) return;
+    if (_steps > 3) _steps = 3;
+    _tickAcc -= _steps * 16.667;
+    if (_tickAcc > 16.667) _tickAcc = 16.667; // 긴 멈춤 뒤 폭주 방지
     // OPTIMIZE_V1: 글자 입력 중에도 화면을 멈추지 않는다. 월드는 60틱으로 계속
     // 돌리고 그리기만 조합 중 20fps / 비조합 30fps로 낮춰 한글 조합 여유를 남긴다.
     const _ae = document.activeElement;
@@ -18515,24 +18574,27 @@ function loop(now) {
             if (!_titleScreenEl) _titleScreenEl = document.getElementById('title-screen');
             if (!_titleScreenEl || _titleScreenEl.style.display !== 'none') drawTitleScene();
         }
-    } else { update(); if (_steps > 1) update(); if (_doDraw) draw(); }
+    } else { for (let _s = 0; _s < _steps; _s++) update(); if (_doDraw) draw(); } // LAG_FIX_V1
     if (!_doDraw) return; // 입력 중 안 그리는 틱은 여기서 끝 (메인 스레드 양보)
     presentPixiFrame();
     const _work = performance.now() - _work0;
     if (_work >= 0 && _work < 250) _workMsAvg = _workMsAvg * 0.92 + _work * 0.08;
     window._workMsAvgPerf = _workMsAvg;
     if (_scaleCooldown > 0) _scaleCooldown--;
+    // LAG_FIX_V1: 그린 프레임 간격으로 놓침을 센다 (120Hz에서도 정확)
+    if (_lastDrawAt && now - _lastDrawAt > 25 && now - _lastDrawAt < 250) _missCount++;
+    _lastDrawAt = now;
     if (++_frameCount >= 30) { // 0.5초마다 판단
         _frameCount = 0;
         let next = RENDER_SCALE;
-        const _zoomCap = (game.zoom || 1) < 0.6 ? 1.2 : RENDER_SCALE_MAX;
-        if (RENDER_SCALE > _zoomCap) { next = _zoomCap; _scaleCooldown = 240; }
-        else if (_missCount >= 3 || _workMsAvg > 9.5) { // OPTIMIZE_V1 더 빨리 가볍게
+        const _zoomCap = (game.zoom || 1) < 0.6 ? 1.1 : RENDER_SCALE_MAX;
+        if (RENDER_SCALE > _zoomCap) { next = _zoomCap; _scaleCooldown = 900; }
+        else if (_missCount >= 3 || _workMsAvg > 9.5) {
             if (PERF_TIER < 2) PERF_TIER++;
             else next = Math.max(RENDER_SCALE_MIN, RENDER_SCALE - 0.15);
-            _scaleCooldown = 240; // 4초 뒤 회복 시도 (진동 방지)
-        } else if (_workMsAvg < 5.5 && _missCount === 0 && _scaleCooldown === 0) { // OPTIMIZE_V1 여유 생기면 단계 회복
-            if (PERF_TIER > 0) { PERF_TIER--; _scaleCooldown = 240; }
+            _scaleCooldown = 900; // LAG_FIX_V1 15초 동안 회복 시도 금지 (해상도 진동·리사이즈 끊김 방지)
+        } else if (_workMsAvg < 4.5 && _missCount === 0 && _scaleCooldown === 0) {
+            if (PERF_TIER > 0) { PERF_TIER--; _scaleCooldown = 900; }
             else if (RENDER_SCALE < _zoomCap) next = Math.min(_zoomCap, RENDER_SCALE + 0.05);
         }
         _missCount = 0;
@@ -18542,8 +18604,8 @@ function loop(now) {
 
 if (window.__pixiReady) {
     Promise.race([window.__pixiReady, new Promise(function (r) { setTimeout(function () { r(false); }, 2500); })])
-        .then(function () { initPixiEngine(); loop(); });
-} else { loop(); }
+        .then(function () { initPixiEngine(); window.__startGameLoop(); });
+} else { window.__startGameLoop(); } // LAG_FIX_V1
 
 // 뒤로가기 한 번은 막고, 두 번 눌러야 나가기
 for (let _i = 0; _i < 3; _i++) history.pushState(null, '', location.href);
