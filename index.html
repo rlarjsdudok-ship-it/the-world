@@ -1117,6 +1117,7 @@ input,textarea{touch-action:manipulation}
                     <button class="tool-popover-item dev-menu-item" data-dev-section="level" role="menuitem" onclick="openDevMenu('level')">⭐ 레벨 선택</button>
                     <button class="tool-popover-item dev-menu-item" data-dev-section="gold" role="menuitem" onclick="openDevMenu('gold')">🪙 골드 지급</button>
                     <button class="tool-popover-item dev-menu-item" data-dev-section="stage" role="menuitem" onclick="openDevMenu('stage')">🌀 스테이지 이동</button>
+                    <button class="tool-popover-item dev-menu-item" data-dev-section="reset" role="menuitem" onclick="openDevMenu('reset')">🔄 스탯·스킬 초기화</button>
                 </div>
                 <button class="tool-popover-item" role="menuitem" onclick="closeToolbarPopover(); toggleFullscreen();">⛶ 전체화면</button>
                 <button class="tool-popover-item" id="home-btn" role="menuitem" onclick="closeToolbarPopover(); returnToTitle();">시작화면</button>
@@ -2352,54 +2353,134 @@ const JOB_RUN_CYCLE_IMAGES = {}; Object.entries(JOB_RUN_CYCLE_SOURCES).forEach((
 // 절반만 보정해 자세는 살리고 크기 튐만 줄인다. 가로·세로 같은 배율이라
 // 그림이 휘지 않는다. 측정은 셀 64px로 줄인 복사본으로 직업·종류당 한 번만 한다.
 const CHAR_SIZE_CACHE = {};
-function charFrameNorm(jobName, kind, row, col) { // MOVE_SIZE_V1 행 고정 배율
+const CHAR_HEAD_LINE_CACHE = {}; // HEAD_FIXED_V1 직업별 머리선 (방향 행 3개)
+function buildCharNormArr(jobName, kind) { // FIXED_PIVOT_V1 발 열 고정 + HEAD_FIXED_V1 머리 앵커 측정
     const key = jobName + '|' + kind;
     let arr = CHAR_SIZE_CACHE[key];
-    if (!arr) {
-        const img = kind === 'walk' ? JOB_WALK_CYCLE_IMAGES[jobName]
-            : kind === 'run' ? JOB_RUN_CYCLE_IMAGES[jobName]
-            : JOB_ATTACK_ATLAS_IMAGES[jobName];
-        if (!img || !img.complete || !img.naturalWidth) return { k: 1, bottom: 0.835 };
-        const cols = kind === 'walk' ? 9 : kind === 'run' ? 8 : 6;
-        const lo = kind === 'attack' ? 0.93 : 0.90;
-        const hi = kind === 'attack' ? 1.10 : 1.15;
-        const aw = cols * 64, ah = 3 * 64;
-        const cv = document.createElement('canvas'); cv.width = aw; cv.height = ah;
-        const c = cv.getContext('2d', { willReadFrequently: true });
-        c.drawImage(img, 0, 0, aw, ah);
-        let data;
-        try { data = c.getImageData(0, 0, aw, ah).data; }
-        catch (e) { return { k: 1, bottom: 0.835 }; }
-        // 프레임마다 실루엣 높이·발 위치만 측정한다 (배율은 아래에서 행마다 하나)
-        const raw = [];
-        for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
-            let minY = 999, maxY = -1;
-            for (let y = r * 64; y < (r + 1) * 64; y++)
-                for (let x = cc * 64; x < (cc + 1) * 64; x++)
-                    if (data[(y * aw + x) * 4 + 3] > 20) {
-                        if (y < minY) minY = y;
-                        if (y > maxY) maxY = y;
-                    }
-            if (maxY < 0) { raw.push({ h: 0.60, bottom: 0.835 }); continue; }
-            raw.push({ h: (maxY - minY + 1) / 64, bottom: (maxY + 1 - r * 64) / 64 });
-        }
-        // MOVE_SIZE_V1: 배율은 방향 행마다 중앙 실루엣 높이 하나로 고정한다.
-        // 프레임마다 배율을 바꾸면 웅크린 프레임에서 몸이 커지고 무기가 높이로
-        // 잡힌 프레임에서 몸이 작아져 이동 중 크기가 출렁인다. 행 고정 배율이면
-        // 걷기·달리기·공격 내내 몸 크기가 같고, 방향을 바꿔도 키가 같다.
-        // 발 기준선(bottom)은 프레임별로 붙여 머리 위치가 튀지 않게 한다.
-        arr = [];
-        for (let r = 0; r < 3; r++) {
-            const hs = raw.slice(r * cols, (r + 1) * cols).map(v => v.h).sort((a, b) => a - b);
-            const med = hs[Math.floor(hs.length / 2)] || 0.60;
-            const kRow = Math.max(lo, Math.min(hi, 0.60 / med));
-            for (let cc = 0; cc < cols; cc++)
-                arr.push({ k: kRow, bottom: raw[r * cols + cc].bottom });
-        }
-        CHAR_SIZE_CACHE[key] = arr;
-    }
+    if (arr) return arr;
+    const img = kind === 'walk' ? JOB_WALK_CYCLE_IMAGES[jobName]
+        : kind === 'run' ? JOB_RUN_CYCLE_IMAGES[jobName]
+        : JOB_ATTACK_ATLAS_IMAGES[jobName];
+    const anchorX = kind === 'attack' ? 160 / 352 : 112 / 256; // 발 열(피벗) 고정 위치
+    if (!img || !img.complete || !img.naturalWidth) return null;
     const cols = kind === 'walk' ? 9 : kind === 'run' ? 8 : 6;
-    return arr[row * cols + col] || { k: 1, bottom: 0.835 };
+    const lo = kind === 'attack' ? 0.93 : 0.90;
+    const hi = kind === 'attack' ? 1.10 : 1.15;
+    const aw = cols * 64, ah = 3 * 64;
+    const cv = document.createElement('canvas'); cv.width = aw; cv.height = ah;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(img, 0, 0, aw, ah);
+    let data;
+    try { data = c.getImageData(0, 0, aw, ah).data; }
+    catch (e) { return null; }
+    // 프레임마다 실루엣 높이·발 위치·머리 꼭대기·가장자리 접촉을 측정한다
+    const raw = [];
+    let edgeTouch = 0;
+    for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
+        let minY = 999, maxY = -1, minX = 999, maxX = -1;
+        for (let y = r * 64; y < (r + 1) * 64; y++)
+            for (let x = cc * 64; x < (cc + 1) * 64; x++)
+                if (data[(y * aw + x) * 4 + 3] > 80) { // 축소 시트 알파 번짐 제외
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                    if (x - cc * 64 < minX) minX = x - cc * 64;
+                    if (x - cc * 64 > maxX) maxX = x - cc * 64;
+                }
+        if (maxY < 0) { raw.push({ h: 0.60, bottom: 0.835, head: 0.235 }); continue; }
+        if (minX <= 0 || maxX >= 63 || minY - r * 64 <= 0 || maxY - r * 64 >= 63) edgeTouch++;
+        raw.push({
+            h: (maxY - minY + 1) / 64,
+            bottom: (maxY + 1 - r * 64) / 64,
+            head: 0.235 // HEAD_FIXED_V2 아래 128 해상도 측정으로 덮어씀
+        });
+    }
+    // HEAD_FIXED_V2: 머리 앵커는 128 해상도로 따로 잰다. 발 열 중심 띠
+    // (x 40~72/128) 안에서 한 행에 8px 이상 찬 첫 행이 머리 꼭대기다.
+    // 날개·무기 끝처럼 얇은 부분은 이 밀도를 못 채워 앵커가 따라가지 않는다.
+    {
+        const hw = cols * 128, hh = 3 * 128;
+        const hcv = document.createElement('canvas'); hcv.width = hw; hcv.height = hh;
+        const hc = hcv.getContext('2d', { willReadFrequently: true });
+        hc.drawImage(img, 0, 0, hw, hh);
+        try {
+            const hdata = hc.getImageData(0, 0, hw, hh).data;
+            for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
+                let denseY = -1, anyY = -1;
+                for (let y = 0; y < 128 && denseY < 0; y++) {
+                    let cnt = 0;
+                    for (let x = 40; x <= 72; x++)
+                        if (hdata[((r * 128 + y) * hw + cc * 128 + x) * 4 + 3] > 80) cnt++;
+                    if (cnt > 0 && anyY < 0) anyY = y;
+                    if (cnt >= 8) denseY = y;
+                }
+                // HEAD_FIXED_V3: 밀도 행이 띠 꼭대기보다 한참 아래면(후면 머리처럼
+                // 띠 안이 비는 자세) 꼭대기+4를 쓴다. 안 그러면 몸이 크게 튄다.
+                const hy = (denseY >= 0 && denseY - anyY <= 16) ? denseY : (anyY >= 0 ? anyY + 4 : denseY);
+                if (hy >= 0) raw[r * cols + cc].head = hy / 128;
+            }
+        } catch (e) { /* 머리 측정 실패 시 기본값 유지 */ }
+    }
+    // 배율은 직업+종류당 하나로 고정한다. 방향 행마다 배율이 다르면 방향을
+    // 바꿀 때 몸 크기가 변하고, 프레임마다 다르면 이동 중 출렁인다.
+    const hs = raw.map(v => v.h).sort((a, b) => a - b);
+    const med = hs[Math.floor(hs.length / 2)] || 0.60;
+    const kFixed = Math.max(lo, Math.min(hi, 0.60 / med));
+    arr = [];
+    let bottomDevMax = 0;
+    for (let r = 0; r < 3; r++) {
+        const bs = raw.slice(r * cols, (r + 1) * cols).map(v => v.bottom).sort((a, b) => a - b);
+        const bMed = bs[Math.floor(bs.length / 2)] || 0.835;
+        // 이 종류만으로 본 머리선(공격용·임시값). 걷기/달리기는 아래에서
+        // 두 종류 공통 머리선으로 덮어쓴다.
+        const poses = kind === 'walk' ? [0, 1, 2, 3, 8] : kind === 'run' ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+        const headVals = poses.map(p => {
+            const cell = raw[r * cols + p];
+            const b = Math.max(bMed - 0.02, Math.min(bMed + 0.02, cell.bottom));
+            return kFixed * (cell.head - b);
+        }).sort((a, b) => a - b);
+        const headLine = headVals[Math.floor(headVals.length / 2)];
+        for (let cc = 0; cc < cols; cc++) {
+            // 발선은 프레임 실루엣 아래쪽에 붙이되, 망토·무기 끝이 처진
+            // 프레임에서 몸이 들리지 않게 행 중앙값 ±0.02 안에서만 움직인다
+            const b = Math.max(bMed - 0.02, Math.min(bMed + 0.02, raw[r * cols + cc].bottom));
+            bottomDevMax = Math.max(bottomDevMax, Math.abs(b - bMed));
+            arr.push({ k: kFixed, bottom: b, anchorX, head: raw[r * cols + cc].head, headLine });
+        }
+    }
+    arr.edgeTouch = edgeTouch;
+    arr.bottomDevMax = bottomDevMax;
+    CHAR_SIZE_CACHE[key] = arr;
+    return arr;
+}
+function charHeadLines(jobName) { // HEAD_FIXED_V1 걷기+달리기+대기 공통 머리선 (방향 행마다 하나)
+    const cached = CHAR_HEAD_LINE_CACHE[jobName];
+    if (cached && cached.final) return cached.lines;
+    const walk = buildCharNormArr(jobName, 'walk');
+    const run = buildCharNormArr(jobName, 'run');
+    if (!walk && !run) return null;
+    if (cached && !(walk && run)) return cached.lines; // 한쪽 시트만 로드된 동안은 임시 머리선 유지
+    const lines = [];
+    for (let r = 0; r < 3; r++) {
+        const vals = [];
+        if (walk) for (const p of [0, 1, 2, 3, 8]) { const e = walk[r * 9 + p]; vals.push(e.k * (e.head - e.bottom)); }
+        if (run) for (const p of [0, 1, 2, 3]) { const e = run[r * 8 + p]; vals.push(e.k * (e.head - e.bottom)); }
+        vals.sort((a, b) => a - b);
+        lines.push(vals[Math.floor(vals.length / 2)]);
+    }
+    CHAR_HEAD_LINE_CACHE[jobName] = { lines, final: !!(walk && run) };
+    // 이미 만들어진 걷기/달리기 항목에도 공통 머리선을 반영한다
+    if (walk) walk.forEach((e, i) => { e.headLine = lines[Math.floor(i / 9)]; });
+    if (run) run.forEach((e, i) => { e.headLine = lines[Math.floor(i / 8)]; });
+    return lines;
+}
+function charFrameNorm(jobName, kind, row, col) { // FIXED_PIVOT_V1 발 열 고정 + HEAD_FIXED_V1 머리 고정
+    const anchorX = kind === 'attack' ? 160 / 352 : 112 / 256;
+    const fallback = { k: 1, bottom: 0.835, anchorX, head: 0.235, headLine: -0.60 };
+    if (kind !== 'attack') charHeadLines(jobName); // 걷기/달리기 공통 머리선 확정·반영
+    const arr = buildCharNormArr(jobName, kind);
+    if (!arr) return fallback;
+    const cols = kind === 'walk' ? 9 : kind === 'run' ? 8 : 6;
+    return arr[row * cols + col] || fallback;
 }
 function charSizeAudit() {
     const out = { jobs: Object.keys(JOB_WALK_CYCLE_SOURCES).length };
@@ -2418,7 +2499,12 @@ function charSizeAudit() {
                 for (let cc = 0; cc < cols; cc++) ks.push(charFrameNorm(job, kind, r, cc).k);
                 rowSpread = Math.max(rowSpread, Math.max(...ks) - Math.min(...ks));
             }
-        out[kind] = { frames: n, factorMin: +mn.toFixed(3), factorMax: +mx.toFixed(3), rowSpreadMax: +rowSpread.toFixed(6) };
+        let edgeTouch = 0, bottomDevMax = 0; // FIXED_PIVOT_V1 잘림·발선 편차 감사
+        for (const job of Object.keys(JOB_WALK_CYCLE_SOURCES)) {
+            const a = CHAR_SIZE_CACHE[job + '|' + kind];
+            if (a) { edgeTouch += a.edgeTouch || 0; bottomDevMax = Math.max(bottomDevMax, a.bottomDevMax || 0); }
+        }
+        out[kind] = { frames: n, factorMin: +mn.toFixed(3), factorMax: +mx.toFixed(3), rowSpreadMax: +rowSpread.toFixed(6), edgeTouch, bottomDevMax: +bottomDevMax.toFixed(4) };
     }
     return out;
 }
@@ -3010,10 +3096,10 @@ function dirMotionWalk(phase, running) {
             airborne: f8 === 2 || f8 === 6,
             armSwing: armSwing * 1.35, torsoTwist, headLag, capeLag,
             // 접지 때 몸이 내려가고 공중 구간에서 가장 높이 뜬다
-            bob: 0.7 - 3.0 * airK + headLag * 0.06, // LAG_FIX_V1 위아래 흔들림 축소
+            bob: 0, // FIXED_PIVOT_V1 발선·머리선 고정 (강체 bob 없음)
             sway: 0,
             // 망토·머리카락은 진행 반대쪽으로 늦게 휘날리는 강체 지연 이동
-            shift: Math.sin(cycle) * 0.18 + capeLag * 0.25 - airK * 0.3, // LAG_FIX_V1
+            shift: 0, // FIXED_PIVOT_V1 발 열 고정
             // 공중에서는 접지 그림자가 작아지고 옅어진다
             shadowK: 1 - 0.38 * airK, shadowAlphaK: 1 - 0.45 * airK,
             squashY: 1
@@ -3029,10 +3115,10 @@ function dirMotionWalk(phase, running) {
         airborne: false,
         armSwing, torsoTwist, headLag, capeLag,
         // 프레임 사이를 위치 보간으로 잇는다: 닿을 때 내려가고 모음에서 올라간다 (변형 없음)
-        bob: -(0.5 - 0.5 * Math.cos(step * Math.PI)) * 0.5 + headLag * 0.04, // LAG_FIX_V1
+        bob: 0, // FIXED_PIVOT_V1 발선·머리선 고정
         sway: 0,
         // 체중 이동 + 망토/머리카락 지연을 한 박자 늦은 강체 이동으로 표현
-        shift: Math.sin(cycle) * 0.3 + capeLag * 0.15, // LAG_FIX_V1
+        shift: 0, // FIXED_PIVOT_V1 발 열 고정
         shadowK: 1, shadowAlphaK: 1,
         squashY: 1
     };
@@ -3042,7 +3128,7 @@ function dirMotionIdle(t) {
     const f4 = Math.floor((t || 0) / 18) % 4;
     const k = ((t || 0) % 72) / 72 * Math.PI * 2;
     const br = Math.sin(k) + Math.sin(k * 2) * 0.22; // 들숨·날숨 비대칭 호흡 곡선
-    return { frame: f4, pose: DIR_MOTION.walkIdlePose, breathH: 1, sway: 0, bob: br * -0.22, shift: Math.sin(k * 0.5) * 0.25 }; // LAG_FIX_V1
+    return { frame: f4, pose: DIR_MOTION.walkIdlePose, breathH: 1, sway: 0, bob: 0, shift: 0 }; // FIXED_PIVOT_V1 대기 중에도 발선·머리선 고정
 }
 // 공격 8박자 자세 (직업/노비스, 스킬은 같은 박자 압축)
 function dirMotionAttack(timer, skill, novice, theta, animState) {
@@ -3317,8 +3403,8 @@ function poseStateOf(a, extra = {}) {
     // 학습 적용: 몸 전체가 정면->3/4->측면->후면으로 돌아가고 망토가 늦게 따라온다.
     // 그림을 눌러 돌리지 않고, 도는 반대쪽으로 작은 강체 지연 이동만 준다.
     const turnDir = Math.sign(a._turnDiff || a._turnVel || 0);
-    const turnLagShift = -turnDir * _turnAmt * 1.15;
-    const turnStepBob = -Math.abs(Math.sin((a._turnAccum || 0) * 2.4 * Math.PI)) * _turnAmt * 0.45; // LAG_FIX_V1
+    const turnLagShift = 0; // FIXED_PIVOT_V1 방향전환 중 발 열 고정
+    const turnStepBob = 0; // FIXED_PIVOT_V1 방향전환 중 발선 고정
     return Object.assign({
         state, moving: state === 'walk' || state === 'run', running: state === 'run',
         attacking: state === 'attack' || state === 'skill',
@@ -3760,17 +3846,17 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
             const aDH = dH * aNorm.k;
             const atkDW = aDH * (aW / aH);
             targetCtx.drawImage(atkImg, (atkBeat - 1) * aW, dirRow * aH, aW, aH,
-                cx - atkDW * (160 / 352), anchorY - aDH * aNorm.bottom, atkDW, aDH);
+                cx - atkDW * aNorm.anchorX, anchorY - aDH * aNorm.bottom, atkDW, aDH);
         } else if (animState.running && animState.moving && JOB_RUN_CYCLE_IMAGES[jobName] && JOB_RUN_CYCLE_IMAGES[jobName].complete && JOB_RUN_CYCLE_IMAGES[jobName].naturalWidth) {
             const rImg = JOB_RUN_CYCLE_IMAGES[jobName];
             const rW = rImg.naturalWidth / 8, rH = rImg.naturalHeight / 3;
             const rNorm = charFrameNorm(jobName, 'run', row, pose);
             targetCtx.drawImage(rImg, pose * rW, row * rH, rW, rH,
-                cx - dW * rNorm.k * (112 / 256), anchorY - dH * rNorm.k * rNorm.bottom, dW * rNorm.k, dH * rNorm.k);
+                cx - dW * rNorm.k * rNorm.anchorX, anchorY + dH * rNorm.headLine - dH * rNorm.k * rNorm.head, dW * rNorm.k, dH * rNorm.k); // HEAD_FIXED_V1 머리 고정
         } else {
             const wNorm = charFrameNorm(jobName, 'walk', row, pose);
             targetCtx.drawImage(src, pose * cW, row * cH, cW, cH,
-                cx - dW * wNorm.k * (112 / 256), anchorY - dH * wNorm.k * wNorm.bottom, dW * wNorm.k, dH * wNorm.k);
+                cx - dW * wNorm.k * wNorm.anchorX, anchorY + dH * wNorm.headLine - dH * wNorm.k * wNorm.head, dW * wNorm.k, dH * wNorm.k); // HEAD_FIXED_V1 머리 고정
         }
         targetCtx.restore();
         return true;
@@ -5222,7 +5308,7 @@ function skillSizeParts(skOrId) {
         rangeScale = 0.94 + targets * 0.025 + (radius > 340 ? 0.03 : 0);
     }
     let powerScale;
-    if ((sk.mult || 0) > 0) powerScale = 0.90 + clamp01(((sk.mult || 0) - 2.5) / 4) * 0.28; // 위력 2.5 -> 0.90, 6.5 -> 1.18
+    if (skillDamageTotal(sk) > 0) powerScale = 0.90 + clamp01((skillDamageTotal(sk) - 2.5) / 4) * 0.28; // SKILL_DAMAGE_V1 총 위력 기준 // 위력 2.5 -> 0.90, 6.5 -> 1.18
     else powerScale = 0.92 + clamp01(((sk.heal || 0) - 120) / 360) * 0.22; // 힐/버프는 회복량
     powerScale += Math.min(sk.executeBonus || 0, 2) * 0.03;
     let levelScale = 1;
@@ -5704,18 +5790,101 @@ function renderDevStageSection() {
     `;
 }
 
+
+// ===== DEV_RESET_V1: 개발자모드 스탯·스킬 초기화 =====
+function devAllocatedSkillPoints() {
+    const grantedIds = new Set((typeof GRANTED_SKILLS !== 'undefined' ? GRANTED_SKILLS : []).map(g => g.id));
+    let total = 0;
+    const seen = new Set();
+    (game.skills || []).forEach(sk => {
+        if (!sk || sk.granted || grantedIds.has(sk.id)) return;
+        total += Math.max(0, (sk.level || 1) - 1);
+        seen.add(sk.id);
+    });
+    // 지금 직업이 아닌 이전 직업 스킬은 보관함(skillState)에만 남아 있어 같이 센다
+    Object.entries(game.skillState || {}).forEach(([id, st]) => {
+        if (seen.has(id) || grantedIds.has(id)) return;
+        total += Math.max(0, ((st && st.level) || 1) - 1);
+    });
+    return total;
+}
+
+function devResetStats() {
+    if (!game.devMode) return 0;
+    const p = game.player;
+    const refund = getTotalAllocatedStats(p);
+    // 스탯초기화권과 같은 방식: 체력/힘으로 오른 최대HP, 지능으로 오른 최대MP를 되돌린다
+    p.maxHp = Math.max(50, p.maxHp - (p.vit || 0) * 5 - (p.str || 0));
+    p.maxMp = Math.max(20, p.maxMp - (p.intStat || 0) * 6);
+    p.hp = Math.min(p.hp, p.maxHp);
+    p.mp = Math.min(p.mp, p.maxMp);
+    p.str = 0; p.dex = 0; p.intStat = 0; p.vit = 0; p.luk = 0;
+    p.statPoints += refund;
+    game._devResetMsg = refund > 0 ? `스탯 초기화 완료 · 포인트 ${refund} 반환 (남은 스탯 포인트 ${p.statPoints})` : '초기화할 스탯이 없어요 (찍은 스탯 0)';
+    addText(p.x, p.y - 74, `🛠 ${game._devResetMsg}`, '#fbbf24');
+    if (refund > 0) playSound('levelup');
+    renderModal();
+    saveGame(false);
+    return refund;
+}
+
+function devResetSkills() {
+    if (!game.devMode) return 0;
+    const p = game.player;
+    const grantedIds = new Set((typeof GRANTED_SKILLS !== 'undefined' ? GRANTED_SKILLS : []).map(g => g.id));
+    const refund = devAllocatedSkillPoints();
+    // 장비 스킬(granted)은 장비가 주는 거라 건드리지 않는다
+    (game.skills || []).forEach(sk => {
+        if (!sk || sk.granted || grantedIds.has(sk.id)) return;
+        sk.level = 1;
+        game.skillState[sk.id] = { level: 1, cd: sk.cd || 0 };
+    });
+    Object.keys(game.skillState || {}).forEach(id => {
+        if (grantedIds.has(id)) return;
+        game.skillState[id] = { level: 1, cd: (game.skillState[id] && game.skillState[id].cd) || 0 };
+    });
+    p.skillPoints += refund;
+    game._devResetMsg = refund > 0 ? `스킬 초기화 완료 · 포인트 ${refund} 반환 (남은 스킬 포인트 ${p.skillPoints})` : '초기화할 스킬이 없어요 (강화한 스킬 0)';
+    addText(p.x, p.y - 74, `🛠 ${game._devResetMsg}`, '#fbbf24');
+    if (refund > 0) playSound('levelup');
+    renderQuickSlots();
+    renderModal();
+    saveGame(false);
+    return refund;
+}
+
+function renderDevResetSection() {
+    const p = game.player;
+    const allocatedStats = getTotalAllocatedStats(p);
+    const allocatedSkills = devAllocatedSkillPoints();
+    return `
+        <div class="ref-sub">찍은 스탯과 강화한 스킬을 전부 되돌리고 포인트를 반환해요. 장비 스킬은 그대로예요.</div>
+        ${game._devResetMsg ? `<div class="ref-sub"><b>${game._devResetMsg}</b></div>` : ''}
+        <div class="ref-sec">스탯 초기화</div>
+        <div class="ref-sub">찍은 스탯 <b>${allocatedStats}</b> (힘 ${p.str || 0} · 민첩 ${p.dex || 0} · 지능 ${p.intStat || 0} · 체력 ${p.vit || 0} · 행운 ${p.luk || 0}) · 남은 스탯 포인트 <b>${p.statPoints}</b></div>
+        <button class="ref-cta indigo" style="margin-bottom:12px" ${allocatedStats <= 0 ? 'disabled' : ''} onclick="devResetStats()">🔄 스탯 초기화 (포인트 ${allocatedStats} 반환)</button>
+        <div class="ref-sec">스킬 초기화</div>
+        <div class="ref-sub">스킬 강화에 쓴 포인트 <b>${allocatedSkills}</b> · 남은 스킬 포인트 <b>${p.skillPoints}</b></div>
+        <button class="ref-cta indigo" style="margin-bottom:12px" ${allocatedSkills <= 0 ? 'disabled' : ''} onclick="devResetSkills()">🔄 스킬 초기화 (포인트 ${allocatedSkills} 반환)</button>
+        <button class="ref-cta teal" ${(allocatedStats <= 0 && allocatedSkills <= 0) ? 'disabled' : ''} onclick="devResetStats();devResetSkills()">🔄 스탯·스킬 둘 다 초기화</button>
+        <div class="ref-sub" style="margin-top:8px">채팅 명령어: /스탯초기화 · /스킬초기화 · /초기화 (둘 다)</div>
+    `;
+}
+
 function renderDevPanel() {
     const tabs = [
         { id: 'character', label: '👤 캐릭터' },
         { id: 'level', label: '⭐ 레벨' },
         { id: 'gold', label: '🪙 골드' },
-        { id: 'stage', label: '🌀 스테이지' }
+        { id: 'stage', label: '🌀 스테이지' },
+        { id: 'reset', label: '🔄 초기화' }
     ];
     const tabButtons = tabs.map(t => `<button class="codex-top-btn ${game.devSection === t.id ? 'active' : ''}" onclick="openDevMenu('${t.id}')">${t.label}</button>`).join('');
     let sectionBody = '';
     if (game.devSection === 'level') sectionBody = renderDevLevelSection();
     else if (game.devSection === 'gold') sectionBody = renderDevGoldSection();
     else if (game.devSection === 'stage') sectionBody = renderDevStageSection();
+    else if (game.devSection === 'reset') sectionBody = renderDevResetSection();
     else sectionBody = renderDevCharacterSection();
     return `<div class="codex-top-tabs">${tabButtons}</div>${sectionBody}
         <button class="ref-cta indigo" style="margin-top:10px" onclick="toggleDevMode()">🛠 개발자모드 끄기</button>`;
@@ -5963,12 +6132,14 @@ const LOOT_TEMPLATES = {
 
 
 // 물약: 체력 10종 / 마나 10종, 스테이지마다 다른 물약이 나온다 (상점 전용 물약 없음)
+// POTION_HEAL_X3_V1: 회복량 원래 값의 3배 (가격·쿨타임 그대로)
+// POTION_500_V1: 가장 작은 체력 물약 500, 나머지 체력 물약도 500/240 배율 (마나 그대로)
 const HP_POTIONS = [
- ['초원 회복 물약',80],['이슬 회복 물약',150],['고목 회복 물약',250],['안개 회복 물약',400],['협곡 회복 물약',600],
- ['서리 회복 물약',900],['폐허 회복 물약',1300],['용암 회복 물약',1900],['심연 회복 물약',2700],['성소 회복 물약',3800]];
+ ['초원 회복 물약',500],['이슬 회복 물약',938],['고목 회복 물약',1563],['안개 회복 물약',2500],['협곡 회복 물약',3750],
+ ['서리 회복 물약',5625],['폐허 회복 물약',8125],['용암 회복 물약',11875],['심연 회복 물약',16875],['성소 회복 물약',23750]];
 const MP_POTIONS = [
- ['초원 마나 물약',50],['이슬 마나 물약',90],['고목 마나 물약',150],['안개 마나 물약',240],['협곡 마나 물약',360],
- ['서리 마나 물약',540],['폐허 마나 물약',800],['용암 마나 물약',1150],['심연 마나 물약',1650],['성소 마나 물약',2300]];
+ ['초원 마나 물약',150],['이슬 마나 물약',270],['고목 마나 물약',450],['안개 마나 물약',720],['협곡 마나 물약',1080],
+ ['서리 마나 물약',1620],['폐허 마나 물약',2400],['용암 마나 물약',3450],['심연 마나 물약',4950],['성소 마나 물약',6900]];
 function stagePotion(kind, stage) {
     const s = stage || game.stage;
     const idx = Math.min(9, Math.max(0, s - 1));
@@ -5981,15 +6152,15 @@ function stagePotion(kind, stage) {
 }
 
 const CONSUMABLE_DROPS = [
-    { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 45, price: 25, color: '#cbd5e1', mult: 0.8 },
-    { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 30, price: 25, color: '#cbd5e1', mult: 0.8 },
-    { id: 'hp_pot_big', name: '고급 회복 포션', rarity: 'uncommon', type: 'potion', healHp: 95, price: 55, color: '#4ade80', mult: 1.5 },
-    { id: 'mp_pot_big', name: '고급 마나 포션', rarity: 'uncommon', type: 'potion', healMp: 65, price: 55, color: '#4ade80', mult: 1.5 },
-    { id: 'dew_spring', name: '샘물 이슬병', rarity: 'rare', type: 'potion', healHp: 135, healMp: 45, price: 95, color: '#60a5fa', mult: 2.4 },
-    { id: 'elixir_full', name: '여신의 엘릭서', rarity: 'epic', type: 'potion', healHp: 180, healMp: 120, price: 160, color: '#c084fc', mult: 3.8 },
-    { id: 'legend_elixir', name: '태양의 정수 물약', rarity: 'legendary', type: 'potion', healHp: 260, healMp: 180, price: 320, color: '#fb923c', mult: 5.8 },
-    { id: 'ancient_dew', name: '고대 수호자 영약', rarity: 'ancient', type: 'potion', healHp: 380, healMp: 260, price: 540, color: '#22d3ee', mult: 8.5 },
-    { id: 'mythic_nectar', name: '신화 여신주', rarity: 'mythic', type: 'potion', healHp: 550, healMp: 400, price: 900, color: '#f87171', mult: 12.0 }
+    { id: 'hp_pot', name: '회복 포션', rarity: 'common', type: 'potion', healHp: 281, price: 25, color: '#cbd5e1', mult: 0.8 },
+    { id: 'mp_pot', name: '마나 포션', rarity: 'common', type: 'potion', healMp: 90, price: 25, color: '#cbd5e1', mult: 0.8 },
+    { id: 'hp_pot_big', name: '고급 회복 포션', rarity: 'uncommon', type: 'potion', healHp: 594, price: 55, color: '#4ade80', mult: 1.5 },
+    { id: 'mp_pot_big', name: '고급 마나 포션', rarity: 'uncommon', type: 'potion', healMp: 195, price: 55, color: '#4ade80', mult: 1.5 },
+    { id: 'dew_spring', name: '샘물 이슬병', rarity: 'rare', type: 'potion', healHp: 844, healMp: 135, price: 95, color: '#60a5fa', mult: 2.4 },
+    { id: 'elixir_full', name: '여신의 엘릭서', rarity: 'epic', type: 'potion', healHp: 1125, healMp: 360, price: 160, color: '#c084fc', mult: 3.8 },
+    { id: 'legend_elixir', name: '태양의 정수 물약', rarity: 'legendary', type: 'potion', healHp: 1625, healMp: 540, price: 320, color: '#fb923c', mult: 5.8 },
+    { id: 'ancient_dew', name: '고대 수호자 영약', rarity: 'ancient', type: 'potion', healHp: 2375, healMp: 780, price: 540, color: '#22d3ee', mult: 8.5 },
+    { id: 'mythic_nectar', name: '신화 여신주', rarity: 'mythic', type: 'potion', healHp: 3438, healMp: 1200, price: 900, color: '#f87171', mult: 12.0 }
 ];
 
 function rollLootRarity(maxTier = 6) {
@@ -6064,7 +6235,9 @@ function specialTypeByName(name) {
 }
 
 // LIFESTEAL_CHANCE_V1 흡혈 표시: 옛 세이브 옵션은 확률=기존 수치%, 회복=피해의 30%로 읽는다
-function specialLabel(sp) {
+function specialLabel(sp) { // NO_BONUS_GOLD_V1 옛 세이브 골드 보너스 옵션은 표시하지 않음
+    if (sp && (sp.type === 'gold' || sp.type === 'goldBonus' || sp.type === 'bonusGold' ||
+        /보너스\s*골드|골드\s*획득|골드\s*보너스/.test(sp.label || ''))) return '';
     if (sp && sp.type === 'lifesteal' && sp.chance == null)
         return `🩸 ${Math.min(15, sp.value || 0)}% 확률로 준 피해의 30% 흡혈 회복`;
     return (sp && sp.label) || '';
@@ -7480,7 +7653,6 @@ function _computeCombatStats() {
     const critRaw = 4 + (p.dex + bDex) * 0.3 + sumSpecial('crit') + (setB.crit || 0);
     const crit = Math.min(100, Number(critRaw.toFixed(1)));
     const critDmg = 190 + Math.max(0, Math.round((critRaw - 100) * 0.5)) + sumSpecial('critDmg') + (setB.critDmg || 0);
-    const goldBonus = 0;
     const expBonus = sumSpecial('exp') + (setB.exp || 0) + (typeof goddessBuffActive === 'function' && goddessBuffActive('exp') ? 30 : 0);
     const mpReduce = Math.min(9, sumSpecial('mpReduce'));
     const cdReduce = Math.min(9, sumSpecial('cdReduce'));
@@ -7522,7 +7694,7 @@ function _computeCombatStats() {
     const atkSpdBonus = 0;
     const RANGED_JOBS = ['궁수', '스나이퍼', '레인저', '마법사', '아크메이지', '소서러', '사제', '비숍', '인퀴지터', '대현자', '엘레멘탈로드', '보이드로드', '카오스메이지', '대주교', '세라핌', '빛의집행자', '화형집행자', '데드아이', '호크아이', '비스트마스터', '윈드러너'];
     const autoRange = RANGED_JOBS.includes(p.job) ? 230 : 92; // 원거리 계열 2.5배
-    return { physAtk, magAtk, atk, def, crit, critDmg, goldBonus, expBonus, dropRate, moveBonus, atkSpdBonus, autoRange, mpReduce, cdReduce, lifesteal, lifestealChance, lifestealPct, procs, moveSpeed, dodge, reflect, regenHp, regenMp, doubleHit, stunChance, burnDps, burns, poisons, shocks, freezeChance, dropBonus, potionBoost, bossDmg, executeBonus, shieldChance, hpBonus };
+    return { physAtk, magAtk, atk, def, crit, critDmg, expBonus, dropRate, moveBonus, atkSpdBonus, autoRange, mpReduce, cdReduce, lifesteal, lifestealChance, lifestealPct, procs, moveSpeed, dodge, reflect, regenHp, regenMp, doubleHit, stunChance, burnDps, burns, poisons, shocks, freezeChance, dropBonus, potionBoost, bossDmg, executeBonus, shieldChance, hpBonus };
 }
 
 
@@ -7761,6 +7933,84 @@ async function farmAction(action, plotIdx, cropId, slot) {
     }
     farmSaveLocal(); return { ok:true };
 }
+
+// ===== FARM_NPC_V1: 농장지기 하린 · 텃밭 직접 누르기 · 남은시간 =====
+const FARM_NPC = { name: '농장지기 하린', cell: 33 };
+function farmNpcPos() { return { x: FARM_MAP.x + FARM_MAP.w / 2 + 235, y: FARM_MAP.y + FARM_MAP.h - 68 }; }
+function farmTimeLeft(ms) {
+    if (ms <= 0) return '다 자랐어요';
+    const s = Math.ceil(ms / 1000), m = Math.floor(s / 60);
+    return m > 0 ? m + '분 ' + (s % 60) + '초' : s + '초';
+}
+function farmSeedCount(cropId) {
+    return (game.bag || []).filter(it => it && it.type === 'seed' && it.cropId === cropId)
+        .reduce((a, it) => a + (it.count || 0), 0);
+}
+function farmUseSeed(cropId) {
+    const it = (game.bag || []).find(x => x && x.type === 'seed' && x.cropId === cropId && (x.count || 0) > 0);
+    if (!it) return false;
+    it.count--; if (it.count <= 0) game.bag = game.bag.filter(x => x !== it);
+    return true;
+}
+function farmBuySeed(cropId, n) {
+    const c = FARM_CROPS.find(x => x.id === cropId); if (!c) return;
+    const total = c.seed * n;
+    if (game.gold < total) { showNoGold(total); return; }
+    game.gold -= total;
+    addItemToBag({ id: 'seed_' + c.id, name: c.name + ' 씨앗', type: 'seed', category: 'material', cropId: c.id, rarity: 'common', count: n, price: Math.floor(c.seed / 2) });
+    playSound('coin'); saveGame(false);
+    addText(game.player.x, game.player.y - 84, '🌱 ' + c.name + ' 씨앗 ' + n + '개 샀어요 (보유 ' + farmSeedCount(c.id) + '개)', '#4ade80');
+    renderModal();
+}
+function openFarmPlot(i) { // FARM_NPC_V1: 맵에서 텃밭을 직접 누르면 그 텃밭 창이 열린다
+    game._farmSel = i; game.activeUiTab = 'farm';
+    farmSync().then(() => { if (game.activeUiTab === 'farm') renderModal(); });
+    renderModal();
+}
+function openFarmNpc() {
+    game.activeUiTab = 'farmNpc';
+    farmSync().then(() => { if (game.activeUiTab === 'farmNpc') renderModal(); });
+    renderModal();
+}
+function renderFarmNpcBody() {
+    if (!game._farm) { game._farm = farmLocal(); farmSync().then(() => { if (game.activeUiTab === 'farmNpc') renderModal(); }); }
+    const plots = (game._farm && game._farm.plots) || [], me = MULTI_ID, now = Date.now();
+    const mine = plots.map((pl, i) => pl && pl.ownerId === me ? i : -1).filter(i => i >= 0);
+    const empty = plots.filter(pl => !pl).length;
+    let html = `<div class="ref-sub">🌻 안녕하세요, <b>${FARM_NPC.name}</b>이에요! 텃밭 대여랑 씨앗 판매는 저한테 오세요. 맵에서 텃밭을 직접 눌러도 심을 작물을 고르고 남은시간을 볼 수 있어요. 보유 골드 ${formatKoreanNum(game.gold)}G</div>`;
+    html += `<div class="ref-sec">🌾 텃밭 대여</div>`;
+    html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">빈 텃밭 ${empty}개 · 내 텃밭 ${mine.length}개${mine.length ? ' (' + mine.map(i => (i + 1) + '번').join(', ') + ')' : ''}</div><div class="ref-desc">7일 ${formatKoreanNum(FARM_RENT_PRICE)}G · 최대 ${FARM_MAX_PER_PLAYER}개 · 먼저 대여한 사람이 임자예요</div></div><div class="ref-btns"><button class="inc-btn" onclick="game.activeUiTab='farm';renderModal();">텃밭 보러 가기</button></div></div>`;
+    mine.forEach(i => {
+        const pl = plots[i], slots = farmSlots(pl);
+        const desc = slots.map((sc, si) => {
+            if (!sc) return (si + 1) + '번 칸 비어 있음';
+            const c = FARM_CROPS.find(x => x.id === sc.crop) || FARM_CROPS[0];
+            return (si + 1) + '번 칸 ' + c.icon + c.name + ' ' + (sc.readyAt - now <= 0 ? '수확 가능!' : farmTimeLeft(sc.readyAt - now) + ' 남음');
+        }).join(' · ');
+        html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">내 ${i + 1}번 텃밭</div><div class="ref-desc">${desc}</div></div><div class="ref-btns"><button class="inc-btn" onclick="openFarmPlot(${i})">열기</button></div></div>`;
+    });
+    html += `<div class="ref-sec">🌱 씨앗 가게</div><div class="ref-sub">씨앗을 사두면 심을 때 씨앗부터 써요. 씨앗이 없으면 심을 때 골드로 바로 사요.</div>`;
+    html += FARM_CROPS.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-name">${c.icon} ${c.name} 씨앗 <span style="color:#16a34a">보유 ${farmSeedCount(c.id)}개</span></div><div class="ref-desc">개당 ${formatKoreanNum(c.seed)}G · ${c.growMin}분 뒤 수확 · 일반 등급 판매가 ${formatKoreanNum(c.sell)}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmBuySeed('${c.id}',1)">1개 사기</button><button class="inc-btn" onclick="farmBuySeed('${c.id}',5)">5개 사기</button></div></div>`).join('');
+    return html;
+}
+// 맵에서 텃밭/NPC를 직접 누르기 (짧게 톡 눌렀을 때만, 핀치줌·조이스틱과 안 겹치게)
+let _farmTapDown = null;
+canvas.addEventListener('pointerdown', e => {
+    if (!game.farmMap || game.activeUiTab) { _farmTapDown = null; return; }
+    _farmTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+});
+window.addEventListener('pointerup', e => {
+    const d = _farmTapDown; _farmTapDown = null;
+    if (!d || d.id !== e.pointerId || !game.farmMap || game.activeUiTab) return;
+    if (Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+    const w = clientToWorld(e.clientX, e.clientY), np = farmNpcPos();
+    if (Math.hypot(w.x - np.x, w.y - (np.y - 40)) < 78) { openFarmNpc(); return; }
+    for (let i = 0; i < FARM_PLOTS; i++) {
+        const r = farmPlotRect(i);
+        if (w.x >= r.x - 8 && w.x <= r.x + r.w + 8 && w.y >= r.y - 40 && w.y <= r.y + r.h + 8) { openFarmPlot(i); return; }
+    }
+});
+
 async function _farmClaimInner(i) {
     if (game.gold < FARM_RENT_PRICE) { showNoGold(FARM_RENT_PRICE); return; }
     const r = await farmAction('claim', i);
@@ -7771,10 +8021,11 @@ async function _farmClaimInner(i) {
 async function _farmPlantInner(i, cropId, slot) {
     const c = FARM_CROPS.find(x => x.id === cropId);
     if (!c) return;
-    if (game.gold < c.seed) { showNoGold(c.seed); return; }
+    const _haveSeed = farmSeedCount(c.id) > 0; // FARM_NPC_V1: 산 씨앗부터 사용
+    if (!_haveSeed && game.gold < c.seed) { showNoGold(c.seed); return; }
     const r = await farmAction('plant', i, cropId, slot);
     if (!r.ok) { addText(game.player.x, game.player.y - 84, r.msg || '심기 실패', '#ef4444'); renderModal(); return; }
-    game.gold -= c.seed; playSound('coin'); saveGame(false);
+    if (_haveSeed) farmUseSeed(c.id); else game.gold -= c.seed; playSound('coin'); saveGame(false);
     addText(game.player.x, game.player.y - 84, c.icon + ' ' + c.name + ' 심었어요! ' + c.growMin + '분 뒤 수확', '#4ade80'); renderModal();
 }
 async function _farmHarvestInner(i, slot) {
@@ -7829,7 +8080,7 @@ function renderFarmBody() {
             const slots = farmSlots(pl), grown = slots.filter(Boolean);
             const icons = slots.map(sc => { if (!sc) return '🟫'; const c = FARM_CROPS.find(x => x.id === sc.crop) || FARM_CROPS[0]; return sc.readyAt - now <= 0 ? c.icon : '🌱'; }).join('');
             const readyN = grown.filter(sc => sc.readyAt - now <= 0).length;
-            inner = `<div style="font-size:17px;letter-spacing:1px">${icons}</div><b>${i + 1}번 · ${escHtml(pl.ownerName)}</b><br>${grown.length ? '작물 ' + grown.length + '/4' + (readyN ? ' · 수확 ' + readyN + '개 가능!' : ' 자라는 중') : '빈 텃밭'}`;
+            inner = `<div style="font-size:17px;letter-spacing:1px">${icons}</div><b>${i + 1}번 · ${escHtml(pl.ownerName)}</b><br>${grown.length ? '작물 ' + grown.length + '/4' + (readyN ? ' · 수확 ' + readyN + '개 가능!' : grown.length ? ' · 최소 ' + farmTimeLeft(Math.min(...grown.map(sc => sc.readyAt - now))) + ' 남음' : ' 자라는 중') : '빈 텃밭'}`;
             bg = pl.ownerId === me ? '#dcfce7' : '#e0e7ff';
         }
         html += `<button onclick="game._farmSel=${i};renderModal();" style="background:${game._farmSel === i ? '#fde68a' : bg};border:2px solid ${game._farmSel === i ? '#f59e0b' : '#d6c9a8'};border-radius:12px;padding:8px 2px;font-size:11px;line-height:1.35">${inner}</button>`;
@@ -7839,15 +8090,15 @@ function renderFarmBody() {
     if (i != null) {
         html += `<div class="ref-sec">${i + 1}번 텃밭</div>`;
         if (!pl) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">비어 있는 텃밭</div><div class="ref-desc">7일 대여료 ${formatKoreanNum(FARM_RENT_PRICE)}G · 먼저 대여한 사람이 임자예요</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmClaim(${i})">대여하기</button></div></div>`;
-        else if (pl.ownerId !== me) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${escHtml(pl.ownerName)}의 텃밭</div><div class="ref-desc">다른 사람이 대여 중이라 쓸 수 없어요</div></div></div>`;
+        else if (pl.ownerId !== me) html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${escHtml(pl.ownerName)}의 텃밭</div><div class="ref-desc">다른 사람이 대여 중이라 쓸 수 없어요<br>${farmSlots(pl).map((sc, si) => { if (!sc) return (si + 1) + '번 칸 비어 있음'; const c = FARM_CROPS.find(x => x.id === sc.crop) || FARM_CROPS[0]; return (si + 1) + '번 칸 ' + c.icon + c.name + ' ' + (sc.readyAt - now <= 0 ? '다 자랐어요' : farmTimeLeft(sc.readyAt - now) + ' 남음'); }).join(' · ')}</div></div></div>`;
         else {
-            html += `<div class="ref-sub">텃밭 하나에 칸이 4개예요. 칸마다 다른 작물을 심을 수 있어요.</div>`;
+            html += `<div class="ref-sub">텃밭 하나에 칸이 4개예요. 칸마다 다른 작물을 심을 수 있어요. 대여 남은 기간 ${Math.max(0, Math.ceil((pl.rentUntil - now) / 86400000))}일</div>`;
             farmSlots(pl).forEach((sc, si) => {
                 if (sc) {
                     const c = FARM_CROPS.find(x => x.id === sc.crop), left = sc.readyAt - now;
-                    html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${si + 1}번 칸 · ${c.icon} ${c.name}</div><div class="ref-desc">${left <= 0 ? '다 자랐어요! 수확하면 등급이 정해져요' : Math.ceil(left / 1000) + '초 남음'}</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmHarvest(${i},${si})" ${left > 0 ? 'disabled' : ''}>수확</button></div></div>`;
+                    html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${si + 1}번 칸 · ${c.icon} ${c.name}</div><div class="ref-desc">${left <= 0 ? '다 자랐어요! 수확하면 등급이 정해져요' : farmTimeLeft(left) + ' 남음'}</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmHarvest(${i},${si})" ${left > 0 ? 'disabled' : ''}>수확</button></div></div>`;
                 } else {
-                    html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${si + 1}번 칸 · 비어 있음</div><div class="ref-desc">심을 작물을 골라요</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${FARM_CROPS.map(c => `<button class="inc-btn" style="padding:6px 9px" onclick="farmPlant(${i},'${c.id}',${si})">${c.icon} ${c.name} ${formatKoreanNum(c.seed)}G·${c.growMin}분</button>`).join('')}</div></div></div>`;
+                    html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">${si + 1}번 칸 · 비어 있음</div><div class="ref-desc">심을 작물을 골라요</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${FARM_CROPS.map(c => `<button class="inc-btn" style="padding:6px 9px" onclick="farmPlant(${i},'${c.id}',${si})">${c.icon} ${c.name} ${farmSeedCount(c.id) > 0 ? '씨앗 ' + farmSeedCount(c.id) + '개 사용' : formatKoreanNum(c.seed) + 'G'}·${c.growMin}분</button>`).join('')}</div></div></div>`;
                 }
             });
             html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">텃밭 반납</div><div class="ref-desc">대여를 끝내고 비워요 (자라는 작물도 사라져요)</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmRelease(${i})">반납</button></div></div>`;
@@ -7875,7 +8126,7 @@ function enterFarm() {
     game.player._px = game.player.x; game.player._py = game.player.y; game.player.prevX = game.player.x; game.player.prevY = game.player.y; game.player._zoneX = game.player.x; game.player._zoneY = game.player.y;
     game.camX = game.player.x - VIEW_W / 2; game.camY = game.player.y - VIEW_H / 2;
     game.activeUiTab = null; renderModal(); farmSync();
-    addText(game.player.x, game.player.y - 90, '🌾 농장에 왔어요! 텃밭 가까이 가보세요', '#4ade80');
+    addText(game.player.x, game.player.y - 90, '🌾 농장에 왔어요! 텃밭을 누르거나 농장지기 하린에게 가보세요', '#4ade80');
 }
 function exitFarm() {
     game.farmMap = false; game.autoHunt = false;
@@ -7889,6 +8140,7 @@ function exitFarm() {
     addText(p.x, p.y - 90, '마을로 돌아왔어요', '#e5e7eb');
 }
 function farmBtnClick() {
+    if (game._farmNearNpc) { openFarmNpc(); return; } // FARM_NPC_V1
     if (game._farmNearExit) { exitFarm(); return; }
     if (game._farmNearPlot != null) { game._farmSel = game._farmNearPlot; game.activeUiTab = 'farm'; farmSync().then(() => renderModal()); renderModal(); }
 }
@@ -7974,6 +8226,7 @@ function drawFarmMap() {
         ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.beginPath(); ctx.roundRect(r.x + 5, r.y + 9, r.w, r.h, 18); ctx.fill();
         if (!drawMapCell('farm', pl ? 3 : 2, 0, r.x, r.y, r.w, r.h))
             { ctx.fillStyle = '#7c4a21'; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 18); ctx.fill(); }
+        if (game._farmSel === i) { ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 20); ctx.stroke(); } // FARM_NPC_V1
         if (pl && pl.ownerId === MULTI_ID) { ctx.fillStyle = 'rgba(34,197,94,0.20)';
             ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 18); ctx.fill(); }
         if (pl) {
@@ -7989,6 +8242,17 @@ function drawFarmMap() {
                     drawCropShape(ready ? c.id : 'sprout', qx + 28 + a * 28, qy + 42 + b * 24, ready ? 0.48 : 0.44);
             });
             ctx.restore();
+            slots.forEach((sc, si) => { // FARM_NPC_V1: 칸마다 남은시간 표시
+                if (!sc) return;
+                const c = FARM_CROPS.find(x => x.id === sc.crop) || FARM_CROPS[0];
+                const qx = r.x + (si % 2) * r.w / 2 + r.w / 4, qy = r.y + Math.floor(si / 2) * r.h / 2 + r.h / 2 - 8;
+                const label = c.icon + ' ' + (now >= sc.readyAt ? '수확 가능!' : farmTimeLeft(sc.readyAt - now));
+                ctx.font = 'bold 15px sans-serif';
+                const tw = ctx.measureText(label).width + 18;
+                ctx.fillStyle = now >= sc.readyAt ? 'rgba(146,64,14,0.88)' : 'rgba(0,0,0,0.62)';
+                ctx.beginPath(); ctx.roundRect(qx - tw / 2, qy - 13, tw, 24, 12); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.fillText(label, qx, qy + 4);
+            });
             if (anyReady) {
                 ctx.font = 'bold 21px sans-serif'; ctx.fillStyle = '#fef08a';
                 ctx.strokeStyle = 'rgba(90,50,0,0.85)'; ctx.lineWidth = 4;
@@ -8005,6 +8269,20 @@ function drawFarmMap() {
         ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif';
         ctx.fillText((i + 1) + '번' + (pl ? ' · ' + pl.ownerName : ''), r.x + r.w / 2, r.y - 15);
     }
+    { // FARM_NPC_V1: 농장지기 하린 (기존 NPC와 같은 치비 스프라이트, 시트 33번 칸)
+        const np = farmNpcPos(), bob = Math.sin(game.frame * 0.05) * 2;
+        drawContactShadow(np.x, np.y + 2, 24, 7, 0.20);
+        if (typeof THEME_NPC_IMG !== 'undefined' && THEME_NPC_IMG.complete && THEME_NPC_IMG.naturalWidth) {
+            const cw = THEME_NPC_IMG.naturalWidth / 6, ch = THEME_NPC_IMG.naturalHeight / 6;
+            ctx.drawImage(THEME_NPC_IMG, (FARM_NPC.cell % 6) * cw, Math.floor(FARM_NPC.cell / 6) * ch, cw, ch, np.x - 49, np.y - 98 + bob, 98, 98);
+        }
+        drawNpcNameplate(np.x, np.y - 110, '🌻 ' + FARM_NPC.name);
+        game._farmNearNpc = Math.hypot(game.player.x - np.x, game.player.y - np.y) < 150;
+        if (game._farmNearNpc && !game.activeUiTab) {
+            const lines = ['텃밭 대여랑 씨앗은 저한테 오세요!', '텃밭을 직접 눌러도 심을 수 있어요.', '씨앗을 사두면 심을 때 씨앗부터 써요.'];
+            drawSpeechBubble(np.x, np.y - 136, lines[Math.floor(game.frame / 300) % lines.length], { maxW: 240, maxLines: 3 }); // HEAD_FIXED_V1 말풍선 고정
+        }
+    }
     const ex = F.x + F.w / 2, ey = F.y + F.h - 55;
     const pulse = 1 + Math.sin(game.frame * 0.08) * 0.06;
     drawMapObj('facility', Math.floor(game.frame / 36) % 3, 5, ex, ey + 42, 150 * pulse, 150 * pulse);
@@ -8017,7 +8295,8 @@ function drawFarmMap() {
     game._farmNearPlot = null;
     for (let i = 0; i < FARM_PLOTS; i++) { const r = farmPlotRect(i); if (p.x > r.x - 70 && p.x < r.x + r.w + 70 && p.y > r.y - 70 && p.y < r.y + r.h + 90) { game._farmNearPlot = i; break; } }
     if (btn) {
-        if (!game.activeUiTab && game._farmNearExit) { btn.textContent = '🌀 마을로 돌아가기'; btn.style.display = 'block'; }
+        if (!game.activeUiTab && game._farmNearNpc) { btn.textContent = '🌻 ' + FARM_NPC.name + '에게 말걸기'; btn.style.display = 'block'; }
+        else if (!game.activeUiTab && game._farmNearExit) { btn.textContent = '🌀 마을로 돌아가기'; btn.style.display = 'block'; }
         else if (!game.activeUiTab && game._farmNearPlot != null) { btn.textContent = '🌾 ' + (game._farmNearPlot + 1) + '번 텃밭'; btn.style.display = 'block'; }
         else btn.style.display = 'none';
     }
@@ -11832,6 +12111,123 @@ function skillPolishProfile(sk) {
         if (prof.jobs.has(job)) return { family: fam, job, ...prof };
     return { family: 'novice', job, ...SKILL_POLISH_FAMILIES.novice };
 }
+
+// ===== SKILL_DAMAGE_V1: 스킬 피해 재설계 (422개 전부) =====
+// 총 위력(_dmgTotal) = 한 대상이 전부 맞았을 때의 총 피해 배율 예산.
+// 차수 기본값에 쿨타임·마나·대상 수/범위·직업 계열을 곱해 정하고,
+// 다단히트·연쇄·광역은 패턴 분할 비율(_dmgSplit)로 나눠 mult에 넣는다.
+// 그래서 다단 총합이 단일 한 방보다 과하게 세지지 않고, 표시되는 총 위력과 실제 총합이 맞는다.
+function skillDamageSplitFactor(sk) {
+    const kind = skillTimelineKind(sk);
+    const pat = skillPatternOf(sk, kind);
+    const prof = skillPolishProfile(sk);
+    const hits = Math.max(1, pat.hits || 1);
+    // 다단 램프 평균 (첫 타 가볍게 -> 피니셔 무겁게)
+    let rampAvg = 1;
+    if (hits >= 3) {
+        let sum = prof.finisher;
+        for (let i = 0; i < hits - 1; i++) sum += 0.9 + 0.14 * (i / Math.max(1, hits - 2));
+        rampAvg = sum / hits;
+    } else if (hits === 2) rampAvg = (0.94 + prof.finisher) / 2;
+    // 부채꼴/파동은 한 대상이 전 타격을 다 맞지 않으므로 실제 기대 타격 수로 나눈다
+    let split, effHits = hits;
+    switch (kind) {
+        case 'spin': effHits = 1.8; split = effHits * 0.30; break;        // 부채꼴 162도, 4방향 중 약 1.8타
+        case 'bladeDance': effHits = 2.7; split = effHits * 0.18; break;  // 6방향 중 약 2.7타
+        case 'chainSlash': effHits = 2.3; split = 0.62 + 1.26 * 0.30; break; // 1타 + 연계 부채꼴 약 1.26타
+        case 'shadowStrike': split = 2 * 0.52 * (sk.behind ? 1.35 : 1); break; // 교차 2연참 판정 0.52씩, 등뒤는 백어택 포함
+        case 'dashThrust': split = sk.delivery === 'dashHit' ? 1.0 : 1.20; effHits = sk.delivery === 'dashHit' ? 1 : 2; break;
+        case 'singleProjectile': split = 1.0; break;
+        case 'arcaneBolt': split = 0.62; break;               // 대상마다 한 발
+        case 'multiShot': split = 0.42; break;                // 대상마다 한 발
+        case 'spiralArrow': split = 2.85; effHits = 2; break; // 풀차징 관통+복귀 (조기 발사는 약함)
+        case 'chainStrike': split = 0.90; break;              // 연쇄 대상마다
+        case 'groundSummon': split = 0.90; break;             // 소환 대상마다
+        case 'dropSingle': split = 1.0 + 0.35; effHits = 2; break; // 착탄 + 여진
+        case 'rainField': split = 4 * 0.30; break;            // 낙하 파도 4번 전부
+        case 'vortexField': split = 6 * 0.20; break;          // 흡입 장판 6틱 전부
+        case 'judgementRay': effHits = 1.6; split = effHits * 0.32; break;
+        case 'guardCounter': split = 1.0; effHits = 2; break; // 반격 부채꼴 + 파동 기대값
+        case 'wavePulse': case 'holyPulse': case 'frostNova': {
+            if (pat.id === 'lingeringField') split = hits * pat.frac;              // 장판은 전부
+            else if (pat.id === 'orbitField') { effHits = 1.68; split = effHits * pat.frac; }
+            else if (pat.id === 'crossDirections') { effHits = 1.2; split = effHits * pat.frac; }
+            else { effHits = 2; split = effHits * (pat.frac || 0.42); }           // 확장 파동/해일/원뿔 기대 2타
+            break;
+        }
+        default: split = 1.0;
+    }
+    // 피니셔까지 닿지 않는 부채꼴은 앞 타격 램프만 평균낸다
+    if (effHits < hits && hits >= 3) {
+        const n = Math.max(1, Math.ceil(effHits));
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += 0.9 + 0.14 * (i / Math.max(1, hits - 2));
+        rampAvg = sum / n;
+    }
+    return split * rampAvg;
+}
+function skillDamageTotal(sk) { return (sk && (sk._dmgTotal || sk.mult)) || 0; }
+// SKILL_LEVEL_BY_TYPE_V1 레벨당 총 위력 합연산 %포인트: 단일+20 다단+5 범위/힐+10 (split으로 나눠 mult에 더함)
+function skillLevelCategory(sk) { return (sk.type === 'heal' || sk.type === 'buff') && !(sk.mult > 0) ? 'heal' : sk.targets === 1 ? 'single' : sk.targets >= 90 || ['aoe','knockback','drain','dash'].includes(sk.type) ? 'area' : 'multi'; }
+function skillLevelRate(sk) { return { single: 0.20, multi: 0.05, area: 0.10, heal: 0.10 }[skillLevelCategory(sk)]; }
+function skillLevelMult(sk) { return (sk.mult || 1) + (((sk.level || 1) - 1) * skillLevelRate(sk)) / (sk._dmgSplit || 1); }
+function skillLevelTotal(sk) { return skillDamageTotal(sk) + ((sk.level || 1) - 1) * skillLevelRate(sk); }
+(() => {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const TIER_BASE = [2.1, 2.9, 3.9, 5.2];        // 노비스/1차/2차/3차 총 위력 기본
+    const TIER_CD = [180, 235, 295, 335];          // 차수별 쿨타임 기준(틱)
+    const TIER_MP = [13, 19, 27, 37];              // 차수별 마나 기준
+    const TIER_CLAMP = [[1.5, 3.2], [2.0, 4.4], [2.7, 5.8], [3.6, 7.6]];
+    const FAM_DMG = { warrior: 1.06, mage: 1.08, rogue: 0.97, archer: 0.99, priest: 0.94, novice: 0.95 };
+    const FAM_HEAL = { warrior: 1.0, mage: 0.92, rogue: 0.90, archer: 0.95, priest: 1.18, novice: 0.95 };
+    const HEAL_BASE = [170, 240, 340, 470];        // 순수 회복/버프 기본 회복량
+    const SIDE_HEAL = [40, 70, 110, 160];          // 피해 스킬에 붙은 부가 회복
+    const HEAL_PER_HIT = [6, 9, 13, 18];
+    const MP_RESTORE = [18, 26, 36, 48];
+    const INVINCIBLE = [70, 95, 130, 170];
+    Object.values(JOB_SKILLS).flat().forEach(sk => {
+        const tier = skillTierOf(sk);
+        const fam = skillPolishProfile(sk).family;
+        const cdF = clamp(Math.sqrt((sk.cdMax || TIER_CD[tier]) / TIER_CD[tier]), 0.82, 1.22);
+        const mpF = clamp(Math.pow((sk.mp || TIER_MP[tier]) / TIER_MP[tier], 0.18), 0.88, 1.14);
+        const kind0 = skillTimelineKind(sk);
+        const pureHeal = (sk.type === 'heal' || sk.type === 'buff') && kind0 !== 'guardCounter'; // 가드 카운터는 반격 피해+회복
+        // 회복/버프 수치 재설계
+        if (sk.heal || pureHeal) {
+            let heal = (pureHeal ? HEAL_BASE[tier] : SIDE_HEAL[tier]) * cdF * mpF * (FAM_HEAL[fam] || 1);
+            if (pureHeal && sk.invincible) heal *= 1 - clamp((sk.invincible - 90) / 600, 0, 0.18); // 무적 길면 회복 조금 양보
+            if (sk.mpRestore) heal *= 0.94;
+            sk.heal = Math.max(10, Math.round(heal / 5) * 5);
+        }
+        if (sk.healPerHit) sk.healPerHit = Math.round(HEAL_PER_HIT[tier] * cdF * (fam === 'warrior' ? 1.15 : 1));
+        if (sk.mpRestore) sk.mpRestore = Math.round(MP_RESTORE[tier] * cdF * (fam === 'priest' ? 1.15 : fam === 'mage' ? 1.10 : 1) / 2) * 2;
+        if (sk.invincible && pureHeal) sk.invincible = Math.round(clamp(INVINCIBLE[tier] * cdF, 60, 240));
+        if (pureHeal && !(sk.mult > 0)) { sk._dmgTotal = 0; sk._dmgSplit = 0; return; }
+        // 대상 수 / 범위 보정: 단일은 한 방 세게, 광역·다대상은 한 대상당 낮게
+        const kind = kind0;
+        const targets = sk.targets || 0;
+        let shapeF;
+        if (kind === 'guardCounter') shapeF = 1.05;
+        else if (targets >= 1 && targets < 90) shapeF = [0, 1.22, 1.05, 0.94, 0.87, 0.82, 0.78][Math.min(6, targets)];
+        else if (sk.delivery === 'dashHit') shapeF = 1.18;
+        else if (sk.type === 'dash') shapeF = 0.95;
+        else shapeF = 0.90 - clamp(((sk.radius || 140) - 140) / 300, -0.04, 0.14); // 넓을수록 한 대상당 낮게
+        let total = TIER_BASE[tier] * cdF * mpF * (FAM_DMG[fam] || 1) * shapeF;
+        if (sk.type === 'execute') total *= 0.92;       // 처형 보너스가 따로 붙음
+        if (sk.heal || sk.healPerHit) total *= 0.92;    // 회복 유틸리티만큼 피해 양보
+        if (sk.freeze) total *= 0.94;
+        if (sk.type === 'knockback') total *= 0.95;
+        total = clamp(total, TIER_CLAMP[tier][0], TIER_CLAMP[tier][1]);
+        const split = skillDamageSplitFactor(sk);
+        sk._dmgTotal = Math.round(total * 100) / 100;
+        sk._dmgSplit = Math.round(split * 1000) / 1000;
+        sk.mult = Math.round((total / split) * 100) / 100;
+        if (sk.type === 'execute' || sk.executeBonus) {
+            const famBonus = (fam === 'rogue' || fam === 'archer') ? 0.30 : fam === 'warrior' ? 0.15 : 0.05;
+            sk.executeBonus = Math.round(clamp(0.70 + tier * 0.20 + famBonus, 0.7, 1.9) * 100) / 100;
+        }
+    });
+})();
 // 다단히트 램프: 첫 타는 가볍게, 갈수록 세지고, 마지막 타격(피니셔)이 가장 무겁다.
 // 대상이 바뀌는 연발/연쇄/소환은 전체 순서로, 범위 다단은 대상별 순서로 센다.
 const SKILL_POLISH_GLOBAL_PATTERNS = new Set(['retargetVolley','retargetVolleySeq','retargetVolleyFan','dynamicChain','pursuitPack','retargetDrop','retargetCross','retargetExecute']);
@@ -11930,7 +12326,7 @@ Object.values(JOB_SKILLS).flat().forEach(sk => {
     if (!k || (sk.desc || '').includes('대상:')) return;
     const d = skillTimelineDef(sk, k);
     const _pat = skillPatternOf(sk, k); // SKILL_DIVERSE_V1
-    sk.desc = `${sk.desc || ''} [${skillTargetDesc(sk, k)} | 공격 방식: ${_pat.label} — ${_pat.desc} | 직업 개성: ${skillPolishProfile(sk).label} | ${d.label}: 선딜 ${d.maxStartup ? d.startup + '~' + d.maxStartup : d.startup} / 활성 ${d.active} / 후딜 ${d.recovery}]`; // SKILL_POLISH_V1
+    sk.desc = `${sk.desc || ''} [${skillTargetDesc(sk, k)} | 공격 방식: ${_pat.label} — ${_pat.desc} | 직업 개성: ${skillPolishProfile(sk).label} | ${(sk.type === 'heal' || sk.type === 'buff') && !skillDamageTotal(sk) ? `회복량 ${sk.heal || 0} HP` : `총 위력 ${Math.round(skillDamageTotal(sk) * 100)}%${sk.executeBonus ? ` (처형 시 +${Math.round(sk.executeBonus * 100)}%)` : ''}`} | ${d.label}: 선딜 ${d.maxStartup ? d.startup + '~' + d.maxStartup : d.startup} / 활성 ${d.active} / 후딜 ${d.recovery}]`; // SKILL_DAMAGE_V1 // SKILL_POLISH_V1
 });
 function timelineAliveTargets() {
     const p = game.player;
@@ -12269,7 +12665,7 @@ function startSkillTimeline(sk, kind, lvScale) {
         hitSet: new Set(), hitCount: 0, tier3Done: false, arcSpawned: false,
         radius: kind === 'guardCounter' ? def.radius : kind === 'chainSlash' ? Math.max(sk.radius || 130, 145)
             : kind === 'shadowStrike' ? 145 : (sk.radius || 140),
-        mult: (kind === 'guardCounter' ? 2.4 + skillTierOf(sk) * 0.5 : (sk.mult || 1)) * lvScale,
+        mult: skillLevelMult(sk), // SKILL_DAMAGE_V1
         healPerHit: sk.healPerHit || 0, freeze: !!sk.freeze || kind === 'frostNova', executeBonus: sk.executeBonus || 0,
         invincibleAmt: sk.invincible ? Math.round(sk.invincible * lvScale) : 0, mpRestoreAmt: sk.mpRestore ? Math.round(sk.mpRestore * lvScale) : 0,
         centers: [], chainTargets: [], summonTargets: [], chainIndex: 0, def,
@@ -12377,7 +12773,7 @@ function updateSkillTimeline() {
         if (state.kind === 'spiralArrow') {
             // 차징형: 손 떼기(pointerup) / 자동사냥 / 최대 차징에서 발사
             if (state.t >= def.maxStartup || (state.releaseQueued && state.t >= def.startup)
-                || (game.autoHunt && state.t >= 18)) releaseSpiralArrow(state);
+                || (game.autoHunt && state.t >= 18 && isQuickSlotSkill(state.skillId))) releaseSpiralArrow(state); // AUTO_QUICKSLOT_V1
         } else if (state.t >= def.startup) {
             if (state.kind === 'guardCounter') { state.phase = 'ready'; state.t = 0; }
             else enterTimelineActive(state);
@@ -12566,7 +12962,7 @@ function updateSkillTimeline() {
             }
         }
     } else if (state.phase === 'recovery') {
-        if (TIMELINE_LINK_KINDS.has(state.kind) && state.hitIndex === 1 && !state.linked && game.autoHunt && state.t >= 4) {
+        if (TIMELINE_LINK_KINDS.has(state.kind) && state.hitIndex === 1 && !state.linked && game.autoHunt && state.t >= 4 && isQuickSlotSkill(state.skillId)) { // AUTO_QUICKSLOT_V1
             startChainSecond(state); return; // 자동사냥은 연계 입력을 대신한다
         }
         const recLen = TIMELINE_LINK_KINDS.has(state.kind) && state.hitIndex === 2 ? def.linkRecovery : def.recovery;
@@ -12583,7 +12979,7 @@ function skillDenyFeedback(sk, msg) {
         addText(p.x, p.y - 96, sk.name + ' · ' + msg, '#f87171');
     }
     if (typeof quickSlotEl !== 'undefined' && quickSlotEl._btns) {
-        const equipped = game.skills.filter(s => !(game.quickOff && game.quickOff[s.id])).slice(0, 4);
+        const equipped = getQuickSlotSkills(); // AUTO_QUICKSLOT_V1
         const i = equipped.findIndex(s => s.id === sk.id);
         const btn = i >= 0 && quickSlotEl._btns[i];
         if (btn) { btn.classList.remove('qb-deny'); void btn.offsetWidth; btn.classList.add('qb-deny'); }
@@ -12619,7 +13015,7 @@ function useSkill(skillId) {
     p.mp -= mpCost;
     sk.cd = Math.max(30, Math.round(sk.cdMax * (1 - (st.cdReduce || 0) / 100)));
     game.skillState[sk.id] = { level: sk.level, cd: sk.cd };
-    const lvScale = 1 + (sk.level - 1) * 0.22;
+    const lvScale = 1 + (sk.level - 1) * 0.10; // 힐 +10%/레벨, 피해는 종류별 합연산
     p.attackTimer = MOTION.attackFrames;
     p.skillTimer = MOTION.skillFrames;
     p._skillMotionTotal = MOTION.skillFrames;
@@ -12722,7 +13118,7 @@ function useSkill(skillId) {
         // 타격 타이밍: 맞기 전에는 조용히, 닿는 순간 폭발+데미지 숫자가 동시에 터짐
         const hitDelay = skillHitDelay(delivery); // 뼈대 SKILL_DELIVERY_TABLE
         targets.forEach(({ t }, ti) => {
-            let mult = (sk.mult || 1) * lvScale;
+            let mult = skillLevelMult(sk); // SKILL_DAMAGE_V1
             if (sk.type === 'execute' && t.hp <= t.maxHp * 0.4) mult *= (1 + (sk.executeBonus || 0.8));
             spawnTargetSkillEffect(sk, t, chainFrom, ti); chainFrom = t;
             hitCount++;
@@ -12890,9 +13286,10 @@ const quickSlotEl = document.getElementById('skill-quickslot');
 function addItemToBag(item, opts) {
     if (!item) return;
     if (opts && opts.autoSellLoot) { const sold = tryAutoSellLoot(item); if (sold) return sold; } // AUTO_SELL_V1: 주운 장비만
-    if (item.type === 'material' || item.type === 'crop') { const ex = game.bag.find(it => it && it.type === item.type && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
+    if (item.type === 'material' || item.type === 'crop' || item.type === 'seed') { const ex = game.bag.find(it => it && it.type === item.type && it.id === item.id); if (ex) { ex.count = (ex.count || 1) + (item.count || 1); return ex; } }
     if (item.type === 'title') { game.title = item.titleId; addText(game.player.x, game.player.y - 60, '🏅 칭호 장착: ' + item.name, '#f59e0b'); saveGame(false); renderModal(); return; }
     if (item.type === 'potion') {
+        refreshPotionHeal(item); // POTION_HEAL_X3_V1
         const existing = game.bag.find(it =>
             it && it.type === 'potion' &&
             it.id === item.id &&
@@ -12910,12 +13307,21 @@ function addItemToBag(item, opts) {
     return copy;
 }
 
+function refreshPotionHeal(it) { // POTION_HEAL_X3_V1 옛 수치 물약을 표 기준으로 갱신 (멱등)
+    if (!it || it.type !== 'potion') return it;
+    const m = /^(hp|mp)_pot_(\d+)$/.exec(it.id || '');
+    if (m) { const fresh = stagePotion(m[1], parseInt(m[2], 10)); it.healHp = fresh.healHp; it.healMp = fresh.healMp; return it; }
+    const base = CONSUMABLE_DROPS.find(d => d.id === it.id);
+    if (base) { it.healHp = base.healHp || 0; it.healMp = base.healMp || 0; }
+    return it;
+}
 function stackBagPotions() {
     const merged = [];
     const indexByKey = new Map();
     for (const it of game.bag) {
         if (!it) continue;
         if (it.type === 'potion') {
+            refreshPotionHeal(it); // POTION_HEAL_X3_V1
             const key = `${it.id || it.name}|${it.rarity || 'common'}|${it.healHp || 0}|${it.healMp || 0}`;
             if (indexByKey.has(key)) {
                 const target = merged[indexByKey.get(key)];
@@ -12931,12 +13337,17 @@ function stackBagPotions() {
     game.bag = merged;
 }
 
+function getQuickSlotSkills() { // AUTO_QUICKSLOT_V1 퀵슬롯 장착 스킬(최대 4개) 단일 기준
+    return game.skills.filter(sk => !(game.quickOff && game.quickOff[sk.id])).slice(0, 4);
+}
+function isQuickSlotSkill(skillId) { return getQuickSlotSkills().some(sk => sk.id === skillId); } // AUTO_QUICKSLOT_V1
+
 function renderQuickSlots() {
     const _qsDisp = game.activeUiTab ? 'none' : 'flex'; if (quickSlotEl.style.display !== _qsDisp) quickSlotEl.style.display = _qsDisp; // OPTIMIZE_V1
     const p = game.player;
     const pot = getPotionSummary();
     if (game.quickOff) { delete game.quickOff['potion_hp']; delete game.quickOff['potion_mp']; }
-    const equippedSkills = game.skills.filter(sk => !(game.quickOff && game.quickOff[sk.id])).slice(0, 4);
+    const equippedSkills = getQuickSlotSkills(); // AUTO_QUICKSLOT_V1
     const showHp = !(game.quickOff && game.quickOff['potion_hp']);
     const showMp = !(game.quickOff && game.quickOff['potion_mp']);
     // 구조가 바뀔 때만 DOM을 다시 만든다. 쿨타임 숫자·비활성 상태는 제자리에서만
@@ -13027,6 +13438,7 @@ function useBagItem(idx) {
         if (healMpAmt) { p.mp = Math.min(p.maxMp, p.mp + healMpAmt); playSound('heal'); addText(p.x, p.y - 50, `+${formatKoreanNum(healMpAmt)} MP`, '#38bdf8'); }
         item.count--;
         if (item.count <= 0) game.bag.splice(idx, 1);
+    } else if (item.type === 'seed') { addText(p.x, p.y - 62, '🌱 농장 텃밭을 눌러 심어주세요', '#4ade80');
     } else if (item.type === 'equip') {
         let slot = item.slot;
         if (slot === 'ring') slot = ['ring1', 'ring2', 'ring3'].find(k => !game.equipment[k] || !game.equipment[k].id) || 'ring1';
@@ -13320,7 +13732,7 @@ function renderEquipBagBody(mode) {
         const sel = eq[game.equipSelected];
         const selHas = Boolean(sel && sel.id);
         const detail = selHas
-            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · 방어력 +${formatKoreanNum(sel.def||0)} · 체력 +${formatKoreanNum(sel.hp||0)}${sel.mp ? ' · 마나 +' + formatKoreanNum(sel.mp) : ''}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${specialLabel(sp)}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${formatKoreanNum(sel.price||0)}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="unequipSlot('${game.equipSelected}')">해제</button></div></div>`
+            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · 방어력 +${formatKoreanNum(sel.def||0)} · 체력 +${formatKoreanNum(sel.hp||0)}${sel.mp ? ' · 마나 +' + formatKoreanNum(sel.mp) : ''}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).filter(sp=>specialLabel(sp)).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${specialLabel(sp)}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${formatKoreanNum(sel.price||0)}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="unequipSlot('${game.equipSelected}')">해제</button></div></div>`
             : `<div class="inv-detail"><div class="eq-title" style="font-size:15px">${selMeta.label} (비어 있음)</div><div class="eq-sub" style="margin-top:5px">인벤토리에서 ${selMeta.label} 장비를 장착하세요.</div></div>`;
         const cmpBest = bestBagItemForSlot(game.equipSelected);
         let cmpHtml = '';
@@ -13363,6 +13775,7 @@ function renderEquipBagBody(mode) {
             const kind = ((it.healMp || 0) > 0 && !(it.healHp || 0)) || name.includes('마나') ? 'mp' : 'hp';
             return potionIcon(kind, it.rarity, 34);
         }
+        if (it.type === 'seed') { const c = FARM_CROPS.find(x => x.id === it.cropId); return `<span style="font-size:30px">${c ? c.icon : '🌱'}</span>`; }
         if (it.type === 'crop') { const c = FARM_CROPS.find(x => x.id === it.cropId); return c ? c.icon : '🌾'; }
         if (bagCategory(it) === 'material') return itemIconByName(it, 38);
         if (bagCategory(it) === 'appearance') return '👗';
@@ -13395,6 +13808,8 @@ function renderEquipBagBody(mode) {
             descLines.push(`현재 착용: ${cur.name || '없음'} (공격력 <span class="${dAtk >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dAtk >= 0 ? '▲' + formatKoreanNum(dAtk) : '▼' + formatKoreanNum(Math.abs(dAtk))}</span> · 방어력 <span class="${dDef >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dDef >= 0 ? '▲' + formatKoreanNum(dDef) : '▼' + formatKoreanNum(Math.abs(dDef))}</span> · 체력 <span class="${dHp >= 0 ? 'inv-diff-up' : 'inv-diff-dn'}">${dHp >= 0 ? '▲' + formatKoreanNum(dHp) : '▼' + formatKoreanNum(Math.abs(dHp))}</span>)`);
         } else if (bagCategory(it) === 'consumable') {
             descLines.push(`사용하면 ${it.healHp ? `체력 +${formatKoreanNum(it.healHp)}` : ''}${it.healHp && it.healMp ? ' · ' : ''}${it.healMp ? `마나 +${formatKoreanNum(it.healMp)}` : ''} 회복해요.`);
+        } else if (it.type === 'seed') {
+            descLines.push('농장 텃밭을 눌러 심는 씨앗이에요. 심을 때 씨앗부터 써요.');
         } else if (bagCategory(it) === 'material') {
             descLines.push('퀘스트와 교환에 쓰이는 재료예요.');
         } else if (bagCategory(it) === 'title') {
@@ -13402,7 +13817,7 @@ function renderEquipBagBody(mode) {
         }
         if (bonusStatLabel(it)) descLines.push(`<span style="color:#2563eb;font-weight:900">${bonusStatLabel(it)}</span>`);
         if (setLineHtml(it)) descLines.push(setLineHtml(it));
-        (it.specials || []).forEach(sp => descLines.push(`<span style="color:#b56812;font-weight:800">${specialLabel(sp)}</span>`));
+        (it.specials || []).forEach(sp => { const _sl = specialLabel(sp); if (_sl) descLines.push(`<span style="color:#b56812;font-weight:800">${_sl}</span>`); });
         descLines.push(`수량 ${formatKoreanNum(it.count || 1)}개 · 판매가 ${formatKoreanNum((it.price || 25) * (it.count || 1))}g`);
         const actionLabel = it.type === 'equip' ? '착용' : (bagCategory(it) === 'consumable' ? '사용' : (bagCategory(it) === 'appearance' ? '적용' : (bagCategory(it) === 'title' ? '장착' : '확인')));
         detailHtml = `<div class="inv-detail">
@@ -13884,7 +14299,7 @@ function renderModal() {
             + `<button class="ref-cta indigo" onclick="prayGoddessBuff()" ${cdLeft > 0 ? 'disabled' : ''}>🙏 기도하기${cdLeft > 0 ? ` (쿨타임 ${Math.floor(cdLeft/60)}분 ${cdLeft%60}초)` : ''}</button>`;
     } else if (game.activeUiTab === 'dev') {
         body = game.devMode ? renderDevPanel() : `<div class="ref-sub">개발자모드가 꺼져 있어요. 메뉴에서 켜주세요.</div>`;
-    } else if (game.activeUiTab === 'party') { body = renderPartyBody(); } else if (game.activeUiTab === 'trade') { body = renderTradeBody(); } else if (game.activeUiTab === 'pet') { body = renderPetBody(); } else if (game.activeUiTab === 'settings') { body = renderSettingsHtml(); } else if (game.activeUiTab === 'quest') { body = renderQuestBody(); } else if (game.activeUiTab === 'craft') { body = renderCraftBody(); } else if (game.activeUiTab === 'enhance') { body = renderEnhanceBody(); } else if (game.activeUiTab === 'shop') { body = renderShopBody(); } else if (game.activeUiTab === 'farm') { body = renderFarmBody(); } else if (game.activeUiTab === 'title') { body = renderTitleBody(); } else if (game.activeUiTab === 'codex') {
+    } else if (game.activeUiTab === 'party') { body = renderPartyBody(); } else if (game.activeUiTab === 'trade') { body = renderTradeBody(); } else if (game.activeUiTab === 'pet') { body = renderPetBody(); } else if (game.activeUiTab === 'settings') { body = renderSettingsHtml(); } else if (game.activeUiTab === 'quest') { body = renderQuestBody(); } else if (game.activeUiTab === 'craft') { body = renderCraftBody(); } else if (game.activeUiTab === 'enhance') { body = renderEnhanceBody(); } else if (game.activeUiTab === 'shop') { body = renderShopBody(); } else if (game.activeUiTab === 'farm') { body = renderFarmBody(); } else if (game.activeUiTab === 'farmNpc') { body = renderFarmNpcBody(); } else if (game.activeUiTab === 'title') { body = renderTitleBody(); } else if (game.activeUiTab === 'codex') {
         body = renderCodexBody();
     } else if (game.activeUiTab === 'skill') {
         const typeLabel = { aoe: '광역', focused: '집중', dash: '돌진', heal: '회복', buff: '강화', drain: '흡혈', execute: '처형', knockback: '밀쳐내기' };
@@ -13892,14 +14307,14 @@ function renderModal() {
             const cdSec = (sk.cd / 60).toFixed(1);
             const cdTotal = (sk.cdMax / 60).toFixed(1);
             const canUse = sk.cd <= 0 && p.mp >= sk.mp;
-            const lvScale = 1 + (sk.level - 1) * 0.22;
+            const lvScale = 1 + (sk.level - 1) * 0.10; // 힐 +10%/레벨, 피해는 종류별 합연산
             let effText = '';
             if (sk.type === 'heal' || sk.type === 'buff') {
-                effText = `회복량 ${formatKoreanNum(Math.round((sk.heal || 0) * lvScale))} HP${sk.invincible ? ` · 무적 ${(sk.invincible * lvScale / 60).toFixed(1)}초` : ''}${sk.mpRestore ? ` · 마나 +${formatKoreanNum(Math.round(sk.mpRestore * lvScale))}` : ''}`;
+                effText = `회복량 ${formatKoreanNum(Math.round((sk.heal || 0) * lvScale))} HP · 레벨당 회복 +10%${sk.mult ? ` · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}%` : ''}${sk.invincible ? ` · 무적 ${(sk.invincible * lvScale / 60).toFixed(1)}초` : ''}${sk.mpRestore ? ` · 마나 +${formatKoreanNum(Math.round(sk.mpRestore * lvScale))}` : ''}`;
             } else if (sk.type === 'focused' || (sk.type === 'execute' && sk.targets && sk.targets < 90)) {
-                effText = `위력 ${formatKoreanNum(Math.round(sk.mult * lvScale * 100))}% · 가까운 적 ${sk.targets}명 · 사거리 ${sk.radius}px`;
+                effText = `총 위력 ${formatKoreanNum(Math.round(skillLevelTotal(sk) * 100))}%${sk.executeBonus ? ` · 처형 시 +${Math.round(sk.executeBonus * 100)}%` : ''} · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}% · 가까운 적 ${sk.targets}명 · 사거리 ${sk.radius}px`; // SKILL_DAMAGE_V1
             } else {
-                effText = `위력 ${formatKoreanNum(Math.round(sk.mult * lvScale * 100))}% · 범위 ${sk.radius}px${sk.healPerHit ? ` · 타격당 체력 +${formatKoreanNum(Math.round(sk.healPerHit * lvScale))}` : ''}`;
+                effText = `총 위력 ${formatKoreanNum(Math.round(skillLevelTotal(sk) * 100))}%${sk.executeBonus ? ` · 처형 시 +${Math.round(sk.executeBonus * 100)}%` : ''} · 범위 ${sk.radius}px${sk.heal ? ` · 회복 +${formatKoreanNum(Math.round(sk.heal * lvScale))} HP` : ''}${sk.healPerHit ? ` · 타격당 체력 +${formatKoreanNum(Math.round(sk.healPerHit * lvScale))}` : ''} · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}%`; // SKILL_DAMAGE_V1
             }
             const equipped = !(game.quickOff && game.quickOff[sk.id]);
             const sel = game._skillSel === sk.id;
@@ -13911,13 +14326,13 @@ function renderModal() {
             const sk = game.skills.find(s => s.id === game._skillSel);
             if (!sk) return '<div class="ref-sub" style="text-align:center;margin:8px 0">아이콘을 누르면 스킬 설명이 나와요</div>';
             const equipped = !(game.quickOff && game.quickOff[sk.id]);
-            const lvScale = 1 + (sk.level - 1) * 0.22;
-            const effText = (sk.type === 'heal' || sk.type === 'buff') ? `회복량 ${formatKoreanNum(Math.round((sk.heal || 0) * lvScale))} HP` : `위력 ${formatKoreanNum(Math.round(sk.mult * lvScale * 100))}% · 범위 ${sk.radius}px`;
+            const lvScale = 1 + (sk.level - 1) * 0.10; // 힐 +10%/레벨, 피해는 종류별 합연산
+            const effText = (sk.type === 'heal' || sk.type === 'buff') ? `회복량 ${formatKoreanNum(Math.round((sk.heal || 0) * lvScale))} HP · 레벨당 회복 +10%${sk.mult ? ` · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}%` : ''}${sk.invincible ? ` · 무적 ${(sk.invincible * lvScale / 60).toFixed(1)}초` : ''}${sk.mpRestore ? ` · 마나 +${formatKoreanNum(Math.round(sk.mpRestore * lvScale))}` : ''}` : `총 위력 ${formatKoreanNum(Math.round(skillLevelTotal(sk) * 100))}%${sk.executeBonus ? ` · 처형 시 +${Math.round(sk.executeBonus * 100)}%` : ''}${sk.heal ? ` · 회복 +${formatKoreanNum(Math.round(sk.heal * lvScale))} HP` : ''} · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}% · 범위 ${sk.radius}px`; // SKILL_DAMAGE_V1
             return `<div class="slot-row" style="margin-top:8px"><div style="flex:1;padding-right:8px"><b style="font-size:17px">${skillIconHtml(sk, 26)} ${sk.name}</b> <span style="font-size:11px;color:#b56812;font-weight:800">Lv.${sk.level}</span> <span style="font-size:10.5px;color:#6e5b47">(마나 ${formatKoreanNum(sk.mp)} · 쿨 ${(sk.cdMax/60).toFixed(1)}s)</span><div class="ref-sub" style="margin:3px 0 2px;color:#3a2a1b">${sk.desc}</div><div style="font-size:10.5px;font-weight:800;color:#3b7f7c">${effText}</div></div><div class="ref-btns"><button class="action-btn skill" onclick="toggleQuickSkill('${sk.id}')">${equipped ? '퀵슬롯 빼기' : '퀵슬롯 넣기'}</button><button class="inc-btn" onclick="upgradeSkill('${sk.id}')" ${p.skillPoints<=0?'disabled':''}>강화</button></div></div>`;
         })();
     }
 
-    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', farm: '🌾 농장', party: '👥 파티', trade: '🔁 아이템 교환', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴', dungeonAsk: '🏰 던전', healSpring: '💧 회복의샘', goddess: '🙏 엘라 여신상' };
+    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', farm: '🌾 농장', farmNpc: '🌻 농장지기 하린', party: '👥 파티', trade: '🔁 아이템 교환', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴', dungeonAsk: '🏰 던전', healSpring: '💧 회복의샘', goddess: '🙏 엘라 여신상' };
     modalPanel.innerHTML = `<div class="modal-head"><span class="modal-title">${titles[game.activeUiTab] || '창'}</span><button class="modal-close" onclick="game.activeUiTab=null;menuBtns.forEach(b=>b.classList.remove('active'));renderModal();syncMenuActiveStates();">닫기</button></div>${body}`;
     if (game.activeUiTab === 'job' || game.activeUiTab === 'dev' || game.activeUiTab === 'equip') hydrateJobPreviewCanvases();
 }
@@ -14468,12 +14883,16 @@ function toggleChat() {
     }, true);
 })();
 
-function runDevCommand(text) {
+function runDevCommand(text) { // DEV_RESET_V1
+    if (!game.devMode) return false;
     const p = game.player;
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = parts[0], arg = parts[1], num = parseInt(parts[2] || parts[1], 10);
     const say = (t) => addChatMsg('🛠 개발자', t, 'dev'); // SCREEN_TALK_V1
-    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 · /마을 · /시간이동 · /무적'); return true; }
+    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 · /마을 · /시간이동 · /무적 · /스탯초기화 · /스킬초기화 · /초기화'); return true; }
+    if (cmd === '스탯초기화' || (cmd === '스탯' && arg === '초기화')) { devResetStats(); say(game._devResetMsg); return true; }
+    if (cmd === '스킬초기화' || (cmd === '스킬' && arg === '초기화')) { devResetSkills(); say(game._devResetMsg); return true; }
+    if (cmd === '초기화') { const _a = devResetStats(); const _b = devResetSkills(); say(`스탯·스킬 초기화 완료 · 스탯 포인트 ${_a} · 스킬 포인트 ${_b} 반환`); return true; }
     if (cmd === '몬스터' && arg === '생성') {
         const g = game.golems.find(m => m.hp <= 0) || game.golems[0];
         g.x = p.x + 120; g.y = p.y; g.sx = g.x; g.sy = g.y; const _dz = getZoneAt(g.x, g.y); if (_dz !== 'TOWN') g.zone = _dz; g.hp = g.maxHp; g.aggro = true;
@@ -14629,7 +15048,7 @@ function drawRemotePlayers() {
     game.remotePlayers.forEach(rp => {
         if (rp.x < game.camX - 90 || rp.x > game.camX + viewW + 90 ||
             rp.y < game.camY - 130 || rp.y > game.camY + viewH + 90) return;
-        const bob = rp.moving ? Math.abs(Math.sin(game.frame * 0.26 * MOTION.walkPhaseFactor * Math.PI / 2)) * -4 : 0;
+        // HEAD_FIXED_V1 다른 플레이어 이름표·말풍선은 고정 좌표 (bob 없음)
         ctx.save();
         ctx.translate(rp.x, rp.y);
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -14748,10 +15167,13 @@ function update() {
                 p.y += (dy / dist) * moveSpd * 0.92;
                 applyFacing(p, dx, dy);
                 p.moving = true;
-            } else if (game.frame % 30 === 0) {
-                const healSk = game.skills.find(s => (s.type === 'heal' || s.type === 'buff') && s.cd <= 0 && p.mp >= s.mp);
-                const dmgSk = game.skills
-                    .filter(s => s.mult && s.cd <= 0 && p.mp >= s.mp)
+            } else if (game.frame % 30 === 0 && !p._skillTimeline && p.skillTimer <= 0) {
+                // AUTO_QUICKSLOT_V1: 자동사냥은 퀵슬롯 장착 스킬만 쓴다. 비어 있으면 기본공격만.
+                const _autoSkills = getQuickSlotSkills();
+                const _mpCostOf = s => Math.max(1, Math.round(s.mp * (1 - (getCombatStats().mpReduce || 0) / 100)));
+                const healSk = _autoSkills.find(s => (s.type === 'heal' || s.type === 'buff') && s.cd <= 0 && p.mp >= _mpCostOf(s));
+                const dmgSk = _autoSkills
+                    .filter(s => s.mult && s.cd <= 0 && p.mp >= _mpCostOf(s))
                     .sort((a, b2) => b2.mult - a.mult)[0];
                 if (healSk && p.hp < p.maxHp * 0.45) useSkill(healSk.id);
                 else if (dmgSk) useSkill(dmgSk.id);
@@ -16488,8 +16910,8 @@ function drawThemeNpcs() {
             const line = _talking
                 ? game._talkBubble.lines[Math.min(game._talkBubble.line, game._talkBubble.lines.length - 1)]
                 : (Math.floor(game.frame / 240) % 2 === 0 ? npcRumorLine(idx) : THEME_NPC_LINES[(Math.floor(game.frame / 240) + idx) % THEME_NPC_LINES.length]);
-            if (_talking) game._npcTalkDraw = { x, y: y - 146, line, name: names[i], hint: game._talkBubble.line < game._talkBubble.lines.length - 1 ? '말걸기 버튼을 눌러 다음' : '말걸기 버튼을 눌러 끝내기' };
-            else drawSpeechBubble(x, y - 104, line, { maxW: 240, maxLines: 3 });
+            if (_talking) game._npcTalkDraw = { x, y: n.y - 146, line, name: names[i], hint: game._talkBubble.line < game._talkBubble.lines.length - 1 ? '말걸기 버튼을 눌러 다음' : '말걸기 버튼을 눌러 끝내기' }; // HEAD_FIXED_V1 말풍선 고정
+            else drawSpeechBubble(x, n.y - 104, line, { maxW: 240, maxLines: 3 }); // HEAD_FIXED_V1 말풍선 고정
         }
     });
     if (!window._talkBtnEl) window._talkBtnEl = document.getElementById('talk-btn');
@@ -18348,12 +18770,12 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
     if (_titleName) {
         ctx.font = 'bold 10px sans-serif';
         const _tw = ctx.measureText(_titleName).width + 14;
-        ctx.fillStyle = 'rgba(120,72,0,0.82)'; ctx.beginPath(); ctx.roundRect(p.x - _tw / 2, p.y - 144 + bob, _tw, 16, 8); ctx.fill();
-        ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.fillText(_titleName, p.x, p.y - 132 + bob);
+        ctx.fillStyle = 'rgba(120,72,0,0.82)'; ctx.beginPath(); ctx.roundRect(p.x - _tw / 2, p.y - 144, _tw, 16, 8); ctx.fill(); // HEAD_FIXED_V1 이름표 고정
+        ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.fillText(_titleName, p.x, p.y - 132); // HEAD_FIXED_V1
         ctx.font = 'bold 11px sans-serif';
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(p.x - _nameW / 2, p.y - 124 + bob, _nameW, 18, 9); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(p.name, p.x, p.y - 111 + bob);
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(p.x - _nameW / 2, p.y - 124, _nameW, 18, 9); ctx.fill(); // HEAD_FIXED_V1 이름표 고정
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(p.name, p.x, p.y - 111); // HEAD_FIXED_V1
 
     game.texts.forEach(t => {
         const isDmg = /^-|CRIT|-\d/.test(t.text);
