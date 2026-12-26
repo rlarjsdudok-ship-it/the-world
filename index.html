@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#fdf6e0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-visual">
     <title>더월드 (THE WORLD) - 확장판 v12.32 (메뉴 내 몬스터·스테이지·아이템 도감 추가)</title>
+    <link rel="icon" href="data:,">
     <style>
         * {
             box-sizing: border-box;
@@ -1524,6 +1525,19 @@ function villageLayoutItems() {
     });
     return items;
 }
+// SOUTH_BOUNDARY_V1: 경계 번짐 단계 생성. 기존 단계표는 한 단계 알파 점프가
+// 최대 0.23이라 겹친 사각형/원 윤곽 띠가 그대로 보였다 (남쪽 돌바닥 사각형).
+// 누적 알파가 smoothstep으로 연속되게 잘게 나눠 윤곽이 안 보이게 한다.
+// feather=번지는 폭, maxAlpha=안쪽 누적 알파(기존과 동일), n=단계 수.
+function featherSteps(feather, maxAlpha, n) {
+    const steps = []; let prev = 0;
+    for (let i = 1; i <= n; i++) {
+        const t = i / n, c = maxAlpha * (t * t * (3 - 2 * t));
+        steps.push([feather * (1 - t), 1 - (1 - c) / (1 - prev)]);
+        prev = c;
+    }
+    return steps;
+}
 function villageGroundDraw(alphaMain) {
     // VILLAGE_REVERT_V1: 원래 마을 바닥으로 복원. 경계선·사각형 없이
     // 모든 영역은 넓힌 층을 옅게 겹쳐 가장자리가 번지게 깐다.
@@ -1545,22 +1559,22 @@ function villageGroundDraw(alphaMain) {
         ctx.closePath();
     };
     featherPath(3, 230, pathAt,
-        [[120, 0.035], [96, 0.058], [76, 0.19], [58, 0.27], [42, 0.32], [28, 0.34], [16, 0.33], [6, 0.22], [0, 0.05]]);
+        featherSteps(120, 0.88, 40)); // SOUTH_BOUNDARY_V1
     // 시설 마당 (전직의성소·엘라·차원전이)
     d.fac.forEach(([dx, dy]) => {
         if (!_near(cx + dx, cy + dy + 30, 240, 190)) return; // OPTIMIZE_V2
         featherPath(9, 120, g => ctx.ellipse(cx + dx, cy + dy + 30, 150 + g, 105 + g * 0.72, 0, 0, Math.PI * 2),
-            [[82, 0.036], [62, 0.10], [44, 0.31], [28, 0.43], [14, 0.50], [0, 0.41]]);
+            featherSteps(82, 0.90, 28)); // SOUTH_BOUNDARY_V1
     });
     // 십자 대로 (조약돌): 양옆 가장자리가 잔디로 번진다
     const rw = Math.min(d.road, 86);
-    [[92, 0.037], [70, 0.10], [52, 0.27], [36, 0.38], [22, 0.46], [10, 0.48], [0, 0.27]].forEach(([g, a]) => { // OPTIMIZE_V2
-        if (_near(cx, cy, rw + g, d.hy + 170 + g)) villageTileFill(1, 140, () => ctx.rect(cx - rw - g, cy - d.hy - 170 - g, rw * 2 + g * 2, d.hy * 2 + 340 + g * 2), a);
-        if (_near(cx, cy, d.hx + 170 + g, rw + g)) villageTileFill(1, 140, () => ctx.rect(cx - d.hx - 170 - g, cy - rw - g, d.hx * 2 + 340 + g * 2, rw * 2 + g * 2), a);
+    featherSteps(92, 0.92, 36).forEach(([g, a]) => { // SOUTH_BOUNDARY_V1 끝 둥근 캡슐로 번진다
+        if (_near(cx, cy, rw + g, d.hy + 170 + g)) villageTileFill(1, 140, () => ctx.roundRect(cx - rw - g, cy - d.hy - 170 - g, rw * 2 + g * 2, d.hy * 2 + 340 + g * 2, rw + g), a);
+        if (_near(cx, cy, d.hx + 170 + g, rw + g)) villageTileFill(1, 140, () => ctx.roundRect(cx - d.hx - 170 - g, cy - rw - g, d.hx * 2 + 340 + g * 2, rw * 2 + g * 2, rw + g), a);
     });
     // 중앙 광장 (석판) + 모자이크 메달리온: 원형 경계 없이 번진다
     const pr = d.plaza;
-    if (_near(cx, cy, pr + 110, pr + 110)) [[100, 0.037], [76, 0.10], [56, 0.28], [38, 0.39], [22, 0.49], [10, 0.46], [0, 0.24]].forEach(([g, a]) =>
+    if (_near(cx, cy, pr + 110, pr + 110)) featherSteps(100, 0.92, 34).forEach(([g, a]) => // SOUTH_BOUNDARY_V1
         villageTileFill(9, 190, () => ctx.arc(cx, cy, pr + g, 0, Math.PI * 2), a)); // OPTIMIZE_V2
     const cw = img.naturalWidth / 4, ch = img.naturalHeight / 4;
     const _med = document.createElement('canvas'); _med.width = _med.height = 52;
@@ -2656,9 +2670,9 @@ function skillTimelineMotionE(state) {
         }
         const u = t / Math.max(1, def.startup || 1);
         // LEARN_ALL_V1: 기 모으기(0~55%) -> 들어올린 자세 유지(55~82%) -> 마지막 구간 가속해 타격 자세
-        if (u < 0.55) return _skillLerp(0, 15, _skillEase(u / 0.55));
-        if (u < 0.82) return _skillLerp(15, 17.5, _skillEase((u - 0.55) / 0.27)); // 홀드: 거의 멈춰 긴장 유지
-        return _skillLerp(17.5, 27, _skillEase((u - 0.82) / 0.18));
+        const _swS = Math.max(0.55, 1 - 5 / Math.max(1, def.startup || 1));if (u < 0.55) return _skillLerp(0, 15, _skillEase(u / 0.55));
+        if (u < _swS) return _skillLerp(15, 17.5, _skillEase((u - 0.55) / Math.max(0.05, _swS - 0.55))); // 홀드: 거의 멈춰 긴장 유지
+        return _skillLerp(17.5, 27, _skillEase((u - _swS) / Math.max(0.05, 1 - _swS)));
     }
     if (state.phase === 'linkStartup') {
         // 연계 2타: 대기 자세로 돌아가지 않고 팔로스루 중간에서 다시 당긴다
@@ -2670,13 +2684,12 @@ function skillTimelineMotionE(state) {
     }
     if (state.phase === 'active') {
         const len = link ? (def.linkActive || def.active || 1) : (def.active || 1);
-        const u = Math.min(1, t / Math.max(1, len));
-        const startE = state.kind === 'spiralArrow' ? 20 : 28; // 차징 해제는 스윙부터
+        const u = Math.min(1, t / Math.max(1, Math.min(len, 10)));const startE = state.kind === 'spiralArrow' ? 20 : 28; // 차징 해제는 스윙부터
         return _skillLerp(startE, 38, 1 - (1 - u) * (1 - u));
     }
     // recovery
     const len = link ? (def.linkRecovery || def.recovery || 1) : (def.recovery || 1);
-    return _skillLerp(39, 49, _skillEase(t / Math.max(1, len)));
+    return _skillLerp(39, 49, _skillEase(t / Math.max(1, Math.min(len, 14))));
 }
 // 스킬 중 몸이 봐야 할 방향(theta: 0=남, +90도=동). 회전 스킬은 몸이 실제로 돌고,
 // 이동 중 쓰는 스킬은 이동 방향을 보며, 나머지는 조준 방향에 고정된다.
@@ -3554,7 +3567,7 @@ function applyHitImpact(t, opts = {}) {
     if (_kick > 0.8) { game._camKickX = dirX * _kick; game._camKickY = dirY * _kick * 0.7; }
     // 학습 적용: 타격 뒤 파편·먼지·연기가 길게 남는다 (궤적/섬광은 바로 사라짐).
     if ((opts.tier ?? -1) >= 1 || opts.killed) {
-        const debris = Math.min(16, 7 + Math.max(0, opts.tier ?? -1) * 3);
+        const debris = game.particles.length > 40 ? 0 : Math.min(6, 3 + Math.max(0, opts.tier ?? -1)); // SKILL_CLEAN_V1 파편 소수+상한
         for (let i = 0; i < debris; i++) {
             const a = Math.atan2(dirY, dirX) + (Math.random() - 0.5) * 2.1;
             const sp = 0.7 + Math.random() * 2.2;
@@ -3566,9 +3579,9 @@ function applyHitImpact(t, opts = {}) {
     }
     // LEARN_ALL_V1: 폭발 중심은 몬스터 발밑, 검은 파편·불씨가 소멸 구간까지 남는다
     if ((opts.tier ?? -1) >= 0 || opts.killed) {
-        spawnEffect({ kind: 'ring', x: t.x, y: t.y + 16, color: opts.color || '#fde68a',
-            radius: 38 + Math.max(0, opts.tier ?? -1) * 8, maxLife: 26 });
-        const chunks = 8 + Math.max(0, opts.tier ?? -1) * 4 + (opts.killed ? 6 : 0);
+        spawnEffect({ kind: 'ring', cleanContact: true, x: t.x, y: t.y + 16, color: opts.color || '#fde68a',
+            radius: 34 + Math.max(0, opts.tier ?? -1) * 7, maxLife: 18 }); // SKILL_CLEAN_V1 접촉점 타원 링 잔향
+        const chunks = game.particles.length > 40 ? 0 : 4 + Math.max(0, opts.tier ?? -1) * 2 + (opts.killed ? 3 : 0); // SKILL_CLEAN_V1
         for (let i = 0; i < chunks; i++) {
             const a = Math.atan2(dirY, dirX) + (Math.random() - 0.5) * 2.6;
             const sp = 1.0 + Math.random() * 3.0;
@@ -4051,9 +4064,9 @@ const game = {
     camY: CENTER_Y - VIEW_H / 2,
     player: {
         x: CENTER_X,
-        y: CENTER_Y + 20,
+        y: CENTER_Y + 150,
         targetX: CENTER_X,
-        targetY: CENTER_Y + 20,
+        targetY: CENTER_Y + 150,
         speed: 3.1,
         level: 1,
         hp: 90,
@@ -5758,7 +5771,7 @@ function devWarpStage(stageNum) {
     setStage(clamped, { silent: true });
     const p = game.player;
     p.x = CENTER_X;
-    p.y = CENTER_Y + 20;
+    p.y = CENTER_Y + 150;
     p.prevX = p.x;
     p.prevY = p.y;
     p.targetX = p.x;
@@ -5938,7 +5951,7 @@ function warpToUnlockedStage(stageNum) {
     setStage(clamped, { silent: false });
     const p = game.player;
     p.x = CENTER_X;
-    p.y = CENTER_Y + 20;
+    p.y = CENTER_Y + 150;
     p.prevX = p.x;
     p.prevY = p.y;
     playSound('levelup');
@@ -6069,10 +6082,10 @@ function handleNorthBossDeath() { if (game.northBoss) { game.northBoss._phase2 =
     p.kills++;
     questKill('boss');
     const exp = Math.round(b.exp * (1 + st.expBonus / 100));
-    game.gold += (b.gold || 0);
+    
     playSound('levelup');
     spawnConfetti(b.x, b.y, 65, 3.6);
-    addText(b.x, b.y - 65, `보스 처치! +${formatKoreanNum(exp)} EXP +${formatKoreanNum(b.gold || 0)}G`, '#fbbf24');
+    addText(b.x, b.y - 65, `보스 처치! +${formatKoreanNum(exp)} EXP`, '#fbbf24');
     gainExp(exp);
     mainQuestDrop({ x: b.x, y: b.y, elite: true });
     const _bossLootBefore = game.groundDrops.length; // MULTI_MERGE_V1
@@ -6278,7 +6291,7 @@ function makeSpecial(type, tier, rng) {
         case 'critDmg': return { type, value: v(10, 15), label: `💥 치명타 피해 +${v(10, 15)}%` };
         case 'lifesteal': { // LIFESTEAL_CHANCE_V1 몇% 확률로 준 피해의 몇% 회복
             const chance = randChance();
-            const pct = randRange([0, 10, 15, 25, 35, 50, 70][t], [0, 20, 30, 40, 55, 75, 100][t]);
+            const pct=randRange(7,15);
             return { type, chance, value: pct, label: `🩸 ${chance}% 확률로 준 피해의 ${pct}% 흡혈 회복` };
         }
         case 'exp': return { type, value: v(5, 8), label: `⭐ 경험치 획득 +${v(5, 8)}%` };
@@ -7049,7 +7062,7 @@ function applySaveDataToGame(data, slotIdx) {
         _p.maxHp = Math.max(50, _p.maxHp || 90); _p.maxMp = Math.max(20, _p.maxMp || 50); _p._baseMaxHp = _p.maxHp;
         _p.hp = Math.max(1, Math.min(_p.maxHp, _p.hp || _p.maxHp));
         _p.mp = Math.max(0, Math.min(_p.maxMp, _p.mp ?? _p.maxMp));
-        if (!(_p.x >= 40 && _p.x <= WORLD_W - 40 && _p.y >= 40 && _p.y <= WORLD_H - 40)) { _p.x = CENTER_X; _p.y = CENTER_Y + 20; game.currentZone = 'TOWN'; }
+        if (!(_p.x >= 40 && _p.x <= WORLD_W - 40 && _p.y >= 40 && _p.y <= WORLD_H - 40)) { _p.x = CENTER_X; _p.y = CENTER_Y + 150; game.currentZone = 'TOWN'; }
         _p.prevX = _p.x; _p.prevY = _p.y; _p._px = _p.x; _p._py = _p.y; _p._zoneX = _p.x; _p._zoneY = _p.y; _p._townPrevX = _p.x; _p._townPrevY = _p.y;
         game.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, _p.x - VIEW_W / 2));
         game.camY = Math.max(0, Math.min(WORLD_H - VIEW_H, _p.y - VIEW_H / 2));
@@ -7299,7 +7312,7 @@ async function confirmCreateCharacter() {
     };
     applyTownPosition(1); applyStageToMonsters();
     const p = game.player;
-    p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y; p._zoneX = p.x; p._zoneY = p.y;
+    p.x = CENTER_X; p.y = CENTER_Y + 150; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y; p._zoneX = p.x; p._zoneY = p.y;
     p.level = 1; p.hp = 90; p.maxHp = 90; p.mp = 50; p.maxMp = 50;
     p.exp = 0; p.nextExp = 100; p.statPoints = 5; p.skillPoints = 1; p.kills = 0;
     p.str = 0; p.dex = 0; p.intStat = 0; p.luk = 0; p.vit = 0;
@@ -7359,7 +7372,7 @@ function buildSavePayload() {
         baseJob: game.baseJob,
         invFilter: game.invFilter,
         player: {
-            x: inSubMap ? CENTER_X : p.x, y: inSubMap ? CENTER_Y + 20 : p.y, level: p.level, hp: Math.max(1, Math.min(_saveMaxHp, p.hp)), maxHp: _saveMaxHp,
+            x: inSubMap ? CENTER_X : p.x, y: inSubMap ? CENTER_Y + 150 : p.y, level: p.level, hp: Math.max(1, Math.min(_saveMaxHp, p.hp)), maxHp: _saveMaxHp,
             mp: p.mp, maxMp: p.maxMp, exp: p.exp, nextExp: p.nextExp,
             statPoints: p.statPoints, skillPoints: p.skillPoints, kills: p.kills,
             str: p.str, dex: p.dex, intStat: p.intStat, luk: p.luk, vit: p.vit,
@@ -7504,7 +7517,7 @@ const SET_DEFS = [
     { id:'flame', icon:'🔥', name:'화염 세트', b2:{atkPct:8}, b4:{atkPct:15, crit:5}, b6:{atkPct:25, critDmg:40}, desc:'2세트 공격력 +8% · 4세트 공격력 +15%, 치명타 +5% · 6세트 공격력 +25%, 치명타 피해 +40%' },
     { id:'frost', icon:'❄️', name:'서리 세트', b2:{defPct:10}, b4:{defPct:18, hpPct:10}, b6:{defPct:30, hpPct:20, regenHp:20}, desc:'2세트 방어력 +10% · 4세트 방어력 +18%, 최대 체력 +10% · 6세트 방어력 +30%, 최대 체력 +20%, HP 재생 +20' },
     { id:'shadow', icon:'🌑', name:'그림자 세트', b2:{crit:6}, b4:{crit:12, dodge:6}, b6:{crit:20, critDmg:50, dodge:10}, desc:'2세트 치명타 +6% · 4세트 치명타 +12%, 회피 +6% · 6세트 치명타 +20%, 치명타 피해 +50%, 회피 +10%' },
-    { id:'goddess', icon:'✨', name:'여신 세트', b2:{regenHp:10, regenMp:5}, b4:{regenHp:25, lifestealChance:5, lifestealPct:30}, b6:{regenHp:50, lifestealChance:10, lifestealPct:50, hpPct:15}, desc:'2세트 HP 재생 +10, MP 재생 +5 · 4세트 HP 재생 +25, 흡혈 5% 확률로 준 피해의 30% 회복 · 6세트 HP 재생 +50, 흡혈 10% 확률로 준 피해의 50% 회복, 최대 체력 +15%' },
+    { id:'goddess', icon:'✨', name:'여신 세트', b2:{regenHp:10, regenMp:5}, b4:{regenHp:25, lifestealChance:5, lifestealPct:10}, b6:{regenHp:50, lifestealChance:10, lifestealPct:15, hpPct:15}, desc:'2세트 HP 재생 +10, MP 재생 +5 · 4세트 HP 재생 +25, 흡혈 5% 확률로 준 피해의 10% 회복 · 6세트 HP 재생 +50, 흡혈 10% 확률로 준 피해의 15% 회복, 최대 체력 +15%' },
     { id:'dragon', icon:'🐉', name:'용왕 세트', b2:{atkPct:6, defPct:6}, b4:{atkPct:12, defPct:12, bossDmg:20}, b6:{atkPct:20, defPct:20, bossDmg:50}, desc:'2세트 공격력·방어력 +6% · 4세트 공격력·방어력 +12%, 보스 피해 +20% · 6세트 공격력·방어력 +20%, 보스 피해 +50%' },
     { id:'storm', icon:'🌪️', name:'폭풍 세트', b2:{moveSpeed:8}, b4:{moveSpeed:15, dodge:5}, b6:{moveSpeed:25, atkPct:15}, desc:'2세트 이동 속도 +8% · 4세트 이동 속도 +15%, 회피 +5% · 6세트 이동 속도 +25%, 공격력 +15%' },
     { id:'abyss', icon:'🌀', name:'심연 세트', b2:{exp:15}, b4:{exp:30, atkPct:10}, b6:{exp:60, atkPct:20}, desc:'2세트 경험치 +15% · 4세트 경험치 +30%, 공격력 +10% · 6세트 경험치 +60%, 공격력 +20%' },
@@ -8182,10 +8195,10 @@ function exitFarm() {
     game.farmMap = false; game.autoHunt = false;
     game._farmNearExit = false; game._farmNearPlot = null;
     const p = game.player;
-    p.x = CENTER_X; p.y = CENTER_Y + 20;
+    p.x = CENTER_X; p.y = CENTER_Y + 150;
     p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y; p._zoneX = p.x; p._zoneY = p.y;
     game.currentZone = 'TOWN';
-    game.camX = Math.max(0, CENTER_X - VIEW_W / 2); game.camY = Math.max(0, CENTER_Y + 20 - VIEW_H / 2);
+    game.camX = Math.max(0, CENTER_X - VIEW_W / 2); game.camY = Math.max(0, CENTER_Y + 150 - VIEW_H / 2);
     const b = document.getElementById('farm-btn'); if (b) b.style.display = 'none';
     addText(p.x, p.y - 90, '마을로 돌아왔어요', '#e5e7eb');
 }
@@ -8698,8 +8711,8 @@ function handleMonsterDeath(g) {
     p.kills++;
     questKill(g.elite ? 'elite' : 'normal');
     const exp = Math.round((g.exp || 40) * (1 + st.expBonus / 100));
-    game.gold += (g.gold || 0);
-    addText(g.x, g.y - 78, `+${formatKoreanNum(exp)} EXP +${formatKoreanNum(g.gold || 0)}G`, '#3498db');
+    
+    addText(g.x, g.y - 78, `+${formatKoreanNum(exp)} EXP`, '#3498db');
     const _lootBefore = game.groundDrops.length; // MULTI_MERGE_V1
     spawnGroundLoot(g.x, g.y, g.elite ? 0.30 : undefined, false, !!g.elite);
     if (Math.random() < 0.1) spawnMaterialDrop(g.x + 18, g.y + 10, g.speciesIdx, g.elite ? 2 : 1);
@@ -8783,7 +8796,7 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
                 if (Math.random() * 100 < (b.chance ?? 100)) { g.poisonStacks = Math.min(5, (g.poisonTimer > 0 ? (g.poisonStacks || 1) : 0) + 1); g.poisonDps = Math.max(g.poisonTimer > 0 ? (g.poisonDps || 0) : 0, Math.max(1, Math.round(st.atk * b.value / 100))); g.poisonTimer = 300; addText(g.x, g.y - 94, '☠️ 중독!' + (g.poisonStacks > 1 ? ' x' + g.poisonStacks : ''), '#a3e635'); } // LEARN15_V1
             });
             (st.shocks || []).forEach(b => {
-                if (Math.random() * 100 < (b.chance ?? 100)) { const extra = Math.max(1, Math.round(dmg * b.value / 100)); g.hp = Math.max(0, g.hp - extra); addText(g.x, g.y - 94, `⚡ 감전 -${formatKoreanNum(extra)}!`, '#facc15'); }
+                if (Math.random() * 100 < (b.chance ?? 100)) { const extra = Math.max(1, Math.round(dmg * b.value / 100)); g.hp = Math.max(0, g.hp - extra); g.shockTimer = Math.max(g.shockTimer || 0, 90); addText(g.x, g.y - 94, `⚡ 감전 -${formatKoreanNum(extra)}!`, '#facc15'); }
             });
             if (st.freezeChance && Math.random() * 100 < st.freezeChance) {
                 g.freezeTimer = Math.max(g.freezeTimer || 0, g === game.northBoss ? 45 : g.elite ? 80 : 120); // LEARN15_V1
@@ -8940,6 +8953,88 @@ function spawnThemedFx(t, cx, cy, color, radius) {
     }
 }
 
+
+// SKILL_BOSS_TELEGRAPH_V1: 예고 장판=판정 모양, 공격은 그 모양 위를 지나고,
+// 환경 잔재는 보스 패턴·3차 궁극기급만 길게 남는다 (낙하 착탄 잔재는 작고 짧게).
+function envResidueShockType(name, color) {
+    const n = name || '';
+    if (/용암|마그마|화산/.test(n)) return 11;
+    if (/화염|불꽃|불의|태양|초신성/.test(n)) return 10;
+    if (/해일|파도|물결|물방울|이슬|물의/.test(n)) return 33;
+    if (/얼음|빙결|눈보라/.test(n)) return 14;
+    if (/서리|냉기/.test(n)) return 13;
+    if (/독/.test(n)) return 35;
+    if (/번개|낙뢰|뇌전/.test(n)) return 16;
+    if (/성스|빛의|여신|천상|심판/.test(n)) return 21;
+    if (/심연|공허|어둠|암흑|죽음/.test(n)) return 25;
+    if (/지진|대지|뿌리|땅의|협곡/.test(n)) return 30;
+    return undefined;
+}
+function spawnEnvResidue(x, y, radius, color, opts = {}) {
+    if (!game.effects) return;
+    // 같은 스킬 잔재가 같은 자리에 겹치면 하나만 (궁극기+낙하 중복 방지)
+    if (opts.skillId && game.effects.some(o => o.kind === 'envResidue' && o.skillId === opts.skillId
+        && Math.hypot(o.x - x, o.y - y) < 36 && o.life > 0)) return;
+    const olds = game.effects.filter(o => o.kind === 'envResidue');
+    if (olds.length >= 6) game.effects.splice(game.effects.indexOf(olds[0]), 1);
+    spawnEffect({ kind: 'envResidue', x, y, radius: Math.max(40, radius || 100), color,
+        skillId: opts.skillId || null, shockType: opts.shockType !== undefined ? opts.shockType
+            : envResidueShockType(opts.name, color),
+        seed: Math.random() * 10, delay: opts.delay || 0, maxLife: opts.life || 180 });
+}
+function telegraphShapePoints(t) {
+    // 발동 공격이 예고 모양 위를 지나는 자리들 [x, y, 지연틱, 크기배율]
+    const pts = [], a = t.angle || 0;
+    if (t.shape === 'circle' || t.shape === 'target') {
+        pts.push([t.x, t.y, 0, 1]);
+        for (let i = 0; i < 8; i++) { const q = i / 8 * Math.PI * 2;
+            pts.push([t.x + Math.cos(q) * t.r * 0.62, t.y + Math.sin(q) * t.r * 0.62, 3 + (i % 4), 0.62]); }
+    } else if (t.shape === 'cone') {
+        for (const [fr, dl] of [[0.34, 0], [0.64, 4], [0.94, 8]])
+            for (const da of [-0.55, 0, 0.55])
+                pts.push([t.x + Math.cos(a + da) * t.r * fr, t.y + Math.sin(a + da) * t.r * fr, dl, 0.66]);
+    } else if (t.shape === 'line') {
+        for (const [fr, dl] of [[0.16, 0], [0.40, 3], [0.64, 6], [0.88, 9]])
+            pts.push([t.x + Math.cos(a) * t.len * fr, t.y + Math.sin(a) * t.len * fr, dl, 0.78]);
+    } else if (t.shape === 'cross') {
+        pts.push([t.x, t.y, 0, 0.9]);
+        for (const dir of [a, a + Math.PI / 2, a + Math.PI, a + Math.PI * 1.5])
+            for (const [fr, dl] of [[0.38, 3], [0.74, 7]])
+                pts.push([t.x + Math.cos(dir) * t.len * fr, t.y + Math.sin(dir) * t.len * fr, dl, 0.66]);
+    } else if (t.shape === 'ring') {
+        const mid = (t.r + (t.inner || 0)) / 2;
+        for (let i = 0; i < 10; i++) { const q = i / 10 * Math.PI * 2;
+            pts.push([t.x + Math.cos(q) * mid, t.y + Math.sin(q) * mid, i % 5, 0.62]); }
+    }
+    return pts;
+}
+function spawnTelegraphShapeSweep(t, color, isBoss) {
+    const base = t.shape === 'line' || t.shape === 'cross' ? Math.max(t.width || 70, 76)
+        : t.shape === 'ring' ? Math.max(64, (t.r - (t.inner || 0)) * 0.9)
+        : Math.max(70, (t.r || 100) * 0.72);
+    for (const [x, y, delay, sc] of telegraphShapePoints(t))
+        spawnEffect({ kind: 'monsterFx', _shapeSweep: true, row: monsterSkillFxRow(t.name),
+            name: t.name, shape: t.shape, srcX: t.src.x, srcY: t.src.y, x, y,
+            radius: base * sc * (isBoss ? 1.08 : 0.94), color, angle: t.angle || 0,
+            delay, maxLife: isBoss ? 34 : 30 });
+}
+function skillBossTelegraphAudit() {
+    const shapes = {};
+    const all = [...(typeof ELITE_SKILLS !== 'undefined' ? ELITE_SKILLS : []),
+        ...(typeof BOSS_SKILLS !== 'undefined' ? BOSS_SKILLS : []),
+        ...(typeof STAGE_ELITE_SKILLS !== 'undefined' ? STAGE_ELITE_SKILLS : []),
+        ...(typeof STAGE_BOSS_SKILLS !== 'undefined' ? STAGE_BOSS_SKILLS.flat() : [])];
+    for (const s of all) shapes[s.shape] = (shapes[s.shape] || 0) + 1;
+    let converge = 0, wave = 0;
+    for (const list of Object.values(JOB_SKILLS)) for (const sk of list) {
+        if (skillFxFormOf(sk) !== 'wave') continue;
+        wave++;
+        if (/wave|water|tide|sea/.test(skillCodeMotif(sk)) || /해일|파도|물결|조수|파랑/.test(sk.name || '')) converge++;
+    }
+    return { telegraphSkills: all.length, shapes, waveSkills: wave, convergeWaveSkills: converge,
+        residueEffects: (game.effects || []).filter(e => e.kind === 'envResidue').length };
+}
+
 function spawnTelegraphFx(t) {
     // MONSTER_SKILL_FX_V1: 스킬 이름 전용 스프라이트가 타격 순간 피크 프레임으로 터진다.
     const [fxColor, fxKind] = SKILL_FX[t.name] || [null, null];
@@ -8954,13 +9049,13 @@ function spawnTelegraphFx(t) {
     else if (t.shape === 'ring') size = t.r * 1.95;
     else size = (t.r || 120) * 2.0;
     size *= isBoss ? 1.12 : 0.96;
-    spawnEffect({ kind: 'monsterFx', row: monsterSkillFxRow(t.name), x: cx, y: cy, radius: size / 2, color, angle: (t.shape === 'cone' || t.shape === 'line') ? t.angle : 0, maxLife: isBoss ? 42 : 36 });
+    spawnEffect({ kind: 'monsterFx', row: monsterSkillFxRow(t.name), name: t.name, shape: t.shape, srcX: t.src.x, srcY: t.src.y, x: cx, y: cy, radius: size / 2, color, angle: t.angle || 0, maxLife: isBoss ? 42 : 36 });
+    spawnTelegraphShapeSweep(t, color, isBoss); // SKILL_BOSS_TELEGRAPH_V1 예고 모양 그대로 공격이 지난다
+    if (isBoss) spawnEnvResidue(cx, cy + 14, Math.max(90, size * 0.46), color, { name: t.name, life: 190, delay: 5 }); // SKILL_TRAJECTORY_ALL_V1
     // 발밑 충격파 스프라이트 + 테마 파편 (색은 스킬 고유색)
-    spawnEffect({ kind: 'shockwave', x: cx, y: cy + 10, radius: size * 0.42, color, angle: t.angle, maxLife: isBoss ? 26 : 22 });
+    // SKILL_TRAJECTORY_ALL_V1 몬스터 스킬도 궤적 그림 하나만 (바닥 충격파 레이어 없음)
     const shape = themedFxShape(t.name);
-    for (let i = 0; i < (isBoss ? 18 : 12); i++) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.random() * size * 0.38;
+    for (let i = 0; i < 0; i++) { const a = Math.random() * Math.PI * 2; const d = Math.random() * size * 0.38; // SKILL_TRAJECTORY_ALL_V1 테마 파편 제거
         game.particles.push({
             x: cx + Math.cos(a) * d, y: cy - 12 + Math.sin(a) * d * 0.55,
             vx: Math.cos(a) * (1 + Math.random() * 2.6), vy: -1.4 - Math.random() * 2.4,
@@ -8975,7 +9070,7 @@ function updateTelegraphs() {
     const p = game.player;
     game.telegraphs = game.telegraphs.filter(t => {
         t.timer--;
-        if (t.shape === 'cross') t.angle += 0.022; // 십자 패턴 회전
+        if (t.shape === 'cross') /* SKILL_BOSS_TELEGRAPH_V1 십자 각도는 예고 시작에 고정: 장판이 곧 판정 */; // 십자 패턴 회전
         if (t.timer > 0) {
             if (t.timer % 6 === 0) {
                 const color = t.color || (SKILL_FX[t.name] || ['#f97316'])[0]; // MONSTER_SKILL_FX_V1
@@ -9019,7 +9114,7 @@ function updateTelegraphs() {
                 playAttackSound(skillSoundKind(t.name), { pitch: 0.94 + Math.random() * 0.12, low: t.src === game.northBoss });
                 addText(p.x, p.y - 72, `${t.name} -${formatKoreanNum(dmg)}`, '#ff4d4d');
                 if (p.hp <= 0) {
-                    p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y;
+                    p.x = CENTER_X; p.y = CENTER_Y + 150; p.prevX = p.x; p.prevY = p.y;
                     p.hp = Math.round(p.maxHp * 0.6); p.mp = p.maxMp;
                     addText(p.x, p.y - 60, '마을에서 부활했습니다', '#ffe066');
                 }
@@ -9038,9 +9133,9 @@ function drawTelegraphs() {
         ctx.lineWidth = 2.5;
         const path = (scale) => {
             ctx.beginPath();
-            if (t.shape === 'circle' || t.shape === 'target') ctx.ellipse(t.x, t.y, t.r * scale, t.r * 0.72 * scale, 0, 0, Math.PI * 2);
+            if (t.shape === 'circle' || t.shape === 'target') ctx.arc(t.x, t.y, t.r * scale, 0, Math.PI * 2); // SKILL_BOSS_TELEGRAPH_V1 판정 반경 그대로
             else if (t.shape === 'cone') { ctx.moveTo(t.x, t.y); ctx.arc(t.x, t.y, t.r * scale, t.angle - 0.80, t.angle + 0.80); ctx.closePath(); }
-            else if (t.shape === 'ring') { ctx.ellipse(t.x, t.y, t.r * scale, t.r * 0.72 * scale, 0, 0, Math.PI * 2); ctx.moveTo(t.x + t.inner * scale, t.y); ctx.ellipse(t.x, t.y, t.inner * scale, t.inner * 0.72 * scale, 0, 0, Math.PI * 2, true); }
+            else if (t.shape === 'ring') { ctx.arc(t.x, t.y, t.r * scale, 0, Math.PI * 2); ctx.moveTo(t.x + t.inner * scale, t.y); ctx.arc(t.x, t.y, t.inner * scale, 0, Math.PI * 2, true); }
             else if (t.shape === 'cross') {
                 const L = t.len * scale, W = t.width / 2 * scale;
                 const ca = Math.cos(t.angle), sa = Math.sin(t.angle);
@@ -9057,11 +9152,14 @@ function drawTelegraphs() {
                 ctx.moveTo(t.x + px, t.y + py); ctx.lineTo(ex + px, ey + py); ctx.lineTo(ex - px, ey - py); ctx.lineTo(t.x - px, t.y - py); ctx.closePath();
             }
         };
-        path(1); ctx.fill(); ctx.stroke();
-        drawMonsterSkillSprite(monsterSkillFxRow(t.name), prog * 0.30, t.src.x, t.src.y - 58, (t.src === game.northBoss ? 150 : 104) * (0.55 + prog * 0.55), 0.35 + prog * 0.6, 0); // MONSTER_SKILL_FX_V1 예고 기모으기
-        if (t.shape === 'circle' || t.shape === 'target') drawShockVariantAt(t.x, t.y + 12, t.r, prog, '#ef4444', 0.5, 0.72, 'warning', { shockType: 40 }, 0, 1.0); // SHOCK_VARIANTS_V1 예고수축
-        ctx.fillStyle = 'rgba(239,68,68,0.35)';
+        ctx.fillStyle = 'rgba(239,68,68,' + (0.16 + prog * 0.20).toFixed(3) + ')'; path(1); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 4.5; path(1); ctx.stroke();
+        ctx.strokeStyle = prog > 0.82 ? '#ffffff' : 'rgba(239,68,68,0.95)'; ctx.lineWidth = 2.5; path(1); ctx.stroke();
+        drawMonsterSkillSprite(monsterSkillFxRow(t.name), prog * 0.30, t.src.x, t.src.y - 42, /* SKILL_TRAJECTORY_ALL_V1 */ (t.src === game.northBoss ? 150 : 104) * (0.38 + prog * 0.34), 0.28 + prog * 0.42, 0); // MONSTER_SKILL_FX_V1 예고 기모으기
+        /* SKILL_BOSS_TELEGRAPH_V1 타원 충격파 예고 제거: 판정 원 경계가 기준 */ // SHOCK_VARIANTS_V1 예고수축
+        ctx.fillStyle = 'rgba(239,68,68,0.38)';
         path(Math.max(0.05, prog)); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.8; path(Math.max(0.05, prog)); ctx.stroke();
         // 패턴 이름 캡션 + 남은 시간 바 (캡션만 있는 예고 금지: 바닥 표식과 함께)
         if (t.src === game.northBoss || t.src.elite) {
             const label = '⚠ ' + t.name;
@@ -9084,7 +9182,7 @@ function checkPlayerDeath() {
     game._deathFx = { x: p.x, y: p.y, job: p.job, dir: p.facingDir || 'down', dir8: p.facingDir8 || p.facingDir || 'down', dir16: p.facingDir16 || p.facingDir || 'down', timer: MOTION.deathFrames };
     p.attackTimer = 0; p.skillTimer = 0; p.hitTimer = 0; p.moving = false; p._skillTimeline = null;
     if (game.dungeon) exitDungeon(); game.farmMap = false;
-    p.x = CENTER_X; p.y = CENTER_Y + 20; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y;
+    p.x = CENTER_X; p.y = CENTER_Y + 150; p.prevX = p.x; p.prevY = p.y; p._px = p.x; p._py = p.y;
     p.hp = Math.round(p.maxHp * 0.6); p.mp = p.maxMp; p.invincibleTimer = 180;
     spawnEffect({ kind: 'ring', shockType: 49, x: p.x, y: p.y + 16, color: '#bae6fd', radius: 96, maxLife: 48, followPlayer: true });
     addText(p.x, p.y - 70, '💀 죽었어요! 마을에서 부활했습니다', '#ffe066');
@@ -9131,6 +9229,27 @@ function monsterAttackPlayer(g) {
 
 // ===== 화려한 스킬 이펙트 =====
 function spawnEffect(e) {
+    // SKILL_RANGE_BODY_V2 평소 스킬은 작게: 반경 105 미만 범위 링 금지, 힐·버프 아닌 몸 링 금지, 중복 금지
+    if (e.kind === 'rangeRing' && (e.radius || 0) < 105 && !e.targetRef) return;
+    if (e.kind === 'bodyRing' && !e.foot) return;
+    if ((e.kind === 'rangeRing' || e.kind === 'bodyRing') && game.effects.some(o => o.kind === e.kind
+        && o.skillId === e.skillId && Math.abs(o.x - e.x) < 8 && Math.abs(o.y - e.y) < 8 && o.life > 0)) return;
+    // SKILL_TRAJECTORY_PILOT_V2: 시범 스킬은 궤적 그림 하나만. 링·충격파·차징 레이어를 얹지 않는다
+    // SKILL_CLEAN_V1 조잡함 제거: 궤적 그림 하나 + 접촉 4단계만 남긴다.
+    // 차징 게이지·빛기둥·조준선·타임라인 링·테마 코드 도형·코드 화살/궤적은 전부 차단.
+    if (['chargeGauge', 'summonPillar', 'aimLine', 'timelineRing', 'muzzleGlow',
+        'themeFx', 'xslash', 'timelineArrow', 'trail'].includes(e.kind)) return;
+    // 충격파·바닥 링은 접촉 링(cleanContact)과 진짜 큰 광역(반경 180+)만 허용
+    if ((e.kind === 'ring' || e.kind === 'shockwave') && !e.cleanContact
+        && (e.radius || 0) < 180) return;
+    if (e.kind === 'rangeRing' && (e.radius || 0) < 150) return; // 범위 링은 큰 광역만
+    if (e.kind === 'tier3Blast' && game.effects.some(o => o.kind === 'tier3Blast' && o.life > 0)) return;
+    if (e.skillId && typeof SKILL_TRAJECTORY_PILOT !== 'undefined' && SKILL_TRAJECTORY_PILOT[e.skillId]
+        && ['ring', 'shockwave', 'timelineRing', 'chargeGauge', 'xslash'].includes(e.kind)) return;
+    // SKILL_TRAJECTORY_DIR_V4: skillId 없는 바닥 링/충격파도 시범 시전 중에는 깔지 않는다
+    if (typeof SKILL_TRAJECTORY_PILOT !== 'undefined' && game.player && game.player._skillTimeline
+        && SKILL_TRAJECTORY_PILOT[game.player._skillTimeline.skillId]
+        && ['ring', 'shockwave', 'timelineRing', 'chargeGauge', 'xslash', 'aimLine', 'beam', 'timelineArrow'].includes(e.kind)) return;
     // SKILL_MATCH2: 범용 폭발 겹침 제거 — 스킬 이름 그림 하나만 나온다
     if (e.skillId && e._sizeScale === undefined) { try { e = { ...e, _sizeScale: skillSizeParts(e.skillId).scale }; } catch (err) {} }
     // SHOCK_VARIANTS_V1: 충격파 재생 방식·공격 방향을 생성 시점에 확정한다
@@ -9143,16 +9262,17 @@ function spawnEffect(e) {
     // 예고 링·차징·조준선·활성 궤적처럼 판정 타이밍을 보여주는 표시는 제외한다.
     const _lingerKind = e.kind && (e.kind.startsWith('fx:') ||
         ['ring', 'shockwave', 'xslash', 'trail', 'themeFx', 'tier3Blast', 'monsterFx'].includes(e.kind));
-    if (_lingerKind && e.maxLife > 0 && !e._lingerExtra) {
-        let _extra = Math.round(Math.max(16, Math.min(44, e.maxLife * 0.9)));
+    if (_lingerKind && e.maxLife > 0 && !e._lingerExtra
+        && !(e.skillId && typeof SKILL_TRAJECTORY_PILOT !== 'undefined' && SKILL_TRAJECTORY_PILOT[e.skillId])) { // SKILL_TRAJECTORY_PILOT_V2 잔향 타이밍 고정
+        let _extra = Math.round(Math.max(6, Math.min(18, e.maxLife * 0.45))); // SKILL_CLEAN_V1
         if (e.kind.startsWith('fx:')) { // LEARN15_V1 전체 수명 상한: 준비+타격 짧게, 소멸이 나머지
-            const _cap = Math.max(48, Math.min(72, (e.hitAt || 10) + 28));
+            const _cap = Math.max(40, Math.min(60, (e.hitAt || 10) + 20)); // SKILL_CLEAN_V1
             _extra = Math.max(0, Math.min(_extra, _cap - e.maxLife));
         }
         e = { ...e, maxLife: e.maxLife + _extra, _lingerOrig: e.maxLife, _lingerExtra: _extra };
     }
     if (e._rotVar === undefined && (e.kind === 'ring' || e.kind === 'shockwave' || (e.kind || '').startsWith('fx:')))
-        e = { ...e, _rotVar: (Math.random() - 0.5) * 0.5 }; // LEARN15_V1 타격 불꽃 회전 변주 ±14도
+        e = { ...e, _rotVar: 0 }; // SKILL_CLEAN_V1 회전 변주 제거
     // 몸 중심 이펙트는 생성 순간의 상대 위치를 기억해 캐릭터를 따라간다
     // (이동 중 쓰는 스킬에서 이펙트만 옛 자리에 남지 않게)
     if (e.followPlayer && game.player && e.followDX === undefined) {
@@ -9307,32 +9427,37 @@ function skillFamilyOf(sk) {
 }
 // 형태별 연출표: ax/ay 실루엣 비율, sweep 휘두름 각도, trail 잔상 수,
 // shock 바닥 충격파 층 허용, ring 타격 링 배율, size 크기 배율, rise 상승량
-const SKILL_FX_FORM_PROFILE = {
-    slash:  { ax: 1.38, ay: 0.70, sweep: 1.9, trail: 2, shock: false, ring: 0.55, size: 1.06, rise: 0 },
-    spin:   { ax: 1.16, ay: 0.84, sweep: 0,   trail: 1, shock: true,  ring: 0.8,  size: 1.05, rise: 0 },
-    dash:   { ax: 1.42, ay: 0.68, sweep: 0.5, trail: 4, shock: false, ring: 0.5,  size: 1.0,  rise: 0 },
-    shadow: { ax: 1.26, ay: 0.78, sweep: 1.2, trail: 4, shock: false, ring: 0.5,  size: 1.02, rise: 0 },
-    arrow:  { ax: 1.58, ay: 0.52, sweep: 0,   trail: 3, shock: false, ring: 0.45, size: 0.98, rise: 0 },
-    bolt:   { ax: 1.30, ay: 0.80, sweep: 0,   trail: 3, shock: false, ring: 0.6,  size: 1.02, rise: 0 },
-    rain:   { ax: 1.06, ay: 0.92, sweep: 0,   trail: 0, shock: true,  ring: 0.9,  size: 1.05, rise: 0 },
-    drop:   { ax: 0.90, ay: 1.16, sweep: 0,   trail: 0, shock: true,  ring: 0.9,  size: 1.05, rise: 0 },
-    chain:  { ax: 1.20, ay: 0.85, sweep: 0,   trail: 2, shock: false, ring: 0.6,  size: 1.0,  rise: 0 },
-    ground: { ax: 1.26, ay: 0.80, sweep: 0,   trail: 2, shock: false, ring: 0.6,  size: 1.02, rise: 0 },
-    wave:   { ax: 1.12, ay: 0.78, sweep: 0,   trail: 0, shock: true,  ring: 1.0,  size: 1.06, rise: 0 },
-    vortex: { ax: 1.02, ay: 1.0,  sweep: 0,   trail: 0, shock: false, ring: 0.7,  size: 1.05, rise: 0 },
-    heal:   { ax: 0.96, ay: 1.06, sweep: 0,   trail: 0, shock: false, ring: 0.7,  size: 1.02, rise: 14 },
-    guard:  { ax: 1.0,  ay: 1.06, sweep: 0.6, trail: 0, shock: true,  ring: 0.8,  size: 1.04, rise: 0 },
-    beam:   { ax: 1.60, ay: 0.50, sweep: 0.8, trail: 1, shock: false, ring: 0.5,  size: 1.05, rise: 0 }
+const SKILL_FX_FORM_PROFILE = { // SKILL_NATURAL2_V1 형태별 실루엣 극단화
+    slash:  { ax: 1.62, ay: 0.58, sweep: 2.3, trail: 2, shock: false, ring: 0.5, size: 1.10, rise: 0 },
+    spin:   { ax: 1.30, ay: 0.74, sweep: 0,   trail: 2, shock: true,  ring: 0.8,  size: 1.08, rise: 0 },
+    dash:   { ax: 1.72, ay: 0.55, sweep: 0.6, trail: 5, shock: false, ring: 0.45, size: 1.0,  rise: 0 },
+    shadow: { ax: 1.45, ay: 0.66, sweep: 1.5, trail: 5, shock: false, ring: 0.45, size: 1.0,  rise: 0 },
+    arrow:  { ax: 2.05, ay: 0.40, sweep: 0,   trail: 3, shock: false, ring: 0.4,  size: 0.96, rise: 0 },
+    bolt:   { ax: 1.18, ay: 0.92, sweep: 0,   trail: 3, shock: false, ring: 0.6,  size: 1.04, rise: 0 },
+    rain:   { ax: 0.98, ay: 1.05, sweep: 0,   trail: 0, shock: true,  ring: 0.9,  size: 1.05, rise: 0 },
+    drop:   { ax: 0.76, ay: 1.38, sweep: 0,   trail: 0, shock: true,  ring: 0.9,  size: 1.05, rise: 0 },
+    chain:  { ax: 1.35, ay: 0.72, sweep: 0,   trail: 2, shock: false, ring: 0.55, size: 1.0,  rise: 0 },
+    ground: { ax: 1.38, ay: 0.70, sweep: 0,   trail: 3, shock: false, ring: 0.55, size: 1.02, rise: 0 },
+    wave:   { ax: 1.28, ay: 0.60, sweep: 0,   trail: 0, shock: true,  ring: 1.0,  size: 1.08, rise: 0 },
+    vortex: { ax: 1.05, ay: 1.02, sweep: 0,   trail: 1, shock: false, ring: 0.7,  size: 1.06, rise: 0 },
+    heal:   { ax: 0.84, ay: 1.28, sweep: 0,   trail: 0, shock: false, ring: 0.7,  size: 1.02, rise: 26 },
+    guard:  { ax: 0.92, ay: 1.22, sweep: 0.7, trail: 0, shock: true,  ring: 0.8,  size: 1.04, rise: 0 },
+    beam:   { ax: 1.95, ay: 0.42, sweep: 1.0, trail: 1, shock: false, ring: 0.45, size: 1.06, rise: 0 }
 };
 function skillFxFormOf(sk) {
     if (!sk) return 'wave';
     let kind = null;
     try { kind = (typeof skillTimelineKind === 'function') ? skillTimelineKind(sk) : null; } catch (e) {}
     const family = skillFamilyOf(sk);
-    if (kind === 'guardCounter') return 'guard';
+    if (kind === 'guardCounter') return 'guard';    const _nm = sk.name || ''; /*SKILL_NAME_MATCH_V1*/
+    if (/낙하비|소나기|강림비|깃털비|화살비|축복비|심판비|잿비/.test(_nm)) return 'rain';
     if (sk.type === 'heal' || sk.type === 'buff') return 'heal';
-    // 궁수는 연쇄·탄·낙하 방식이어도 화살 형태로 읽히게 한다
-    if (family === 'archer' && (kind === 'chainStrike' || kind === 'arcaneBolt')) return 'arrow';
+    if (/검기|마력탄|성광탄|심판탄|투척|암기|연발/.test(_nm)) return family === 'archer' ? 'arrow' : 'bolt';
+    if (/화살/.test(_nm)) return 'arrow';
+    if (/낙하$|천벌/.test(_nm)) return 'drop';
+    if (/파동|해일|진동/.test(_nm)) return 'wave';
+    if (/소용돌이|선풍|회오리|와류/.test(_nm)) return 'spin';
+    if (/연쇄/.test(_nm) && !/연쇄화살|연쇄사격/.test(_nm)) return 'chain';if (family === 'archer' && (kind === 'chainStrike' || kind === 'arcaneBolt')) return 'arrow';
     if (family === 'archer' && kind === 'dropSingle') return 'rain';
     switch (kind) {
         case 'healWave': return 'heal';
@@ -9340,10 +9465,12 @@ function skillFxFormOf(sk) {
         case 'chainSlash': return 'slash';
         case 'spin': case 'bladeDance': return 'spin';
         case 'dashThrust': return family === 'rogue' ? 'shadow' : 'dash';
-        case 'shadowStrike': return 'shadow';
-        case 'multiShot': case 'spiralArrow': return 'arrow';
+        case 'shadowStrike': return family === 'rogue' ? 'shadow' : 'dash'; // SKILL_POLISH2_V1
+        case 'multiShot': return family === 'archer' ? 'arrow' : 'bolt'; // SKILL_POLISH2_V1
+        case 'spiralArrow': return 'arrow';
         case 'arcaneBolt': return 'bolt';
         case 'singleProjectile':
+            if (/투척|암기|조약돌/.test(sk.name || '')) return 'bolt'; // SKILL_POLISH2_V1
             return family === 'archer' ? 'arrow'
                 : (family === 'warrior' || family === 'rogue' || family === 'novice') ? 'slash' : 'bolt';
         case 'rainField': return 'rain';
@@ -9597,7 +9724,7 @@ function skillFxDetailAudit() {
 // ===== SKILL_FX_DETAIL_V1 끝 =====
 
 
-// 스킬 스프라이트 시트: 설계표 이름=그림 모티프 122종 x 12프레임 (선딜 빛 맺힘 -> 7번째 피크 -> 파편 소멸), 캐릭터 치비 스타일 생성 시트에서 오려낸 아틀라스
+// SKILL_REDRAW422_V1 현재 이름 기준 422종 전부 새로 그린 스킬 스프라이트 시트: 설계표 이름=그림 모티프 122종 x 12프레임 (선딜 빛 맺힘 -> 7번째 피크 -> 파편 소멸), 캐릭터 치비 스타일 생성 시트에서 오려낸 아틀라스
 const SKILL_SPRITE_SRC = __TW_ASSETS[139];
 const SKILL_SPRITE_IMG = (() => { const im = new Image(); im.src = SKILL_SPRITE_SRC; return im; })();
 // SKILL_300_V1: 새 스킬 300종 x 24프레임 아틀라스 3장(각 100행) + 아이콘 10x30
@@ -9624,7 +9751,7 @@ function monsterSkillFxRow(name) {
     if (/돌진/.test(name)) return MONSTER_SKILL_FX_ROWS.indexOf('파멸 돌진');
     return MONSTER_SKILL_FX_ROWS.indexOf('대지 분쇄');
 }
-function drawMonsterSkillSprite(row, frame01, x, y, size, alpha, angle) {
+function drawMonsterSkillSprite(row, frame01, x, y, size, alpha, angle, sx, sy) { // SKILL_TRAJECTORY_ALL_V1
     const im = MONSTER_SKILL_FX_IMG;
     if (!im || !im.complete || !im.naturalWidth) return false;
     const rows = MONSTER_SKILL_FX_ROWS.length;
@@ -9636,7 +9763,7 @@ function drawMonsterSkillSprite(row, frame01, x, y, size, alpha, angle) {
     ctx.translate(x, y);
     if (angle) ctx.rotate(angle);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(im, fr * cw, row * ch, cw, ch, -size / 2, -size * 0.62, size, size);
+    ctx.drawImage(im, fr * cw, row * ch, cw, ch, -size * (sx || 1) / 2, -size * (sy || 1) * 0.62, size * (sx || 1), size * (sy || 1)); // SKILL_TRAJECTORY_ALL_V1
     ctx.restore();
     return true;
 }
@@ -9826,7 +9953,7 @@ function drawShockSprite(x, y, r, progress, color, alpha, ryRatio, frameOverride
     const fi = frameOverride != null ? Math.max(0, Math.min(3, frameOverride))
         : (p < 0.18 ? 0 : p < 0.42 ? 1 : p < 0.78 ? 2 : 3);
     const _o = opts || {};
-    const w = r * 2 / 0.93 * (_o.scaleX || 1), h = (r * 2 / 0.93) * Math.min(0.72, (ryRatio || 0.62) * 0.85) * (_o.squash || 1);
+    const w = r * 2 / 0.744 * (_o.scaleX || 1), h = (r * 2 / 0.744) // SKILL_NO_CLIP_V1 * Math.min(0.72, (ryRatio || 0.62) * 0.85) * (_o.squash || 1);
     // EFFECT_GROUND_V1: y는 중심이 아니라 바닥점이다. 프레임별 그림 아래쪽
     // (bbox 0.70/0.85/0.96/0.89)을 바닥점에 맞춰 먼지가 땅에서 퍼지게 한다
     const _bottom = [0.70, 0.85, 0.96, 0.89][fi];
@@ -10065,7 +10192,7 @@ function drawDotMotif(motif, x, y, s, angle, frame, fxIdx, flipY, aspectX = 1, a
     const _frames = _is300 ? SKILL300_FRAMES : SKILL122_FRAMES; // SKILL_SHARP_V1
     fr = Math.min(_frames - 1, Math.floor(fr * _frames / 24));
     const cw = im.naturalWidth / _frames, ch = im.naturalHeight / (_is300 ? 100 : 122); // SKILL_300_V1
-    const w = s * 2.6404 * aspectX, h = s * 2.6404 * (ch / cw) * aspectY; // 셀 144px(미리보기 36px)·피크 모티프 최대 72px(여백 36px), 모티프 실제 크기는 기존과 동일
+    const w = s * 3.3005 * aspectX, h = s * 3.3005 * (ch / cw) * aspectY; // SKILL_NO_CLIP_V1 칸 1.25배(둘레 투명 여백), 그림 실제 크기는 기존과 동일
     ctx.save(); ctx.translate(x, y); if (angle) ctx.rotate(angle); if (flipY) ctx.scale(1, -1);
     ctx.imageSmoothingEnabled = false; // SKILL_SHARP_V1 도트 그림은 보간하면 뭉개진다
     if (ctx.globalAlpha >= 0.99) {
@@ -10662,6 +10789,116 @@ function drawLightningLearned(e, t, hitT, post) {
 }
 
 
+
+// SKILL_TRAJECTORY_PILOT_V1 대표 12개 궤적형 시범: 문양 그림이 아니라 움직임의 궤적.
+// 베기=초승달, 투사체=길쭉+꼬리, 빔=가로 직선, 낙하=세로 기둥, 장판=바닥 타원, 힐=발밑 링.
+// 그림 자체가 형태를 말하므로 형태표 비율로 다시 찌그러뜨리지 않고, 파편·잔상 레이어도 얹지 않는다.
+const SKILL_TRAJECTORY_PILOT = {
+    power_strike: 'slash', skill300_000: 'spin', stone_throw: 'projectile',
+    skill300_091: 'projectile', skill300_007: 'rain', skill300_025: 'heal',
+    archer_pierce: 'arrow', skill300_076: 'beam', skill300_240: 'drop',
+    bishop_sanctuary: 'wave', thief_ambush: 'shadow', third_대현자_1: 'chain'
+};
+function skillTrajectoryPilotAudit() { return skillTrajectoryAudit(); }
+// SKILL_TRAJECTORY_ALL_V1 시범 12개 궤적형을 스킬 422개 전부에 적용한다.
+// 형태(form)를 궤적 종류로 바꿔 기존 시범 앵커·잔상·레이어 억제를 전부 공유한다.
+// 시범 12개는 궤적형으로 새로 그린 그림이라 비율 1:1, 나머지는 전용 그림에
+// 형태표 실루엣(베기 길게/화살 얇게/낙하 세로/장판 넓게)을 입혀 궤적으로 읽히게 한다.
+const SKILL_TRAJECTORY_PILOT_ORIGINAL = new Set(Object.keys(SKILL_TRAJECTORY_PILOT));
+const SKILL_TRAJECTORY_FORM_MAP = { slash:'slash', spin:'spin', dash:'shadow', shadow:'shadow',
+    arrow:'arrow', bolt:'projectile', rain:'rain', drop:'drop', chain:'chain', ground:'ground',
+    wave:'wave', vortex:'spin', heal:'heal', guard:'guard', beam:'beam' };
+try { Object.values(JOB_SKILLS).flat().forEach(sk => {
+    if (!SKILL_TRAJECTORY_PILOT[sk.id])
+        SKILL_TRAJECTORY_PILOT[sk.id] = SKILL_TRAJECTORY_FORM_MAP[skillFxFormOf(sk)] || 'wave';
+}); } catch (e) {}
+function skillTrajectoryAudit() {
+    const ids = Object.keys(SKILL_TRAJECTORY_PILOT);
+    const byForm = {}; ids.forEach(id => { const f = SKILL_TRAJECTORY_PILOT[id]; byForm[f] = (byForm[f] || 0) + 1; });
+    return { total: ids.length, original: SKILL_TRAJECTORY_PILOT_ORIGINAL.size, byForm,
+        names: ids.map(id => (SKILL_DEF_BY_ID[id] || {}).name || id) };
+}
+
+
+let SKILL_WRAP_FRONT=false; // SKILL_WRAP_BODY_V1 false=몸 뒤, true=몸 앞
+const STATUS_BODY_SRC = __TW_ASSETS[149]; // STATUS_BODY_V1 상태이상 전용 스프라이트 5행x4프레임
+const STATUS_BODY_IMG = (() => { const im = new Image(); im.src = STATUS_BODY_SRC; return im; })();
+function drawStatusSprite(row, x, y, w, alpha, frame) { // STATUS_BODY_V1 몸에 붙는 스프라이트 한 장
+    const im = STATUS_BODY_IMG;
+    if (!im || !im.complete || !im.naturalWidth) return;
+    const cw = im.naturalWidth / 4, ch = im.naturalHeight / 5;
+    const fr = ((frame % 4) + 4) % 4;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, fr * cw, row * ch, cw, ch, x - w / 2, y - w / 2, w, w);
+    ctx.restore();
+}
+function drawStatusBody(ent, x, y, size) { // STATUS_BODY_V1 바닥에서 올라오지 않고 몸에 붙어 지속시간 끝까지 남는다
+    if (!ent) return;
+    const fr = Math.floor(game.frame / 7) % 4;
+    const ph = (ent.seed || ent.id || 1) * 1.37;
+    if (ent.freezeTimer > 0) { // 빙결: 몸에 서리·얼음 결정이 붙는다
+        const melt = ent.freezeTimer < 24 ? 0.45 + 0.55 * (ent.freezeTimer / 24) : 1;
+        drawStatusSprite(0, x, y - 22 * size, 48 * size, 0.96 * melt, fr);
+    }
+    if (ent.burnTimer > 0) { // 화상: 몸에 불꽃이 붙어 일렁인다
+        const fl = 1 + Math.sin(game.frame * 0.45 + ph) * 0.06;
+        drawStatusSprite(1, x, y - 24 * size, 46 * size * fl, 0.96, fr);
+    }
+    if (ent.poisonTimer > 0) { // 중독: 몸에 독 방울이 붙어 있다
+        const pu = 1 + Math.sin(game.frame * 0.18 + ph) * 0.04;
+        drawStatusSprite(2, x, y - 26 * size, 42 * size * pu, 0.96, fr);
+    }
+    if (ent.shockTimer > 0) { // 감전: 몸에 번개가 붙어 지직거린다
+        const on = (game.frame % 6) < 4 ? 0.98 : 0.55;
+        drawStatusSprite(4, x, y - 28 * size, 44 * size, on, Math.floor(game.frame / 3) % 4);
+    }
+    if (ent.stunTimer > 0) { // 기절: 머리 둘레 별이 돈다
+        drawStatusSprite(3, x, y - 50 * size, 38 * size, 0.98, Math.floor(game.frame / 6) % 4);
+    }
+}
+function drawFreezeFrost(ent, x, y, size) { if (ent && ent.freezeTimer > 0) drawStatusBody(ent, x, y, size); } // STATUS_BODY_V1
+function drawSkillWrapOne(motif, cx, cy, rx, angle, progress, seed, color, frame, fxIdx, alpha, shell) { // SKILL_WRAP_ONE_V1 SKILL_LEARNED_APPLY_V1 SKILL_MMORPG_APPLY_V1 SKILL_MMORPG_DESIGN_V1
+    ctx.save();
+    ctx.beginPath();
+    if (SKILL_WRAP_FRONT) ctx.rect(cx - rx * 2.6, cy, rx * 5.2, rx * 2.6);
+    else ctx.rect(cx - rx * 2.6, cy - rx * 2.6, rx * 5.2, rx * 2.6);
+    ctx.clip();
+    if (shell) {
+        ctx.globalAlpha = alpha * 0.26;
+        drawCodeMotifGlyph(motif, cx, cy, rx * 2, angle, progress, seed, color, frame, fxIdx, false, 1, 0.82);
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 1.50, rx * 0.94, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, rx * 1.13, rx * 0.63, 0, 0, Math.PI * 2, true);
+        ctx.clip('evenodd');
+        ctx.globalAlpha = alpha;
+        drawCodeMotifGlyph(motif, cx, cy, rx * 2, angle, progress, seed, color, frame, fxIdx, false, 1, 0.82);
+        ctx.restore();
+    } else {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 2.50, rx * 1.02, 0, 0, Math.PI * 2);ctx.ellipse(cx, cy, rx * 1.18, rx * 0.52, 0, 0, Math.PI * 2, true);ctx.clip('evenodd');
+        ctx.globalAlpha = alpha;
+        drawCodeMotifGlyph(motif, cx, cy, rx * 2, angle, progress, seed, color, frame, fxIdx, false, 1, 0.42);
+        ctx.restore();
+    }
+    const _ha = seed * 1.7 + progress * Math.PI * 3;
+    const _hx = cx + Math.cos(_ha) * rx * (shell ? 1.32 : 2.02);
+    const _hy = cy + Math.sin(_ha) * rx * (shell ? 0.78 : 0.80);
+    ctx.globalAlpha = alpha;
+    drawCodeMotifGlyph(motif, _hx, _hy, rx * 0.46, _ha, progress, seed, color, frame, fxIdx, false, 1, 0.8);ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha * 0.35;
+    drawCodeMotifGlyph(motif, _hx, _hy, rx * .3, _ha, progress, seed, '#ffffff', 12, fxIdx, false, 1, 0.8);
+    for (let _ti = 1; _ti <= 2; _ti++) { /*SKILL_POLISH_DETAIL_V1*/
+        const _ta = _ha - _ti * 0.62;
+        ctx.globalAlpha = alpha * (0.42 - _ti * 0.16);
+        drawCodeMotifGlyph(motif, cx + Math.cos(_ta) * rx * (shell ? 1.32 : 2.02), cy + Math.sin(_ta) * rx * (shell ? 0.78 : 0.80), rx * (0.40 - _ti * 0.09), _ta, progress, seed, color, frame, fxIdx, false, 1, 0.8);
+    }
+ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+}
 function drawCodeSkillEffect(e, progress, alpha) {
     // 시트 그대로: 스킬 그림 하나만 12프레임으로 재생한다. 추가 레이어는 없다.
     // 타격 순간 = 7번째 프레임(인덱스 6). 그 전 6장은 예비, 뒤 5장은 잔류로
@@ -10691,7 +10928,8 @@ function drawCodeSkillEffect(e, progress, alpha) {
         t = _elapsed <= hitT ? _elapsed
             : hitT + Math.min(1, (_elapsed - hitT) / (post + e._lingerExtra)) * post;
     }
-    if (motif === 'lightning' && drawLightningLearned(e, t, hitT, post)) return; // SKILL_RETRY_V1 번개 시트 학습 재생
+    if (motif === 'lightning' && !(e.skillId && SKILL_TRAJECTORY_PILOT[e.skillId] && (SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId) || ['chain','projectile','arrow','beam','slash','shadow'].includes(SKILL_TRAJECTORY_PILOT[e.skillId]))) // SKILL_TRAJECTORY_DIR_V4 연쇄 시범은 궤적 그림으로
+        && drawLightningLearned(e, t, hitT, post)) return; // SKILL_RETRY_V1 번개 시트 학습 재생
     // 프레임 애니메이션: 한 장을 오래 붙잡으면 정지 그림처럼 보인다.
     // 프레임 위치를 실수로 계산해 크기·투명도를 연속으로 바꾼다. 중간 프레임이
     // 아틀라스에 구워져 있어 다음 장을 겹쳐 그리지 않는다(겹침 잔상 없음). 7번째 시작 = 타격 순간.
@@ -10700,9 +10938,7 @@ function drawCodeSkillEffect(e, progress, alpha) {
     // 마지막 구간에 급히 커져 타격 순간 피크(7번째)가 터지고, 소멸 프레임(9~12)이
     // 타격 뒤 시간의 대부분(86%)을 차지하며 길게 부서져 사라진다. 균일 재생 아님.
     const _preU = t / Math.max(1, hitT);
-    const frameFloat = t < hitT // SKILL_REGEN_V1 24프레임: 모으기0~5 -> 조립/예비6~11 -> 피크12 -> 터짐13~14 -> 소멸15~23
-        ? (_preU < 0.5 ? (_preU / 0.5) * 5.999 : 6 + ((_preU - 0.5) / 0.5) * 5.999)
-        : 12 + (_postU < 0.10 ? (_postU / 0.10) * 2.999 : 3 + ((_postU - 0.10) / 0.90) * 8.999);
+    const frameFloat = t < hitT ? (_preU < 0.62 ? (_preU / 0.62) * 5.999 : 6 + Math.pow((_preU - 0.62) / 0.38, 1.6) * 5.999) : 12 + (_postU < 0.08 ? (_postU / 0.08) * 1.999 : 2 + ((_postU - 0.08) / 0.92) * 9.999); /*SKILL_NATURAL3_V1*/
     let frame = Math.floor(frameFloat);
     const frameFrac = frameFloat - frame;
     const nextFrame = frame < 11 ? frame + 1 : frame === 11 ? 11 : Math.min(23, frame + 1); // SKILL_REGEN_V1
@@ -10718,12 +10954,11 @@ function drawCodeSkillEffect(e, progress, alpha) {
     let x = e.x, y = e.y + yOff, angle = 0, flipY = false;
     let size = Math.max(52, Math.min(86, R * 0.44)); // 광역/임팩트: 실제 반경에 비례
     if (mode === 'projectile' || mode === 'chain' || mode === 'ground') {
-        const k = Math.min(1, t / hitT);
-        x = e.x + (e.tx - e.x) * k;
-        y = (e.y + yOff) + ((e.ty + tyOff) - (e.y + yOff)) * k;
+        const _ku = Math.min(1, t / Math.max(1, hitT));const _cf = Math.min(0.22, 4 / Math.max(1, hitT));const _chargeU = Math.min(1, _ku / _cf);const _travelU = Math.max(0, (_ku - _cf) / (1 - _cf));const k = _travelU * (1.08 - 0.08 * _travelU); // SKILL_LEARNED_APPLY_V1 차징 후 발사
+angle = Math.atan2((e.ty + tyOff) - (e.y + yOff), e.tx - e.x);const _wsx = e.x + Math.cos(angle) * 46, _wsy = e.y + yOff + Math.sin(angle) * 30;x = _wsx + (e.tx - _wsx) * k;y = _wsy + ((e.ty + tyOff) - _wsy) * k;
         angle = Math.atan2((e.ty + tyOff) - (e.y + yOff), e.tx - e.x);
         if (Math.cos(angle) < 0) flipY = true; // 왼쪽으로 쏠 때 그림이 뒤집히지 않게
-        size = t < hitT ? 46 : 60; // SKILL_CHANGE_V1 날아갈 땐 고정, 맞을 때 터진다
+        size = (42 + 20 * _chargeU) + 10 * Math.min(1, Math.max(0, (t - hitT * 0.75) / Math.max(1, hitT * 0.25 + post * 0.3))); // SKILL_LEARNED_APPLY_V1 // SKILL_NATURAL2_V1 연속 크기
     } else if (mode === 'drop') {
         const fall = Math.min(1, t / Math.max(1, hitT));
         // 머리 위 하늘에서 가속하며 떨어져 판정 순간 머리를 내리치고, 뒤에는 몸쪽으로 가라앉는다
@@ -10736,7 +10971,7 @@ function drawCodeSkillEffect(e, progress, alpha) {
         y = e.y + yOff + (e.dirY || 0) * _hl * 0.5;
         angle = Math.atan2(e.dirY || 0, e.dirX || 1);
         if (Math.cos(angle) < 0) flipY = true;
-        size = _hl / (2.6404 * 1.42); // 점유율은 아래 공통 보정에서
+        size = _hl / (3.3005 * 1.42); // SKILL_NO_CLIP_V1 // 점유율은 아래 공통 보정에서
     } else if (mode === 'around') {
         // 광역 그림은 캐릭터 중심에 그대로. 왼쪽을 볼 때만 좌우 반전
         if ((e.dirX || 0) < -0.2) { angle = Math.PI; flipY = true; }
@@ -10786,6 +11021,32 @@ function drawCodeSkillEffect(e, progress, alpha) {
         bright: _roleA.bright + (_roleB.bright - _roleA.bright) * frameFrac
     };
     const profile = skillVisualProfile(e.skillId);
+    // SKILL_NATURAL2_V1 연속 연출 곡선: 팝인 금지, 타격 순간 크기 점프 금지.
+    // 예비에서 자라 타격 틱에 피크(판정 크기)에 닿고 짧은 오버슈트 뒤 길게 가라앉는다.
+    const _natPre = t < hitT, _natU = _natPre ? t / Math.max(1, hitT) : _postU;
+    const _smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    // SKILL_VIVID_GROW_V1 효과에 따라: 반투명한 작은 크기에서 커지면서 선명해지고,
+    // 타격 순간 터진 뒤 길게 가라앉는다. 종류마다 자라는 속도와 터짐이 다르다.
+    const _growKind = mode === 'projectile' || mode === 'chain' || mode === 'ground' ? 'travel'
+        : mode === 'drop' || mode === 'rain' ? 'fall'
+        : mode === 'self' || e.fxType === 'heal' ? 'rise'
+        : mode === 'dash' ? 'dash' : 'burst';
+    const _growCfg = { // from: 시작 크기, a0: 시작 투명도, pop: 타격 터짐, ease: 자라는 곡선
+        travel: { from: 0.55, a0: 0.75, pop: 0.14 }, // 날아가며 또렷해지고 착탄에 터짐
+        fall: { from: 0.50, a0: 0.70, pop: 0.16 }, // 위에서 작게 맺혀 떨어지며 커지고 착탄에 터짐
+        rise: { from: 0.55, a0: 0.70, pop: 0.06 }, // 아래서 작게 올라오며 선명해짐 (터짐은 약하게)
+        dash: { from: 0.60, a0: 0.75, pop: 0.10 }, // 몸 앞 호가 쓸리며 커짐
+        burst: { from: 0.50, a0: 0.70, pop: 0.16 }  // 베기·광역·회전: 작게 모였다 타격에 확 터짐
+    }[_growKind];
+    const _growU = _natPre ? (_natU < 0.68 ? 0.18 * _smooth(_natU / 0.68) : 0.18 + 0.82 * Math.pow((_natU - 0.68) / 0.32, 1.7)) : 1;
+    const _natScale = _natPre ? _growCfg.from + (1 - _growCfg.from) * _growU : 1 + _growCfg.pop * Math.sin(Math.min(1, _postU * 4) * Math.PI) * (1 - _postU * 0.7) - 0.10 * _smooth(_postU);
+    const _natAlpha = _smooth(Math.min(1, t / 3)) * (_natPre ? _growCfg.a0 + (1 - _growCfg.a0) * _growU : 1 - .68 * _smooth(Math.max(0, (_postU - .62) / .38))); // SKILL_VIVID2_V1 SKILL_VIVID2B_V1
+    let _hash = 7; const _sid = String(e.skillId || motif);
+    for (let i = 0; i < _sid.length; i++) _hash = (_hash * 31 + _sid.charCodeAt(i)) >>> 0;
+    const _h1 = ((_hash >> 3) % 100) / 100, _h2 = ((_hash >> 9) % 100) / 100, _h3 = ((_hash >> 15) % 100) / 100;
+    const _natDir = _h3 < 0.5 ? 1 : -1;
+    role.scale = _natScale * 1.16;
+    role.alpha = Math.min(1, role.alpha * (0.90 + 0.10 * _natAlpha)); // SKILL_VIVID2_V1
     // SKILL_CHANGE_V1: 같은 그림이 크기만 커지지 않게 단계마다 형태를 바꾼다.
     // 투사체/지상/연쇄는 날아가는 동안 고정 크기 몸통+꼬리 잔상으로 가고,
     // 맞는 순간에만 피크 프레임으로 터진다. 낙하는 세로로 늘어난 채 떨어져
@@ -10795,8 +11056,8 @@ function drawCodeSkillEffect(e, progress, alpha) {
         const _pre = t < hitT, _u = _pre ? t / Math.max(1, hitT) : _postU;
         const _travel = mode === 'projectile' || mode === 'ground' || mode === 'chain';
         if (_travel && _pre) {
-            frame = 6 + (Math.floor(t / 2) % 6); // SKILL_REGEN_V1 날아가는 동안 조립~예비 6프레임 순환 (고정 그림 아님)
-            role.scale = 0.82 + Math.sin(t * 0.9 + seed) * 0.025; // 고정 크기
+            frame = 10; // SKILL_NATURAL2_V1 날아가는 동안 완성된 한 장 고정
+            role.scale = 0.94 + Math.sin(t * 0.9 + seed) * 0.02; // SKILL_NATURAL2_V1
             role.bright = 1.05;
             _chgAX = mode === 'ground' ? 1.05 : 1.30; // 진행 방향으로 길게 늘어남
             _chgAY = mode === 'ground' ? 0.96 : 0.80;
@@ -10809,13 +11070,13 @@ function drawCodeSkillEffect(e, progress, alpha) {
             _chgAX = 1.24 - 0.24 * _b; _chgAY = 0.78 + 0.22 * _b;
             if (!/arrow|scope|spear|stone/.test(motif)) _chgDY = -_postU * 12; // 파편은 위로
         } else if (mode === 'drop' && _pre) {
-            frame = 8 + (Math.floor(t / 3) % 4); role.scale = 0.95; _chgAX = 0.88; _chgAY = 1.20; // SKILL_REGEN_V1 떨어지며 프레임 순환
+            frame = 10; _chgAX = 0.88; _chgAY = 1.20; // SKILL_NATURAL2_V1 떨어지는 동안 완성된 한 장
         } else if (mode === 'drop') {
             const _b = Math.min(1, _postU * 4); // 착탄 순간 납작하게 퍼짐
             _chgAX = 1.26 - 0.26 * _b; _chgAY = 0.74 + 0.26 * _b;
         } else if (_pre) {
             // SKILL_REGEN_V1 예고 프레임은 frameFloat(0~11) 그대로: 파편 모으기 -> 조립 -> 들어올림
-            role.scale = 0.90 + _u * 0.08; // 예고 구간은 거의 안 커진다 (크기만 커지는 그림 방지)
+            // SKILL_NATURAL2_V1 예고 스케일은 연속 곡선이 맡는다
             if (e.fxType === 'slash' || /whirl|dance|fan|scythe/.test(motif)) _chgRot = (_u - 0.72) * 1.5;
             else if (/void|chaos|element|nova|arcane/.test(motif)) _chgRot = _u * 1.2;
             _chgAX = 1.12 - 0.12 * _u; _chgAY = 0.86 + 0.14 * _u; // 눌렸다 바로 섬
@@ -10833,6 +11094,8 @@ function drawCodeSkillEffect(e, progress, alpha) {
     // 광역은 바닥에 넓게, 버프·힐은 발밑에 낮게. 전부 같은 기둥 모양으로 만들지 않는다.
     // SKILL_FX_REDESIGN_V1: 형태별 실루엣 (베기 길게 / 화살 얇게 / 낙하 세로 / 범위 바닥)
     const _design = (e.skillId && SKILL_DEF_BY_ID[e.skillId]) ? skillFxDesign(SKILL_DEF_BY_ID[e.skillId]) : null;
+    const _pilot = !!(e.skillId && SKILL_TRAJECTORY_PILOT[e.skillId]); // SKILL_TRAJECTORY_PILOT_V1
+    const _pilotForm = _pilot ? SKILL_TRAJECTORY_PILOT[e.skillId] : null; // SKILL_TRAJECTORY_HEIGHT_V3
     const _form = _design ? _design.form : null;
     const _fp = _design ? _design.profile : null;
     let aspectX = 1, aspectY = 1;
@@ -10852,17 +11115,18 @@ function drawCodeSkillEffect(e, progress, alpha) {
         angle = e.angle; flipY = Math.cos(angle) < 0;
     }
     aspectX *= _chgAX; aspectY *= _chgAY; // SKILL_CHANGE_V1 단계별 형태 변화
+    if (_pilot && SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId)) { aspectX = 1; aspectY = 1; } // SKILL_TRAJECTORY_ALL_V1
     // 종류별 움직임: 중심은 고정하고 회전·솟음·확장으로 움직인다 (좌우 흔들림 없음)
     const _pulse = Math.sin(progress * Math.PI);
     if (/whirl|dance|fan/i.test(motif) || (e.fxType === 'slash' && mode === 'around'))
-        angle += (progress - 0.5) * 0.95; // 회전·베기는 휘두르는 방향으로 돈다
+        angle += (_natDir * (_smooth(_natPre ? _natU : 1) - 0.72)) * 0.95; // SKILL_NATURAL2_V1 타격에서 휘두름 완성
     else if (mode === 'around' || mode === 'rain' || mode === 'impact')
-        angle += Math.sin(progress * Math.PI * 2 + seed) * 0.07; // 광역은 살짝 숨쉬듯
+        angle += 0; // 광역은 살짝 숨쉬듯
     if (e.fxType === 'heal' || mode === 'self') y -= _pulse * 4; // EFFECT_GROUND_V1 살짝만 떠오른다
     // SKILL_FX_REDESIGN_V1: 베기·그림자·돌진은 공격 방향을 축으로 휘두르고,
     // 힐·빛은 위로 떠오르며, 날아가는 형태는 잔상 수를 형태표대로 준다.
     if (_fp && _fp.sweep && (mode === 'around' || mode === 'melee' || mode === 'hit' || mode === 'dash' || mode === 'impact'))
-        angle += (progress - 0.5) * _fp.sweep;
+        angle += _natDir * (_smooth(_natPre ? _natU : 1) - 0.72) * _fp.sweep; // SKILL_NATURAL2_V1
     if (t >= hitT) angle += e._rotVar || 0; // LEARN15_V1 착탄 뒤에만 회전 변주 (날아가는 방향은 안 틀어짐)
     if (_fp && _fp.rise) y -= _pulse * _fp.rise;
     if (_fp && (mode === 'projectile' || mode === 'chain' || mode === 'ground' || mode === 'dash'))
@@ -10874,15 +11138,16 @@ function drawCodeSkillEffect(e, progress, alpha) {
         // 피크에서 실제로 칠해진 폭이 판정 지름 2*_areaR과 같아지게 한다.
         // 부채꼴은 지름 1.24R로 줄이고 중심을 앞쪽 0.38R 옮겨 앞끝=R, 뒷쪽 새지 않음.
         const _occ = skillSpriteOccupancy(fxIdx);
-        size = ((e.hitShape === 'fan' ? 1.24 : 2) * _areaR) / (2.6404 * aspectX * _occ);
+        size = ((e.hitShape === 'fan' ? 1.24 : 2) * _areaR) / (3.3005 * aspectX * _occ); // SKILL_NO_CLIP_V1
         y = e.y + 4; // 판정 원 중심에 그림 중심을 맞춘다 (낙하는 떨어지는 높이를 유지)
     } else if (mode === 'dash' && e.hitLength) {
-        size = e.hitLength / (2.6404 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_RANGE_AUTO_V1
+        size = e.hitLength / (3.3005 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_NO_CLIP_V1 // SKILL_RANGE_AUTO_V1
     } else if (mode === 'drop') {
-        size = (2 * 84) / (2.6404 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_RANGE_AUTO_V1 낙하 그림 폭=판정 지름 168
+        size = (2 * 84) / (3.3005 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_NO_CLIP_V1 // SKILL_RANGE_AUTO_V1 낙하 그림 폭=판정 지름 168
     } else {
-        size = Math.max(30, Math.min(140, size * profile.scale * role.scale * (0.97 + frameFrac * 0.06))); // 단일/투사체: 차수x범위x위력
+        size=Math.max(30,Math.min([96,104,118,150][profile.tier]||118,size*profile.scale*role.scale*(profile.tier>=3?1.08:profile.tier===2? .96:.88))); // SKILL_CLEAN_V1 위계
     }
+    if (_areaR > 0 || mode === 'dash' || mode === 'drop') size *= _natScale; // SKILL_NATURAL2_V1 판정 크기에 자라서 도달
     // EFFECT_GROUND_V1: 그림 아래쪽(피크 프레임 bbox 약 0.722셀 = 중심+0.586*size)을
     // 발밑에 맞춘다. 몸통 중심에 맞추면 광역 그림이 발밑 한참 아래로 처져 떠 보였다.
     {
@@ -10906,6 +11171,7 @@ function drawCodeSkillEffect(e, progress, alpha) {
         if (_groundY !== null) {
             if (mode !== 'projectile' && mode !== 'chain' && mode !== 'drop')
                 y = _groundY + 4 - _motifBottom;
+            if (_pilot && !['rain', 'drop', 'wave'].includes(_pilotForm)) _shadowK = 0; // SKILL_TRAJECTORY_HEIGHT_V3
             if (_shadowK > 0) {
                 const _srx = Math.max(16, Math.min(150, size * 0.466 * aspectX)) * _shadowK;
                 ctx.save();
@@ -10922,16 +11188,11 @@ function drawCodeSkillEffect(e, progress, alpha) {
         x += Math.cos(e.hitAngle || 0) * _areaR * 0.38;
         y += Math.sin(e.hitAngle || 0) * _areaR * 0.38;
     }
-    if (mode === 'drop') {
-        const _fall = Math.min(1, t / Math.max(1, hitT));
-        ctx.save();
-        // 착탄 지점 그림자: 떨어질수록 진해지고 커져서 어디에 떨어지는지 보인다
-        ctx.globalAlpha = 0.16 + _fall * 0.26;
+    if(mode==="drop"&&!SKILL_WRAP_FRONT){const _fall=Math.min(1,t/Math.max(1,hitT));ctx.save();ctx.globalAlpha = 0.16 + _fall * 0.26;
         ctx.fillStyle = '#1f2937';
         ctx.beginPath();
-        ctx.ellipse(e.x, e.y + 16, 18 + _fall * 30, 6 + _fall * 9, 0, 0, Math.PI * 2);
-        ctx.fill();
-        if (/hammer|cross|scale|scroll|chain|pillar|angel/.test(motif)) {
+        ctx.ellipse(e.x,e.y+16,16+68*_fall,5+22*_fall,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=0.20+_fall*0.45;ctx.strokeStyle='#ef4444';ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y+14,84,0,Math.PI*2);ctx.stroke(); // SKILL_BOSS_TELEGRAPH_V1 착탄 판정 원
+if (/hammer|cross|scale|scroll|chain|pillar|angel/.test(motif)) {
             // 생츄어리처럼 하늘에서 빛기둥이 함께 내려와 착탄 순간 가장 밝다
             const _beamA = t < hitT ? 0.10 + _fall * 0.22 : Math.max(0, 0.42 - (t - hitT) * 0.03);
             if (_beamA > 0.01) {
@@ -10955,13 +11216,110 @@ function drawCodeSkillEffect(e, progress, alpha) {
         ctx.restore();
     }
     _trailAng = angle; x += _chgDX; y += _chgDY; angle += _chgRot; // SKILL_CHANGE_V1
+    // SKILL_NATURAL2_V1 원소 움직임 서명 + 스킬별 변주 + 공격 패턴 안무
+    {
+        // SKILL_CLEAN_V1 해시 비율 변주 제거
+        // SKILL_CLEAN_V1 해시 크기 변주 제거
+        const _m = motif;
+        if (/fire|ember|flame|lava|sun|phoenix/.test(_m)) { y -= (_natPre ? 0 : _postU) * 10; } // SKILL_CLEAN_V1
+        else if (/ice|frost|snow|crystal/.test(_m)) { y += (_natPre ? 0 : _postU) * 7; }
+        else if (/lightning|thunder|storm/.test(_m)) { /* SKILL_CLEAN_V1 흔들림 제거 */ }
+        else if (/poison|venom|acid/.test(_m)) { y += (_natPre ? 0 : _postU) * 12; aspectY *= 1 + (_natPre ? 0 : _postU) * 0.18; }
+        else if (/wind|gale|feather|hawk/.test(_m)) { x += Math.cos(angle) * _natU * 16; y += Math.sin(angle) * _natU * 16 - Math.sin(_natU * Math.PI) * 8; }
+        else if (/holy|light|angel|garden|moon|bell|cross/.test(_m)) { y -= (_natPre ? 0 : _postU) * 18; }
+        else if (/shadow|void|dark|phantom|ghost/.test(_m)) { y += (_natPre ? 0 : _postU) * 5; _chgTrail = Math.max(_chgTrail, 3); }
+        else if (/blood/.test(_m)) { size *= 1 + Math.sin(Math.min(1, _natU * 2) * Math.PI) * 0.10; }
+        else if (/quake|earth|stone|rock/.test(_m)) { if (!_natPre && _postU < 0.18) { x += Math.sin(t * 9) * 2.2; y += Math.cos(t * 11) * 1.6; } }
+        else if (/wave|water|tide|sea/.test(_m)) { aspectX *= 1 + (_natPre ? 0 : _postU) * 0.20; aspectY *= 1 - (_natPre ? 0 : _postU) * 0.14; }
+        let _patId = '';
+        try { const _skd = SKILL_DEF_BY_ID[e.skillId]; if (_skd) _patId = skillPatternOf(_skd, skillTimelineKind(_skd)).id; } catch (err) {}
+        e._natPat = _patId;
+        if (/orbit|vortex/.test(_patId) || _form === 'vortex') angle += _natDir * t * 0.16;
+        else if (/omniWaves|forwardWave|coneWave|counterWave/.test(_patId)) size *= 0.82 + 0.30 * _smooth(_natU);
+        else if (/dynamicChain|crossLink/.test(_patId)) { const _zig = Math.sin(t * 1.4 + seed) * 14 * (1 - _natU); x += -Math.sin(angle) * _zig; y += Math.cos(angle) * _zig; }
+        else if (/pursuit/.test(_patId) || _form === 'ground') y -= Math.abs(Math.sin(t * 0.85 + seed)) * 9;
+        else if (/healPulses/.test(_patId) || _form === 'heal') size *= 1 + Math.sin(t * 0.55) * 0.07;
+        else if (/lingering/.test(_patId)) y += 6;
+        else if (/sweepBeam/.test(_patId)) angle += _natDir * (_smooth(_natU) - 0.5) * 1.1;
+        if ((mode === 'around' && _form === 'slash') || mode === 'melee') {
+            x += Math.cos(angle) * size * 0.20; y += Math.sin(angle) * size * 0.20;
+        }
+    }
+    if (_pilot) { // SKILL_TRAJECTORY_DIR_V4 궤적 방향·높이 최종 앵커 (다른 게임 설계)
+        // 그림 원본은 동쪽을 향하고 머리(접촉점)가 오른쪽 끝이다. 적 방향으로 그대로 회전시킨다.
+        // 앞단 스윕/변주/패턴 회전은 방향을 틀므로 시범은 여기서 각도·위치를 다시 정한다.
+        // 캐릭터 원점 기준: 발밑 +22, 가슴 -42, 머리 -89. 북쪽은 머리 위, 남쪽은 몸 앞 아래로 간다.
+        flipY = false;
+        const _dir = (e.angle !== undefined && e.angle !== null) ? e.angle
+            : (e.hitAngle !== undefined && e.hitAngle !== null) ? e.hitAngle : angle;
+        var _arcGhosts = null; // SKILL_TRAJECTORY_ARC_V5 무기 지나간 자리 잔상
+        var _wrapOrbit = null, _wrapMainFront = null, _convergeWave = false; // SKILL_BOSS_TELEGRAPH_V1 // SKILL_WRAP_BODY_V1 몸 휘감기 궤도 / 본체 앞뒤
+        if (_pilotForm === 'slash' || _pilotForm === 'shadow') {
+            // SKILL_TRAJECTORY_ARC_V5: 궤적은 도장이 아니라 무기 끝이 지나간 호다.
+            // 가슴 피벗 둘레를 스윕하고, 타격 틱에 둥근(볼록한) 쪽이 몬스터를 향한다.
+            const _isSlash = _pilotForm === 'slash';
+            const _swing = _isSlash ? 1.05 : 0.72; // 휘두름 반각
+            let _off;
+            if (_natPre) { // 예비 끝 65% 구간에서 휘두른다 (몸 자세가 먼저 읽힌다)
+                const _su = _smooth(Math.max(0, Math.min(1, (t - (hitT - 5)) / 5)));
+                _off = -_swing * (1 - _su);
+            } else if (hitT <= 0) {
+                // SKILL_TRAJECTORY_ARC_V6: 타격 틱에 생성되는 이펙트는 앞 30%가 휘두름이다.
+                // 초승달 프레임(6~9)으로 호를 그리고 몬스터 방향을 지날 때 피크(10~11),
+                // 그 뒤 폭발(12~14)·잔향으로 이어진다. 안 그러면 초승달이 아예 안 보인다.
+                const _su = _smooth(Math.min(1, _postU / 0.14));_off = -0.28 * (1 - _su) + (_isSlash ? 0.55 : 0.42) * _smooth(Math.max(0, Math.min(1, (_postU - 0.14) / 0.30)));frame = _postU < 0.10 ? 11 : _postU < 0.30 ? 13 : _postU < 0.60 ? 16 : 20; // SKILL_TRAJECTORY_ARC_V8 폭발 대신 잔향
+            } else { // 타격 뒤 몬스터 방향을 지나쳐 가라앉는다
+                _off = (_isSlash ? 0.55 : 0.42) * _smooth(Math.min(1, _postU * 2.2));
+            }
+            const _rad = _isSlash ? Math.max(58, Math.min(150, (e.areaRadius || e.radius || 110) * 0.52)) : Math.max(54, Math.min(110, (e.radius || 110) * 0.46)); // SKILL_NOT_COVER_V1 몸에서 떨어진 호
+            const _px = e.x, _py = e.y - 42; // 가슴 피벗 (무기 쥔 손 높이)
+            const _posAt = (off) => [_px + Math.cos(_dir + off) * _rad,
+                _py + Math.sin(_dir + off) * _rad * 0.82]; // 2.5D 타원 호
+            [x, y] = _posAt(_off);
+            if (!_isSlash) { x += Math.cos(_dir) * _pulse * 20; y += Math.sin(_dir) * _pulse * 16; } // 그림자 돌진
+            // 베기 원본 초승달은 볼록한 쪽이 캐릭터 쪽이라 거울로 뒤집어 몬스터를 향하게 한다
+            // (angle+PI & flipY = 좌우 거울 후 회전). 그림자 원본은 볼록 동쪽이라 그대로.
+                        const _origSlash = _isSlash && SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId); // SKILL_TRAJECTORY_ALL_V1
+            angle = _dir + _off + (_origSlash ? Math.PI : 0);
+            flipY = _origSlash;
+            size *= _origSlash ? 0.60 : 0.76; // SKILL_NOT_COVER_V1
+            // 무기 지나간 자리에 잔상: 스윕 뒤쪽 호 위에 같은 그림을 옅게 남긴다
+            _wrapMainFront=Math.sin(_dir+_off)>0;aspectX=_isSlash?1.16:1.1;aspectY=_isSlash?.84:.9;_arcGhosts=[-.2,-.4].map((d,i)=>{const _gp=_posAt(_off+d);return{x:_gp[0],y:_gp[1],angle:_dir+_off+d+(_origSlash?Math.PI:0),alpha:i?.18:.34,scale:i?.86:.95,front:Math.sin(_dir+_off+d)>0}}); // SKILL_WRAP_ONE_V1 호 한 개만 몸 둘레를 돈다, 잔상 없음
+        } else if (_pilotForm === 'spin') {
+            // SKILL_TRAJECTORY_ARC_V5: 허리 타원 링이 몸 회전과 같이 돈다 (고정 도장 아님)
+            angle = 0; x = e.x; y = e.y - 34; aspectY = 0.55; size *= SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId) ? 0.60 : 0.48; // SKILL_NOT_COVER_V1
+            if (hitT <= 0 && _postU < 0.62) frame = _postU < 0.42 ? 10 : 12; // SKILL_TRAJECTORY_ARC_V6 링 프레임 유지
+            _wrapOrbit={cx:e.x,cy:e.y-34,rx:Math.max(42,Math.min(92,(_areaR||e.radius||120)/(3.5205*skillSpriteOccupancy(fxIdx)))),piece:Math.max(34,size*.42),speed:.3,n:4}; // SKILL_WRAP_BODY_V1 허리 궤도
+                } else if (_pilotForm === 'projectile' || _pilotForm === 'arrow'
+                || _pilotForm === 'beam' || _pilotForm === 'chain' || _pilotForm === 'ground') { // SKILL_TRAJECTORY_ALL_V1
+            // 가슴 높이에서 출발해 적 가슴 높이에 닿는 직선 궤적. 머리=접촉점.
+            if (e.tx !== undefined && e.ty !== undefined && (mode === 'projectile' || mode === 'chain' || mode === 'ground')) {
+                const _ku2 = Math.min(1, t / Math.max(1, hitT));const _cf2 = Math.min(0.22, 4 / Math.max(1, hitT));const _chargeU2 = Math.min(1, _ku2 / _cf2);const _travelU2 = Math.max(0, (_ku2 - _cf2) / (1 - _cf2));const _k2 = _travelU2 * (1.08 - 0.08 * _travelU2);size *= 0.62 + 0.38 * _smooth(_chargeU2); // SKILL_LEARNED_APPLY_V1 무기 끝 차징
+                                angle = Math.atan2(e.ty - e.y, e.tx - e.x);
+                const _sx = e.x + Math.cos(angle) * 46, _sy = _pilotForm === 'ground' ? e.y + 2 : e.y - 44 + Math.sin(angle) * 34; // SKILL_NOT_COVER_V1 무기 끝에서 출발
+                x = _sx + (e.tx - _sx) * _k2 - Math.cos(angle) * size * 0.40;
+                y = _pilotForm === 'ground'
+                    ? _sy + ((e.ty + 2) - _sy) * _k2 - Math.sin(angle) * size * 0.40
+                    : _sy + ((e.ty - 40) - _sy) * _k2 - Math.sin(angle) * size * 0.40;
+            } else { // 적 자리에서 터지는 화살/빔: 적 가슴 높이, 궤적은 시전자 쪽으로 뻗는다
+                angle = _dir;
+                x = e.x - Math.cos(_dir) * size * 0.40;
+                y = e.y - 42 - Math.sin(_dir) * size * 0.40;
+            }
+            size*=.92;aspectX=_pilotForm==="ground"?1.15:1.22;aspectY=_pilotForm==="ground"?.62:.8;if(_natPre)_arcGhosts=[22,44].map((back,i)=>({x:x-Math.cos(angle)*back,y:y-Math.sin(angle)*back,angle,alpha:i?.18:.34,scale:i?.82:.92}));_wrapMainFront=Math.sin(angle)>.35;}else if (_pilotForm === 'guard') { // SKILL_TRAJECTORY_ALL_V1 방패는 몸 앞 가슴 높이
+            angle = 0; flipY = Math.cos(_dir) < 0;
+            x = e.x + Math.cos(_dir) * 58; y = e.y - 42 + Math.sin(_dir) * 44; size = Math.min(size, 50); // SKILL_NOT_COVER_V1
+            _wrapMainFront = null; _wrapOrbit = { cx: e.x, cy: e.y - 38, rx: 68 * [0.88, 0.95, 1.03, 1.15][profile.tier], piece: 34, speed: 0.10, n: 1, shell: true };} else if (_pilotForm === 'heal') { // 발밑 링에서 빛이 몸 위로 오른다
+            angle = 0; x = e.x; y = e.y - 18 - _pulse * 26; aspectY = 1.0; size *= 0.68; // SKILL_NOT_COVER_V1
+            _wrapOrbit={cx:e.x,cy:e.y-32-_pulse*14,rx:54*[.88,.95,1.03,1.15][profile.tier],piece:Math.max(30,size*.4),speed:.22,n:4}; // SKILL_WRAP_BODY_V1
+        } else if(_pilotForm==="rain"){_wrapMainFront=false;size*=.5;aspectY=.38;y=e.y+10}else if(_pilotForm==="drop"){_wrapMainFront=!game.player||e.y>=game.player.y-6}else if(_pilotForm==="wave"){angle=0;x=e.x;y=e.y+4;_convergeWave=/wave|water|tide|sea/.test(motif)||/해일|파도|물결|조수|파랑/.test((SKILL_DEF_BY_ID[e.skillId]||{}).name||'');const _wExp=_natPre?.42+.58*_growU:1+.1*_smooth(_postU);_wrapOrbit={cx:e.x,cy:e.y+14,rx:Math.max(40,Math.min(96,(_areaR||e.radius||126)/(3.5205*skillSpriteOccupancy(fxIdx))))*_wExp,piece:40,speed:.26,n:4}}}
     ctx.save();
     // 성능: 스킬마다 ctx.filter를 걸면 오프스크린 렌더가 생겨 버벅인다. 밝기는 알파로 대신한다
-    const _baseAlpha = Math.min(1, fade * role.alpha * profile.alpha * profile.bright * role.bright);
-    const _canBlend = frameBlend > 0 && nextFrame !== frame &&
+    const _baseAlpha = Math.min(1, fade * role.alpha * profile.alpha * profile.bright * role.bright * (0.42 + 0.58 * _natAlpha)); // SKILL_VIVID2_V1
+    const _peakW=_pilotForm==='wave'||_pilotForm==='spin'?1.3:_pilotForm==='heal'||_pilotForm==='guard'?1.6:0.9;const _peak=Math.abs(t-hitT)<=_peakW; /*SKILL_POLISH_DETAIL_V1*/const _pilotAlpha=_peak?1:(_pilot?Math.min(1,fade * (0.34 + 0.66 * _natAlpha)):_baseAlpha);const _canBlend = frameBlend > 0 && nextFrame !== frame &&
         SKILL_SPRITE_IMG.complete && SKILL_SPRITE_IMG.naturalWidth;
-    ctx.globalAlpha = _baseAlpha;
-    if (_chgTrail) { // SKILL_CHANGE_V1 날아가는 몸통 뒤 꼬리 잔상 (커지는 그림 아님)
+    ctx.globalAlpha = _pilotAlpha; // SKILL_TRAJECTORY_DIR_V4
+    if (_chgTrail && !_pilot) { // SKILL_CHANGE_V1 SKILL_TRAJECTORY_PILOT_V1 날아가는 몸통 뒤 꼬리 잔상 (커지는 그림 아님)
         const _vx = Math.cos(_trailAng), _vy = Math.sin(_trailAng);
         for (let _i = _chgTrail; _i >= 1; _i--) {
             ctx.globalAlpha = _baseAlpha * (0.30 / _i);
@@ -10970,24 +11328,58 @@ function drawCodeSkillEffect(e, progress, alpha) {
         }
         ctx.globalAlpha = _baseAlpha;
     }
-    drawCodeMotifGlyph(motif, x, y, size, angle, progress, seed, color, frame, fxIdx, flipY, aspectX, aspectY);
-    if (_canBlend) {
+    const _drawMain = !(typeof _wrapOrbit !== 'undefined' && _wrapOrbit) && (!_pilot || (typeof _wrapMainFront === 'undefined' || _wrapMainFront === null
+        ? !SKILL_WRAP_FRONT : SKILL_WRAP_FRONT === _wrapMainFront)); // SKILL_WRAP_ONE_V1
+    if (typeof _arcGhosts !== 'undefined' && _arcGhosts) {
+        for (const _g of _arcGhosts) {
+            if (_g.front !== undefined && _g.front !== SKILL_WRAP_FRONT) continue; // 앞뒤 분리
+            if (_g.front === undefined && !_drawMain) continue;
+            ctx.globalAlpha = _pilotAlpha * _g.alpha;
+            drawCodeMotifGlyph(motif,_g.x,_g.y,size*(_g.scale||1),_g.angle,progress,seed,color,frame,fxIdx,flipY,aspectX,aspectY);
+        }
+        ctx.globalAlpha = _pilotAlpha;
+    }
+    if (typeof _convergeWave !== 'undefined' && _convergeWave && !SKILL_WRAP_FRONT) { // SKILL_BOSS_TELEGRAPH_V1 양쪽 파도가 가운데로 모여 부딪힌다
+        const _cu = hitT > 0 ? Math.min(1, t / Math.max(1, hitT)) : Math.min(1, _postU / 0.28);
+        const _off2 = Math.max(46, (_areaR || e.radius || 126) * 0.80) * (1 - _cu * _cu);
+        const _csz = Math.max(56, size * 0.66), _ca = _pilotAlpha * (0.55 + 0.45 * _cu);
+        ctx.globalAlpha = _ca;
+        drawCodeMotifGlyph(motif, e.x - _off2, e.y - 12, _csz, 0, progress, seed, color, _cu < 0.85 ? 10 : 12, fxIdx, false, 1.28, 0.74);
+        drawCodeMotifGlyph(motif, e.x + _off2, e.y - 12, _csz, Math.PI, progress, seed, color, _cu < 0.85 ? 10 : 12, fxIdx, true, 1.28, 0.74);
+        if (_cu >= 0.92) { ctx.globalAlpha = _pilotAlpha * Math.max(0, 1 - (_cu - 0.92) * 6 + 0.55);            drawCodeMotifGlyph(motif, e.x, e.y - 26, _csz * 0.72, 0, progress, seed, '#ffffff', 12, fxIdx, false, 0.9, 1.05); }
+        ctx.globalAlpha = _pilotAlpha;
+    }
+    if (typeof _wrapOrbit !== 'undefined' && _wrapOrbit) { // SKILL_WRAP_ONE_V1 한 개가 몸을 두른다
+        drawSkillWrapOne(motif, _wrapOrbit.cx, _wrapOrbit.cy, _wrapOrbit.rx * (0.99 + 0.015 * Math.sin(t * 0.18 + seed)), 0,
+            progress, seed, color, frame, fxIdx, _pilotAlpha, !!_wrapOrbit.shell); // SKILL_VIVID2_V1 몸 두르기 한 개도 선명하게
+        ctx.globalAlpha = _pilotAlpha;
+    }
+    if(_drawMain&&_natPre&&_pilot&&["slash","shadow","projectile","arrow","beam","chain","ground"].includes(_pilotForm)&&((_pilotForm==='slash'||_pilotForm==='shadow')?t>=hitT-7:t<=4.5)) /*SKILL_NAME_MATCH_V1*/{const _ia0=(e.angle!==void 0&&e.angle!==null)?e.angle:angle;const _ia=(_pilotForm==="slash"||_pilotForm==="shadow")?_ia0-.85*(1-_preU):angle;const _ix=e.x+Math.cos(_ia)*46,_iy=e.y-44+Math.sin(_ia)*34;const _is2=20+18*_smooth(_preU);ctx.globalAlpha=Math.min(1,.8+.2*_preU);drawCodeMotifGlyph(motif,_ix,_iy,_is2,_ia,progress,seed,color,10,fxIdx,Math.cos(_ia)<0,1,1);ctx.globalCompositeOperation="lighter";ctx.globalAlpha=.45;drawCodeMotifGlyph(motif,_ix,_iy,_is2*.55,_ia,progress,seed,"#ffffff",12,fxIdx,Math.cos(_ia)<0,1,1);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=_pilotAlpha}if(_drawMain)drawCodeMotifGlyph(motif,x,y,size,angle,progress,seed,color,frame,fxIdx,flipY,aspectX,aspectY);if(_drawMain&&_peak&&e.tx!==void 0&&["projectile","arrow","beam","chain","ground","drop"].includes(_pilotForm||"")){ctx.globalCompositeOperation="lighter";ctx.globalAlpha=.85;ctx.globalCompositeOperation="source-over";ctx.globalAlpha=.9;drawCodeMotifGlyph(motif,e.tx,e.ty-40,54,angle,progress,seed,color,12,fxIdx,flipY,1,1);ctx.globalCompositeOperation="lighter";ctx.globalAlpha=.85;drawCodeMotifGlyph(motif,e.tx,e.ty-40,30,angle,progress,seed,"#ffffff",12,fxIdx,flipY,1,1);ctx.globalCompositeOperation="source-over";ctx.globalAlpha=_pilotAlpha}{const _embU=1-Math.abs(t-hitT)/4; /*SKILL_NAME_MATCH_V1*/
+if(_pilot&&fxIdx!==void 0&&_embU>0&&['slash','shadow','spin','wave','heal','guard','rain','drop'].includes(_pilotForm||'')){
+const _isWrap=typeof _wrapOrbit!=='undefined'&&_wrapOrbit;
+if(_isWrap?SKILL_WRAP_FRONT:_drawMain){
+let _ex=x,_ey=y;
+if(_isWrap){_ex=_wrapOrbit.cx;_ey=_wrapOrbit.cy-_wrapOrbit.rx*(_wrapOrbit.shell?1.02:0.92)}
+else if(_pilotForm==='rain'){_ex=e.x;_ey=e.y-82}
+else if(_pilotForm==='drop'){_ex=e.x;_ey=e.y-66}
+ctx.globalAlpha=Math.min(1,_embU*1.15);drawCodeMotifGlyph(motif,_ex,_ey,42+9*profile.tier,0,progress,seed,color,12,fxIdx,false,1,1);ctx.globalAlpha=_pilotAlpha}}}
+if(_drawMain&&frame>=11&&frame<=14){ctx.globalCompositeOperation="lighter";ctx.globalAlpha=_pilotAlpha*(_peak?.5:.32);drawCodeMotifGlyph(motif,x,y,size*(_peak?.55:.68),angle,progress,seed,"#ffffff",frame,fxIdx,flipY,aspectX,aspectY);ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = _pilotAlpha;
+    }
+    if (_drawMain && /cross/.test(e._natPat || '') && !_natPre && _postU < 0.45) { // SKILL_WRAP_BODY_V1
+        ctx.globalAlpha = _baseAlpha * 0.8 * (1 - _postU / 0.45);
+        drawCodeMotifGlyph(motif, x, y, size * 0.92, angle + Math.PI / 2, progress, seed, color, frame, fxIdx, flipY, aspectX, aspectY);
+        ctx.globalAlpha = _baseAlpha;
+    }
+    if (_drawMain && _canBlend) { // SKILL_WRAP_BODY_V1
         ctx.globalAlpha = _baseAlpha * frameBlend;
         drawCodeMotifGlyph(motif, x, y, size, angle, progress, seed, color, nextFrame, fxIdx, flipY, aspectX, aspectY);
     }
     ctx.restore();
     // SKILL_FX_DETAIL_V1: 형태별 예비·피크·마무리 파편 디테일 (스프라이트 파편, 상한 있음)
-    if (_design) drawSkillFxDetail(e, x, y, size, angle, t, hitT, post, mode, motif, fxIdx,
-        color, seed, _form, _design.family, profile.tier, _areaR, _baseAlpha, progress);
-    if (mode === 'rain' && motif !== 'lightning' && _areaR > 0) {
-        // 설명대로 범위 안에 여러 개가 시간차로 떨어진다 (번개는 전용 시트가 이미 여러 줄기)
-        ctx.save();
-        for (let i = 0; i < 7; i++) {
-            const h1 = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1);
+    {const _detailPass=(typeof _wrapOrbit!=="undefined"&&_wrapOrbit)?!SKILL_WRAP_FRONT:_drawMain;if(_detailPass&&fxIdx!==void 0&&t>=hitT)drawSkillFxDetail(e,x,y,size,angle,t,hitT,post,mode,motif,fxIdx,color,seed,_pilotForm||_form,_design?_design.family:void 0,profile.tier,_areaR,_baseAlpha,progress)}if(mode==="rain"&&motif!=="lightning"&&_areaR>0&&(!_pilot||!SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId))){ctx.save();for(let i=0;i<6;i++){const h1 = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1);
             const h2 = Math.sin(seed * 26.651 + i * 39.425) * 28001.8384, r2 = h2 - Math.floor(h2);
-            const ang = r1 * Math.PI * 2, d = (0.18 + r2 * 0.44) * _areaR; // SKILL_RANGE_AUTO_V1 작은 낙하도 판정 원 안
-            const cyc = (t / Math.max(1, hitT) * 0.85 + i * 0.17) % 1; // 각자 다른 박자로 낙하
-            const cx = e.x + Math.cos(ang) * d;
+            const ang=r1*Math.PI*2,d=(.15+r2*.7)*_areaR;if(_pilot&&(Math.sin(ang)>0)!==SKILL_WRAP_FRONT)continue;const cyc=(t/Math.max(1,hitT)*.85+i*.17)%1;const cx = e.x + Math.cos(ang) * d;
             const _gy = e.y + Math.sin(ang) * d * 0.55 + 18; // EFFECT_GROUND_V1 착지점
             const cy = _gy + 4 - 0.95 * (size * 0.26) * aspectY - (1 - cyc * cyc) * 130;
             ctx.globalAlpha = 0.16 * cyc * _baseAlpha;
@@ -10995,9 +11387,7 @@ function drawCodeSkillEffect(e, progress, alpha) {
             ctx.beginPath();
             ctx.ellipse(cx, _gy + 2, size * 0.16, size * 0.035, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.globalAlpha = _baseAlpha * (0.35 + cyc * 0.6);
-            drawCodeMotifGlyph(motif, cx, cy, size * 0.26, 0, progress, seed + i, color,
-                cyc < 0.82 ? 3 : cyc < 0.92 ? 6 : 8, fxIdx, false, // SKILL_CHANGE_V1 떨어질 땐 고정, 닿으면 터짐
+            ctx.globalAlpha = _baseAlpha * (.55 + cyc * .45);drawCodeMotifGlyph(motif, cx, cy, size * .34, 0, progress, seed + i, color,cyc < 0.82 ? 3 : cyc < 0.92 ? 6 : 8, fxIdx, false, // SKILL_CHANGE_V1 떨어질 땐 고정, 닿으면 터짐
                 aspectX * (cyc < 0.82 ? 0.9 : 1.15), aspectY * (cyc < 0.82 ? 1.15 : 0.85));
         }
         ctx.restore();
@@ -11084,7 +11474,7 @@ function spawnSkillCastEffects(sk, tlKind = null) {
     if (tlKind && SKILL_TIMELINE[tlKind] && SKILL_TIMELINE[tlKind].noCastFx) return; // 직업 타임라인: 선딜엔 프리뷰/오라만, 궤적은 활성에서만
     if (sk.type === 'heal' || sk.type === 'buff') {
         spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk), mode: 'self', skillId: sk.id, x: p.x, y: p.y, yOff: -18, color, radius: 70, seed: Math.random() * 10, maxLife: 48, hitAt: 0, followPlayer: true });
-        spawnEffect({ kind: 'ring', skillId: sk.id, x: p.x, y: p.y + 18, color, radius: 52, delay: 30, maxLife: 90, followPlayer: true }); // 작은 지속 표시
+        spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, color, radius: 54, foot: true, seed: Math.random() * 10, maxLife: 78, followPlayer: true }); // SKILL_RANGE_BODY_V1 발밑 링에서 위로, 몸을 감싼다
         return;
     }
     const delivery = skillDelivery(sk);
@@ -11113,8 +11503,16 @@ function spawnSkillCastEffects(sk, tlKind = null) {
         followPlayer: true, followTimelineAngle: tlKind === 'spin',
         hitAt: tlKind === 'spin' ? 0 : 10, // 선회 베기는 활성 첫 틱이 판정=피크
         delay: tlKind === 'spin' ? skillTimelineDef(sk, 'spin').startup : 0,
-        maxLife: tlKind === 'spin' ? 12 : 42
+                maxLife: tlKind === 'spin' ? 12 : 42
     });
+    // SKILL_RANGE_BODY_V1 광역 범위 링: 타격 순간 판정 반경에 닿는다
+    spawnEffect({ kind: 'rangeRing', skillId: sk.id, x: p.x, y: p.y, color, radius: sk.radius || 130,
+        hitFrac: 0.42, followPlayer: true,
+        delay: tlKind === 'spin' ? skillTimelineDef(sk, 'spin').startup : 0, maxLife: 38 });
+    if (skillFxFormOf(sk) === 'spin') // 회전은 허리·가슴에서 몸을 감는 링
+        spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, color, radius: 58,
+            seed: Math.random() * 10, followPlayer: true,
+            delay: tlKind === 'spin' ? skillTimelineDef(sk, 'spin').startup : 0, maxLife: 42 });
     // 흔들림은 시전 때가 아니라 타격 순간에만, 그것도 3차 스킬만 쓴다 (위계).
 }
 
@@ -11137,6 +11535,8 @@ function spawnTargetSkillEffect(sk, t, from, targetIndex = 0, opts = {}) {
             spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk), skillId: sk.id, mode: delivery, x: src.x + (t.x - src.x) / _dd * 24, y: src.y + (t.y - src.y) / _dd * 24, tx: t.x, ty: t.y, targetRef: t, hitAt: opts.hitAt !== undefined ? opts.hitAt : skillHitDelay(delivery), yOff: delivery === 'ground' ? -12 : srcOff, tyOff: delivery === 'ground' ? -12 : tOff, color, radius: 95, seed: base.seed, maxLife: delivery === 'chain' ? 40 : 64, delay: 0 }); // LEARN15_V1 발사 간격은 scheduleHit이 이미 줌. 그림 피크=데미지 틱
         } else if (delivery === 'drop') {
             spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk), skillId: sk.id, mode: 'drop', x: t.x, y: t.y, targetRef: t, hitAt: 47, yOff: tOff, color, radius: 84, areaRadius: 84, seed: base.seed, maxLife: 71 });
+            spawnEffect({ kind: 'rangeRing', skillId: sk.id, x: t.x, y: t.y, targetRef: t, color, radius: 84, hitFrac: 47 / 71, maxLife: 71 })
+            spawnEnvResidue(t.x, t.y + 16, 84, color, { skillId: sk.id, name: sk.name, life: skillTierOf(sk) >= 3 ? 190 : 95, delay: 49 }); // SKILL_BOSS_TELEGRAPH_V1; // SKILL_RANGE_BODY_V1 착탄 순간 판정 반경
         } else if (delivery === 'rain' || delivery === 'around' || delivery === 'dash') {
             // 광역/돌진 그림은 중심에 한 번만 (useSkill/시전 이펙트에서 처리)
         } else {
@@ -11982,12 +12382,12 @@ function drawPixeliaWorld() {
 // 직업 36종 x 1프레임(화살·마법탄만). 근접 휘두름은 캐릭터 몸 움직임이 맡고
 // 분리된 무기 그림은 띄우지 않는다. 투사체는 오른쪽(+x)을 향하고 공격 방향으로 회전한다.
 const JOB_ATTACK_JOBS = ["노비스", "전사", "사제", "궁수", "도적", "마법사", "버서커", "팔라딘", "아크메이지", "소서러", "비숍", "인퀴지터", "어쌔신", "섀도댄서", "스나이퍼", "레인저", "블러드로드", "데스브링어", "홀리나이트", "템플러", "대현자", "엘레멘탈로드", "보이드로드", "카오스메이지", "대주교", "세라핌", "빛의집행자", "화형집행자", "나이트블레이드", "그림자군주", "월영무희", "팬텀댄서", "데드아이", "호크아이", "비스트마스터", "윈드러너"];
-const JOB_ATTACK_SPRITE_SRC = __TW_ASSETS[149];
+const JOB_ATTACK_SPRITE_SRC = __TW_ASSETS[150];
 const JOB_ATTACK_SPRITE_IMG = new Image(); JOB_ATTACK_SPRITE_IMG.src = JOB_ATTACK_SPRITE_SRC;
 // ===== 직업별 공격 궤적 스프라이트 (36종 x 5형태, 기본공격은 앞 2형태만) =====
 // 코드로 그린 호가 아니라 직업 스타일마다 새로 그린 스프라이트다.
 // 행: JOB_ATTACK_JOBS 순서(직업 36종), 열: 0 가로베기 1 올려베기 2 찌르기 3 회전베기 4 내려찍기.
-const JOB_TRAIL_SPRITE_SRC = __TW_ASSETS[150];
+const JOB_TRAIL_SPRITE_SRC = __TW_ASSETS[151];
 const JOB_TRAIL_SPRITE_IMG = new Image(); JOB_TRAIL_SPRITE_IMG.src = JOB_TRAIL_SPRITE_SRC;
 function drawJobTrailSprite(job, combo, size, alpha) {
     const img = JOB_TRAIL_SPRITE_IMG;
@@ -12067,6 +12467,22 @@ function drawBasicProjectile(e, progress) {
     ctx.drawImage(img, 0, row * ch, cw, ch, -size / 2, -size / 2, size, size);
 }
 
+
+// SKILL_RANGE_BODY_V1 학습 적용: 광역은 얇은 링 스프라이트가 판정 반경까지 퍼지고,
+// 버프·회전·오라·차징은 허리·가슴 높이에서 몸을 감는 링으로, 힐은 발밑 링에서 위로 오른다.
+// 링 그림은 기존 충격파 도트 스프라이트 50종을 그대로 쓴다 (코드 도형 없음).
+function skillRangeBodyAudit() {
+    const byForm = {}, byDelivery = {};
+    let range = 0, body = 0, both = 0;
+    for (const list of Object.values(JOB_SKILLS)) for (const sk of list) {
+        const f = skillFxFormOf(sk), d = skillDelivery(sk);
+        byForm[f] = (byForm[f] || 0) + 1; byDelivery[d] = (byDelivery[d] || 0) + 1;
+        const hasRange = ['wave', 'spin', 'rain', 'drop', 'vortex'].includes(f) || d === 'around' || d === 'rain' || d === 'drop';
+        const hasBody = ['heal', 'spin', 'guard', 'vortex'].includes(f) || sk.type === 'heal' || sk.type === 'buff';
+        if (hasRange) range++; if (hasBody) body++; if (hasRange && hasBody) both++;
+    }
+    return { total: Object.values(JOB_SKILLS).flat().length, range, body, both, byForm, byDelivery };
+}
 function drawSkillEffects(onlyLightning) {
     for (const e of game.effects) {
         // 위치 갱신은 지연 중에도 한다: 나타나는 순간 캐릭터/목표의 현재 자리에 있어야 한다
@@ -12080,7 +12496,7 @@ function drawSkillEffects(onlyLightning) {
                 || e.kind === 'aimLine' || e.kind === 'boomerang' || e.kind === 'beam') {
                 e.tx = e.targetRef.x; e.ty = e.targetRef.y; // 날아가는 그림이 목표를 따라간다
             } else if (e.mode === 'drop' || e.mode === 'hit' || e.mode === 'melee' || e.mode === 'impact'
-                || e.kind === 'timelineRing') {
+                || e.kind === 'timelineRing' || e.kind === 'rangeRing') { // SKILL_RANGE_BODY_V1
                 e.x = e.targetRef.x; e.y = e.targetRef.y; // 머리 위 낙하는 목표 머리 위에 머문다
             }
         }
@@ -12091,8 +12507,11 @@ function drawSkillEffects(onlyLightning) {
         if (e.kind === 'guardReady' && game.player._skillTimeline)
             e.angle = game.player._skillTimeline.angle;
         if (e.life > e.maxLife) continue;
-        const _isLightning = e.kind === 'fx:codeSkill' && e.motif === 'lightning';
-        if (!!onlyLightning !== _isLightning) continue; // 번개는 캐릭터 앞 레이어에서
+                const _wrapForm = e.skillId && typeof SKILL_TRAJECTORY_PILOT !== 'undefined' ? SKILL_TRAJECTORY_PILOT[e.skillId] : null;
+        const _isWrap = e.kind === 'bodyRing' || e.kind === 'guardReady' || (e.kind === 'fx:codeSkill'
+            &&["spin","heal","wave","slash","shadow","guard","projectile","arrow","beam","chain","ground","rain","drop"].includes(_wrapForm)); // SKILL_WRAP_BODY_V1
+        if (!_isWrap && onlyLightning) continue; // 나머지는 몸 뒤에서만
+        SKILL_WRAP_FRONT = !!onlyLightning;
         const progress = 1 - e.life / e.maxLife;
         const _lifeRatio = Math.max(0, e.life / e.maxLife);
         const alpha = Math.min(1, _lifeRatio / 0.28); // 대부분 구간 진하게, 끝 28%에서만 페이드
@@ -12127,7 +12546,7 @@ function drawSkillEffects(onlyLightning) {
             drawShockVariantAt(0, 44, R, pr, e.color || '#fde68a', // EFFECT_GROUND_V1 발밑 기준, SHOCK_VARIANTS_V1 피날레
              Math.max(0, 0.95 * (1 - pr * 0.45)), 0.52, 'finale',
              e.shockType != null || e.skillId ? e : { shockType: 42, color: e.color }, e.angle || 0, 1.0);
-            for (let i = 0; i < 34; i++) {
+            for (let i = 0; i < 12; i++) { // SKILL_CLEAN_V1
                 const seed = ((i * 2654435761) % 1000) / 1000;
                 const a = seed * Math.PI * 2 + pr * (1.2 + seed);
                 const d = R * (0.16 + seed * 0.78) * Math.min(1, pr * 2.2);
@@ -12242,11 +12661,44 @@ function drawSkillEffects(onlyLightning) {
             drawLearnFx(e, progress, alpha); // LEARN_FX_V1
         } else if (e.kind.startsWith('fx:')) {
             drawNamedSkillEffect(e, progress, alpha);
-        } else if (e.kind === 'monsterFx') {
-            // MONSTER_SKILL_FX_V1: 피크 프레임(12/24)이 진행 30% 지점=타격 순간에 오고, 나머지는 긴 소멸
+        } else if (e.kind === 'monsterFx' && e._shapeSweep) { // SKILL_BOSS_TELEGRAPH_V1 예고 모양 위를 지나는 공격
+            const _sp = progress < 0.22 ? 0.42 + progress / 0.22 * 0.30 : 0.72 + (progress - 0.22) / 0.78 * 0.28;
+            drawMonsterSkillSprite(e.row || 0, _sp, e.x, e.y - 18, (e.radius || 80) * 1.55, alpha, e.angle || 0, 1.18, 0.78);
+        } else if (e.kind === 'monsterFx') { // SKILL_TRAJECTORY_ALL_V1 몬스터 스킬도 궤적형: 베기는 가슴 피벗 호, 회전은 허리 링, 투사체는 가슴 높이 직선+잔상, 낙하·장판만 바닥
             const _p = progress < 0.18 ? (progress / 0.18) * 0.5 : 0.5 + ((progress - 0.18) / 0.82) * 0.5;
-            const _sz = (e.radius || 120) * 2;
-            drawMonsterSkillSprite(e.row || 0, _p, e.x, e.y, _sz, Math.min(1, alpha * 1.15), e.angle || 0);
+            const _nm = e.name || '', _R = e.radius || 120;
+            const _sx0 = e.srcX !== undefined ? e.srcX : e.x, _sy0 = e.srcY !== undefined ? e.srcY : e.y;
+            let _dir = e.angle || 0;
+            if (!_dir && game.player) _dir = Math.atan2(game.player.y - _sy0, game.player.x - _sx0);
+            const _sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+            if (/회전|회오리/.test(_nm)) {
+                const _sz = _R * 1.35; // SKILL_NOT_COVER_V1
+                for (const [bk, al] of [[0.5, 0.18]]) // SKILL_CLEAN_V1
+                    drawMonsterSkillSprite(e.row || 0, _p, _sx0, _sy0 - 40, _sz, alpha * al, Math.sin((progress * 20 - bk * 4) * 0.24) * 0.16, 1.30, 0.62);
+                drawMonsterSkillSprite(e.row || 0, _p, _sx0, _sy0 - 40, _sz, alpha /* SKILL_VIVID2_V1 */, Math.sin(progress * 20 * 0.24) * 0.16, 1.30, 0.62);
+            } else if (/검격|베기|검무|강타|몸통박치기/.test(_nm)) {
+                const _off = -1.0 + 1.5 * _sm(progress / 0.55);
+                const _rad = Math.max(56, Math.min(150, _R * 0.55)), _sz = Math.max(72, _R * 1.05); // SKILL_NOT_COVER_V1
+                const _pos = o => [_sx0 + Math.cos(_dir + o) * _rad, _sy0 - 42 + Math.sin(_dir + o) * _rad * 0.82];
+                for (const [bk, al] of [[0.30, 0.20]]) { // SKILL_CLEAN_V1
+                    const [gx, gy] = _pos(_off - bk);
+                    drawMonsterSkillSprite(e.row || 0, _p, gx, gy, _sz, alpha * al, _dir + _off - bk, 1.55, 0.60);
+                }
+                const [mx, my] = _pos(_off);
+                drawMonsterSkillSprite(e.row || 0, _p, mx, my, _sz, alpha /* SKILL_VIVID2_V1 */, _dir + _off, 1.55, 0.60);
+            } else if (/구체|폭탄|창|브레스|숨결|파도|돌진|응시|손아귀|대파도/.test(_nm) && e.shape !== 'circle') {
+                const _k = _sm(progress / 0.45), _sz = Math.max(64, _R * 0.90); // SKILL_NOT_COVER_V1
+                const _tx = e.x, _ty = e.y - 40;
+                const _mx = _sx0 + (_tx - _sx0) * _k - Math.cos(_dir) * _sz * 0.35;
+                const _my = (_sy0 - 44) + (_ty - (_sy0 - 44)) * _k - Math.sin(_dir) * _sz * 0.35;
+                if (progress < 0.45) for (const [bk, al] of [[28, 0.18]]) // SKILL_CLEAN_V1
+                    drawMonsterSkillSprite(e.row || 0, _p, _mx - Math.cos(_dir) * bk, _my - Math.sin(_dir) * bk, _sz, alpha * al, _dir, 1.60, 0.65);
+                drawMonsterSkillSprite(e.row || 0, _p, _mx, _my, _sz, alpha /* SKILL_VIVID2_V1 */, _dir, 1.60, 0.65);
+            } else if (/낙하/.test(_nm)) {
+                drawMonsterSkillSprite(e.row || 0, _p, e.x, e.y + 4, _R * 1.35, alpha * 0.92, 0, 0.80, 1.30); // SKILL_NOT_COVER_V1
+            } else {
+                drawMonsterSkillSprite(e.row || 0, _p, e.x, e.y + 4, _R * 1.45, alpha * 0.92, 0, 1.28, 0.72); // SKILL_NOT_COVER_V1
+            }
         } else if (e.kind === 'themeFx') {
             const R = e.radius, pr = progress, c = e.color;
             ctx.translate(e.x, e.y); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -12362,19 +12814,42 @@ function drawSkillEffects(onlyLightning) {
             ctx.fillStyle = '#fff6e3'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(6, -6); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill();
             if (e.spiral) { ctx.strokeStyle = e.color; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.arc(-16, 0, 12, progress * 12, progress * 12 + 4.2); ctx.stroke(); }
-        } else if (e.kind === 'guardReady') {
-            // Attack_Ready: 궤적 없이 전방 방패 호만 표시, 반격/종료되면 즉시 사라진다
+        } else if (e.kind === 'guardReady') { // SKILL_LEARNED_APPLY_V1 반구 방벽: 전개 -> 흡수 대기 -> 해제
             const _tl = game.player._skillTimeline;
             if (_tl && _tl.kind === 'guardCounter' && (_tl.phase === 'startup' || _tl.phase === 'ready')) {
-                const _p = game.player, _pulse = 0.72 + Math.sin(game.frame * 0.35) * 0.20;
-                ctx.translate(_p.x, _p.y - 34); ctx.rotate(e.angle);
-                ctx.globalAlpha = _pulse; ctx.strokeStyle = e.color; ctx.lineWidth = 7; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.arc(6, 0, e.radius || 165, -1.05, 1.05); ctx.stroke();
-                ctx.globalAlpha = _pulse * 0.85; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.arc(6, 0, e.radius || 165, -1.05, 1.05); ctx.stroke();
-                ctx.globalAlpha = 0.30; ctx.fillStyle = e.color;
-                ctx.beginPath(); ctx.moveTo(6, 0); ctx.arc(6, 0, e.radius || 165, -1.05, 1.05); ctx.closePath(); ctx.fill();
+                const _p = game.player;
+                const _deploy = progress < 0.16 ? 0.55 + 0.45 * (progress / 0.16)
+                    : progress > 0.86 ? Math.max(0.25, 1 - (progress - 0.86) / 0.14 * 0.75) : 1;
+                const _sk = e.skillId && SKILL_DEF_BY_ID[e.skillId];
+                if (_sk) {
+                    drawShockSprite(_p.x, _p.y + 14, 72 * _deploy, 0.35, e.color, 0.34 * _deploy, 0.55, 1, e, {});
+                    drawSkillWrapOne(skillCodeMotif(_sk), _p.x, _p.y - 38, 68 * _deploy,
+                        0, progress, e.seed || 0, e.color,Math.min(23, Math.floor(progress * 24)),
+                        SKILL_DESIGN[e.skillId] ? SKILL_DESIGN[e.skillId][4] : undefined,
+                        0.96 * _deploy, true);
+                }
             }
+        } else if (e.kind === 'envResidue') { // SKILL_BOSS_TELEGRAPH_V1 환경 잔재: 충격파 스프라이트 소멸 프레임이 바닥에 길게 남는다
+            const _ra = (progress < 0.10 ? progress / 0.10 : progress > 0.72 ? Math.max(0, (1 - progress) / 0.28) : 1) * 0.62;
+            drawShockSprite(e.x, e.y, e.radius || 100, 0.92, e.color, _ra, 0.55, 3, e, {});
+            drawShockSprite(e.x, e.y, (e.radius || 100) * 0.62, 0.80, e.color, _ra * 0.55, 0.55, 2, e, { flip: true });
+        } else if (e.kind === 'rangeRing') { // SKILL_RANGE_BODY_V2 범위 링 한 겹만, 바닥에 옅게, 타격 순간 판정 반경
+            const _R = e.radius || 100, _hit = e.hitFrac || 0.45;
+            const _u = Math.max(0, Math.min(1, progress / _hit));
+            const _ease = 1 - Math.pow(1 - _u, 3);
+            const _r = _R * (0.30 + 0.70 * _ease);
+            const _a = progress < _hit ? 0.16 + 0.26 * _u // SKILL_CLEAN_V1
+                : 0.42 * Math.max(0, 1 - (progress - _hit) / Math.max(0.05, 1 - _hit));
+            drawShockSprite(e.x, e.y + 14, _r, 0.35, e.color, _a, 0.55, 1, e, {});
+        } else if (e.kind === 'bodyRing') { // SKILL_WRAP_ONE_V1 한 개가 몸을 두른다
+            const _env = progress < 0.18 ? 0.25 + 0.75 * (progress / 0.18)
+                : progress > 0.8 ? Math.max(0, (1 - progress) / 0.2) : 0.62;
+            const _grow = 0.55 + 0.45 * Math.min(1, progress / 0.18);
+            const _sk = e.skillId && SKILL_DEF_BY_ID[e.skillId];
+            if (_sk) drawSkillWrapOne(skillCodeMotif(_sk),e.x,e.y-34,58*_grow,0,progress, e.seed || 0, e.color,
+                Math.min(23, Math.floor(progress * 24)),
+                SKILL_DESIGN[e.skillId] ? SKILL_DESIGN[e.skillId][4] : undefined,
+                alpha * _env);
         } else if (e.kind === 'ring' || e.kind === 'shockwave') {
             // SHOCK_VARIANTS_V1: 충격파·바닥 링은 파동 표 재생으로 그린다 (코드 타원 없음)
             const _baseR = e.radius * (e.radius <= 80 ? Math.max(0.65, Math.min(1.45, e._sizeScale || 1)) : 1);
@@ -12557,10 +13032,11 @@ function skillTimelineDef(sk, kind) {
     const heavy = ['holyPulse','judgementRay','rainField','frostNova','vortexField'];
     const mid = ['dropSingle','wavePulse','chainStrike','groundSummon','healWave'];
     const fast = ['singleProjectile','multiShot','arcaneBolt'];
-    if (heavy.includes(kind)) { out.startup = Math.max(36, Math.round(out.startup * 2.6)); out.recovery += 6; }
-    else if (mid.includes(kind)) { out.startup = Math.max(26, Math.round(out.startup * 2.4)); out.recovery += 4; }
-    else if (fast.includes(kind)) { out.startup = Math.max(16, Math.round(out.startup * 2.2)); out.recovery += 2; }
-    else if (kind !== 'guardCounter' && kind !== 'spiralArrow') { out.startup += 6; out.recovery += 2; }
+    // SKILL_POLISH2_V1 선딜 완화
+    if (heavy.includes(kind)) { out.startup = Math.max(24, Math.round(out.startup * 1.8)); out.recovery += 3; }
+    else if (mid.includes(kind)) { out.startup = Math.max(18, Math.round(out.startup * 1.6)); out.recovery += 2; }
+    else if (fast.includes(kind)) { out.startup = Math.max(10, Math.round(out.startup * 1.4)); out.recovery += 1; }
+    else if (kind !== 'guardCounter' && kind !== 'spiralArrow') { out.startup += 4; out.recovery += 1; }
     const _pat = skillPatternOf(sk, kind); // SKILL_DIVERSE_V1
     const _pol = skillPolishProfile(sk); // SKILL_POLISH_V1 직업별 리듬
     if (kind !== 'guardCounter' && kind !== 'spiralArrow') {
@@ -12627,9 +13103,9 @@ function skillPatternOf(sk, kind) {
         case 'dashThrust': return (sk && sk.delivery === 'dashHit')
             ? P('retargetExecute', '처형 돌진 추적', '돌진해 찌른 적이 죽으면 다음 적에게 곧바로 돌진해 남은 일격을 잇습니다', { hits: 2 })
             : P('pierceReturn', '관통 돌진+복귀 베기', '적들을 관통하며 베고 지나간 뒤, 뒤쪽을 한 번 더 베어냅니다', { hits: 2, frac: 0.40 });
-        case 'singleProjectile': return P('retargetVolley', '추적 투사체', '투사체가 날아가는 동안 대상이 죽으면 가까운 다음 적에게 방향을 바꿔 맞춥니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 6, frac: 1.0 });
+        case 'singleProjectile': return P('retargetVolley', '추적 투사체', '투사체가 날아가는 동안 대상이 죽으면 가까운 다음 적에게 방향을 바꿔 맞춥니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 1.0 }); // SKILL_POLISH2_V1
         case 'arcaneBolt': return P('retargetVolleySeq', '순차 연발 추적', '한 발씩 연달아 쏘며, 대상이 죽으면 남은 발은 다음 적에게 날아갑니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 0.62 });
-        case 'multiShot': return P('retargetVolleyFan', '부채꼴 동시 사격 추적', '여러 발이 동시에 날아가고, 대상이 죽은 발은 다음 적에게 방향을 바꿉니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 3, frac: 0.42 });
+        case 'multiShot': return P('retargetVolleyFan', '부채꼴 차례 사격 추적', '여러 발이 0.12초 간격으로 차례로 날아가고, 대상이 죽은 발은 다음 적에게 방향을 바꿉니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 0.42 }); // SKILL_POLISH2_V1
         case 'spiralArrow': return P('pierceReturnArrow', '관통+복귀 화살', '차징 화살이 적을 관통한 뒤 돌아오며 한 번 더 꿰뚫습니다', { active: 24, hits: 2, frac: 0.50 });
         case 'chainStrike': return P('dynamicChain', '동적 연쇄', '번개가 맞은 적 자리에서 다음으로 가까운 적에게 이어지며, 죽은 적은 건너뛰고 남은 연쇄를 잇습니다', { active: Math.max(20, Math.max(1, (sk && sk.targets) || 1) * 7 + 6), hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 0.90 }); // LEARN15_V1 연쇄 7틱
         case 'groundSummon': return P('pursuitPack', '순차 추적 소환', '소환물이 한 마리씩 땅을 달려가며, 대상이 죽으면 다음 적을 쫓아가 습격합니다', { active: 28, hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 0.90 });
@@ -12686,7 +13162,8 @@ function diverseWaveHit(state, waveIndex) {
         return diverseCircleHit(state, cx, cy, state.radius * 0.28, frac);
     }
     if (pat.id === 'lingeringField') {
-        spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: state.centerX, y: state.centerY + 14, color: state.color, radius: state.radius, maxLife: 18 });
+        if ((state.waveIndex || 0) === 0) spawnEnvResidue(state.centerX, state.centerY + 14, state.radius * 0.78, state.color, { skillId: state.skillId, name: state.skillName, life: state.tier >= 3 ? 200 : 105, delay: 7 }); // SKILL_BOSS_TELEGRAPH_V1
+                spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: state.centerX, y: state.centerY + 14, color: state.color, radius: state.radius, maxLife: 18 });
         return diverseCircleHit(state, state.centerX, state.centerY, state.radius, frac);
     }
     if (pat.id === 'orbitField') {
@@ -12741,7 +13218,7 @@ const SKILL_POLISH_FAMILIES = {
         startupMul: 0.95, recoveryMul: 0.95, finisher: 1.12, knockMul: 0.9, pitchMul: 1.0, effectScale: 0.96, hitStopBonus: 0 }
 };
 function skillPolishProfile(sk) {
-    const job = (sk && typeof SKILL_JOB_BY_ID !== 'undefined' && SKILL_JOB_BY_ID[sk.id]) || (game.player && game.player.job) || '';
+    let job = ''; try { job = (sk && SKILL_FX_JOB_BY_ID[sk.id]) || ''; } catch (e) { /* SKILL_POLISH2_V1 */ if (sk) for (const [j, list] of Object.entries(JOB_SKILLS)) if (list.some(s => s.id === sk.id)) { job = j; break; } } if (!job) job = (game.player && game.player.job) || '';
     for (const [fam, prof] of Object.entries(SKILL_POLISH_FAMILIES))
         if (prof.jobs.has(job)) return { family: fam, job, ...prof };
     return { family: 'novice', job, ...SKILL_POLISH_FAMILIES.novice };
@@ -12903,9 +13380,11 @@ function diverseVolley(state, count, interval, frac) {
                 return;
             }
             if (i === 0) { state.angle = Math.atan2(t.y - p.y, t.x - p.x); faceTarget(t.x, t.y, true); }
-            spawnTargetSkillEffect(state.skillDef, t, null, i);
+            // SKILL_POLISH2_V1 비행=거리 비례, 그림 피크=데미지 틱
+            const flight = Math.max(12, Math.min(32, Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 13)));
+            spawnTargetSkillEffect(state.skillDef, t, null, i, { hitAt: flight });
             const fromX = t.x, fromY = t.y;
-            scheduleHit(40, () => {
+            scheduleHit(flight, () => {
                 let tt = t;
                 if (tt.hp <= 0) { // 대상이 죽었으면 남은 타격은 다음 적에게
                     const _ex2 = new Set([...state.shotHitSet, ...state.shotReservedSet]);
@@ -12989,6 +13468,7 @@ function spawnSkillSprite(state, x, y, opts = {}) {
         seed: state.rowSeed || 0, maxLife: opts.maxLife || 32, delay: opts.delay || 0 });
 }
 function spawnTimelineArc(state, combo) {
+    if (state.skillId && SKILL_TRAJECTORY_PILOT[state.skillId]) return; // SKILL_TRAJECTORY_PILOT_V2
     const p = game.player;
     // 궤적은 활성 프레임에만. 회전 스킬은 그 순간의 몸 방향으로 궤적이 나간다
     const _th = skillTimelineTheta(state, p);
@@ -13034,6 +13514,7 @@ function applyTimelineHit(state, t, opts = {}) {
     }
     if (state.tier >= 3 && !state.tier3Done) {
         state.tier3Done = true;
+        spawnEnvResidue(t.x, t.y + 14, (state.delivery === 'around' || state.delivery === 'rain') ? state.radius : 130, state.color, { skillId: state.skillId, name: state.skillName, life: 215, delay: 6 }); // SKILL_BOSS_TELEGRAPH_V1 궁극기 환경 잔재
         spawnEffect({ kind: 'tier3Blast', x: t.x, y: t.y - 30, color: state.color,
             radius: (state.delivery === 'around' || state.delivery === 'rain') ? state.radius : 140, maxLife: 34 });
         game.shake = Math.max(game.shake || 0, 6.2);
@@ -13163,7 +13644,7 @@ function enterTimelineActive(state) {
     else if (state.kind === 'arcaneBolt') fireArcaneBolt(state);
     else if (state.kind === 'multiShot') fireMultiShot(state);
     else if (state.kind === 'spiralArrow') {
-        spawnEffect({ kind: 'timelineArrow', spiral: true, x: p.x, y: p.y,
+        if (!SKILL_TRAJECTORY_PILOT[state.skillId]) spawnEffect({ kind: 'timelineArrow', spiral: true, x: p.x, y: p.y,
             tx: p.x + Math.cos(state.angle) * state.radius, ty: p.y + Math.sin(state.angle) * state.radius,
             color: state.color, maxLife: SKILL_TIMELINE.spiralArrow.active }); // 궤적은 발사 후 비행 중에만
     } else if (state.kind === 'frostNova') {
@@ -13199,6 +13680,7 @@ function enterTimelineActive(state) {
         spawnEffect({ kind: 'shockwave', x: state.centerX, y: state.centerY + 14, color: state.color, radius: state.radius, delay: 6, maxLife: 20 });
     } else if (state.kind === 'dropSingle') {
         // 떨어지는 그림은 선딜에 이미 생성됐다. 착탄 순간 바닥 충격파를 더한다
+        state.centers.forEach(c => spawnEnvResidue(c.x, c.y + 16, 84, state.color, { skillId: state.skillId, name: state.skillName, life: state.tier >= 3 ? 190 : 95, delay: 5 })); // SKILL_BOSS_TELEGRAPH_V1 그림자->착탄->잔재
         state.centers.forEach(c => spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: c.x, y: c.y + 16,
             color: state.color, radius: 84, delay: 3, maxLife: 20 }));
     } else if (state.kind === 'chainStrike') { // SKILL_DIVERSE_V1 동적 연쇄: 맞은 자리에서 다음 적을 고른다
@@ -13217,9 +13699,10 @@ function enterTimelineActive(state) {
                 if (t) state.summonReservedSet.add(t);
                 if (!t) { spawnSkillSprite(state, p.x + Math.cos(state.angle) * 110, p.y + Math.sin(state.angle) * 110,
                     { mode: 'ground', tx: p.x + Math.cos(state.angle) * 220, ty: p.y + Math.sin(state.angle) * 220, maxLife: 40, hitAt: 10 }); return; }
-                spawnTargetSkillEffect(state.skillDef, t, null, i, { hitAt: 10 });
+                const flight = Math.max(10, Math.min(26, Math.round(Math.hypot(t.x - p.x, t.y - p.y) / 15))); // SKILL_POLISH2_V1
+                spawnTargetSkillEffect(state.skillDef, t, null, i, { hitAt: flight });
                 const fx0 = t.x, fy0 = t.y;
-                scheduleHit(10, () => {
+                scheduleHit(flight, () => {
                     let tt = t;
                     if (tt.hp <= 0) { // 대상이 죽으면 다음 적을 쫓아간다
                         tt = diverseNearestAlive(p.x, p.y, state.radius, state.summonHitSet) // SKILL_RANGE_AUTO_V1
@@ -13345,8 +13828,8 @@ function startSkillTimeline(sk, kind, lvScale) {
     if (kind === 'frostNova' || kind === 'rainField') {
         if (near && near.d <= (sk.radius || 160) + 190) { state.centerX = near.t.x; state.centerY = near.t.y; }
         else { state.centerX = p.x + Math.cos(angle) * 150; state.centerY = p.y + Math.sin(angle) * 150; }
-        spawnEffect({ kind: 'timelineRing', skillId: sk.id, x: state.centerX, y: state.centerY,
-            color: state.color, radius: state.radius, maxLife: def.startup }); // 선딜엔 지면 링 프리뷰만
+                spawnEffect({ kind: 'rangeRing', skillId: sk.id, x: state.centerX, y: state.centerY, // SKILL_RANGE_BODY_V1
+            color: state.color, radius: state.radius, hitFrac: def.startup / (def.startup + 26), maxLife: def.startup + 26 });
         if (kind === 'rainField') // 하늘에서 떨어지는 그림도 선딜부터 내려와 판정 중간에 착탄한다
             spawnSkillSprite(state, state.centerX, state.centerY,
                 { mode: 'rain', radius: state.radius, areaRadius: state.radius, maxLife: def.startup + 54, hitAt: def.startup + 6 });
@@ -13355,25 +13838,28 @@ function startSkillTimeline(sk, kind, lvScale) {
         const list = timelineAliveTargets().filter(({ d }) => d <= Math.max(sk.radius || 300, 300)).slice(0, Math.max(1, sk.targets || 1));
         state.centers = list.length ? list.map(({ t }) => ({ x: t.x, y: t.y, t }))
             : [{ x: p.x + Math.cos(angle) * 150, y: p.y + Math.sin(angle) * 150, t: null }];
-        state.centers.forEach(c => spawnEffect({ kind: 'timelineRing', skillId: sk.id, x: c.x, y: c.y, targetRef: c.t,
-            color: state.color, radius: 84, maxLife: def.startup })); // 머리위 예고 링 = 판정 반경, 목표를 따라간다
+                state.centers.forEach(c => spawnEffect({ kind: 'rangeRing', skillId: sk.id, x: c.x, y: c.y, targetRef: c.t, // SKILL_RANGE_BODY_V1
+            color: state.color, radius: 84, hitFrac: def.startup / (def.startup + 26), maxLife: def.startup + 26 }));
         // 빛망치처럼 적 머리 위 하늘에서 떨어져 판정 순간(활성 3틱) 머리를 내리친다
         state.centers.forEach(c => spawnSkillSprite(state, c.x, c.y,
             { mode: 'drop', radius: 84, areaRadius: 84, yOff: -52, maxLife: def.startup + 42, hitAt: def.startup + 3, targetRef: c.t }));
     }
     if (kind === 'vortexField' || kind === 'wavePulse' || kind === 'healWave' || kind === 'chainStrike' || kind === 'groundSummon') {
-        spawnEffect({ kind: 'timelineRing', skillId: sk.id, x: p.x, y: p.y, aura: kind === 'healWave', followPlayer: true,
-            color: state.color, radius: kind === 'healWave' ? 56 : state.radius, maxLife: def.startup });
+                if (kind === 'vortexField' || kind === 'wavePulse') // SKILL_RANGE_BODY_V1 판정 반경 범위 링
+            spawnEffect({ kind: 'rangeRing', skillId: sk.id, x: p.x, y: p.y, followPlayer: true,
+                color: state.color, radius: state.radius, hitFrac: def.startup / (def.startup + 26), maxLife: def.startup + 26 });
+        spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, foot: kind === 'healWave', followPlayer: true, // SKILL_RANGE_BODY_V1 몸을 감는 링
+            color: state.color, radius: kind === 'healWave' ? 56 : 58, seed: Math.random() * 10, maxLife: def.startup + 30 });
     }
     if (kind === 'spiralArrow') {
-        spawnEffect({ kind: 'timelineRing', aura: true, skillId: sk.id, x: p.x, y: p.y, followPlayer: true,
-            color: state.color, radius: 52, maxLife: def.maxStartup }); // 차징 단계별 오라만
+                spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, followPlayer: true, // SKILL_RANGE_BODY_V1 차징 몸 링
+            color: state.color, radius: 52, seed: Math.random() * 10, maxLife: def.maxStartup + 20 });
         addText(p.x, p.y - 74, '차징 중… 손을 떼면 발사!', state.color);
     }
     // LEARN_ALL_V1: 모든 스킬 선딜에 시전자 발밑 차징 마법진 (가드·차징 활은 기존 표시 유지)
     if (kind !== 'guardCounter' && kind !== 'spiralArrow')
-        spawnEffect({ kind: 'timelineRing', aura: true, charge: true, skillId: sk.id, x: p.x, y: p.y,
-            followPlayer: true, color: state.color, radius: 58, maxLife: def.startup });
+                spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, // SKILL_RANGE_BODY_V1 선딜 몸 감싸는 링
+            followPlayer: true, color: state.color, radius: 56, seed: Math.random() * 10, maxLife: def.startup + 18 });
     p._skillTimeline = state;
     const total = kind === 'guardCounter' ? def.startup + def.ready
         : kind === 'spiralArrow' ? def.maxStartup + def.active + def.recovery
@@ -13383,8 +13869,10 @@ function startSkillTimeline(sk, kind, lvScale) {
     if (kind === 'guardCounter') {
         // 준비 자세 동안은 무적이 아니라 가드 판정으로 받는다 (피격이 반격 트리거)
         p.invincibleTimer = Math.max(p.invincibleTimer, def.startup);
-        spawnEffect({ kind: 'guardReady', x: p.x, y: p.y, angle: state.angle, radius: state.radius, color: state.color,
+                spawnEffect({ kind: 'guardReady', skillId: sk.id, seed: Math.random() * 10, x: p.x, y: p.y, angle: state.angle, radius: state.radius, color: state.color,
             followPlayer: true, maxLife: def.startup + def.ready });
+        spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, color: state.color, radius: 58, // SKILL_RANGE_BODY_V1 가드 몸 링
+            seed: Math.random() * 10, followPlayer: true, maxLife: def.startup + def.ready });
         addText(p.x, p.y - 74, '🛡️ 가드 준비! 맞으면 반격', '#fde68a');
     }
     if (sk.heal && !['holyPulse','healWave','wavePulse'].includes(kind)) {
@@ -13405,7 +13893,7 @@ function tryGuardCounter(src) {
     faceTarget(src.x, src.y, true); // 반격 순간 공격자 쪽으로
     p.skillTimer = (state.def || SKILL_TIMELINE.guardCounter).active + (state.def || SKILL_TIMELINE.guardCounter).recovery;
     p.attackTimer = p.skillTimer;
-    enterTimelineActive(state); // 피격 즉시 활성, 궤적은 이 순간에만 생성
+    enterTimelineActive(state); spawnEffect({ kind: 'starFlash', x: p.x + Math.cos(state.angle) * 62, y: p.y - 38 + Math.sin(state.angle) * 46, color: '#ffffff', radius: 36, maxLife: 8 }); // SKILL_LEARNED_APPLY_V1 흡수 자국 // 피격 즉시 활성, 궤적은 이 순간에만 생성
     playAttackSound(skillSoundKind(state.skillName), { pitch: 1.12 });
     return true;
 }
@@ -13475,7 +13963,7 @@ function updateSkillTimeline() {
                 state.peakIndex = (state.peakIndex || 0) + 1;
                 const ang = state.angle - (state.peakIndex - 1) * Math.PI / 2;
                 spawnTimelineArc(state, 3);
-                spawnEffect({ kind: 'slash', x: p.x, y: p.y - 30, followPlayer: true, angle: ang,
+                if (!SKILL_TRAJECTORY_PILOT[state.skillId]) spawnEffect({ kind: 'slash', x: p.x, y: p.y - 30, followPlayer: true, angle: ang,
                     color: state.color, radius: state.radius, maxLife: 6 });
                 diverseSectorHit(state, ang, Math.PI * 0.45, 0.30);
             }
@@ -13487,7 +13975,7 @@ function updateSkillTimeline() {
             if (state.t % 4 === 1 && (state.waveIndex || 0) < 3) { // 연계 십자: 방향 바꿔 3번
                 const ang = state.angle + (state.waveIndex || 0) * Math.PI * 2 / 3;
                 spawnTimelineArc(state, 1);
-                spawnEffect({ kind: 'slash', x: p.x, y: p.y - 30, followPlayer: true, angle: ang,
+                if (!SKILL_TRAJECTORY_PILOT[state.skillId]) spawnEffect({ kind: 'slash', x: p.x, y: p.y - 30, followPlayer: true, angle: ang,
                     color: state.color, radius: state.radius, maxLife: 5 });
                 diverseSectorHit(state, ang, Math.PI * 0.42, 0.30);
                 state.waveIndex = (state.waveIndex || 0) + 1;
@@ -13518,7 +14006,7 @@ function updateSkillTimeline() {
         } else if (state.kind === 'spiralArrow') {
             if (state.t === 13) { // SKILL_DIVERSE_V1 복귀 화살
                 state.hitSet = new Set();
-                spawnEffect({ kind: 'timelineArrow', spiral: true, x: p.x + Math.cos(state.angle) * state.radius,
+                if (!SKILL_TRAJECTORY_PILOT[state.skillId]) spawnEffect({ kind: 'timelineArrow', spiral: true, x: p.x + Math.cos(state.angle) * state.radius,
                     y: p.y + Math.sin(state.angle) * state.radius, tx: p.x, ty: p.y, color: state.color, maxLife: 12 });
             }
             const _half = Math.max(1, Math.floor(def.active / 2));
@@ -13573,7 +14061,7 @@ function updateSkillTimeline() {
                     || diverseNearestAlive(p.x, p.y, state.radius, state.chainHitSet) // SKILL_RANGE_AUTO_V1
                     || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
                 if (t) {
-                    spawnEffect({ kind: 'beam', x: from.x, y: from.y, tx: t.x, ty: t.y, targetRef: t, color: state.color, jitter: 14, maxLife: 8, hitWidth: 30 }); // SKILL_RANGE_AUTO_V1 연쇄는 대상 연결선
+                    if (!SKILL_TRAJECTORY_PILOT[state.skillId]) spawnEffect({ kind: 'beam', x: from.x, y: from.y, tx: t.x, ty: t.y, targetRef: t, color: state.color, jitter: 14, maxLife: 8, hitWidth: 30 }); // SKILL_RANGE_AUTO_V1 연쇄는 대상 연결선 SKILL_TRAJECTORY_PILOT_V2
                     spawnSkillSprite(state, t.x, t.y, { maxLife: 28, hitAt: 0, targetRef: t });
                     state.chainHitSet.add(t); state.chainFrom = { x: t.x, y: t.y }; state.chainLeft--;
                     applyTimelineHit(state, t, { hitSet: new Set(), mult: state.mult * 0.90, raw: true });
@@ -13750,6 +14238,7 @@ function useSkill(skillId) {
                 const dirVec = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.facingDir || 'down'];
                 cx = p.x + dirVec[0] * 150; cy = p.y + dirVec[1] * 150;
             }
+            spawnEnvResidue(cx, cy + 14, (sk.radius || 160) * 0.78, sk.color || '#38bdf8', { skillId: sk.id, name: sk.name, life: skillTierOf(sk) >= 3 ? 200 : 105, delay: 32 }); // SKILL_BOSS_TELEGRAPH_V1
             spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk), skillId: sk.id, mode: 'rain', x: cx, y: cy, yOff: (near && near.d <= (sk.radius || 160) + 190) ? -30 : -22, color: sk.color || '#38bdf8', radius: sk.radius || 160, areaRadius: sk.radius || 160, seed: Math.random() * 10, maxLife: 54 });
             targets = all.filter(({ t }) => Math.hypot(t.x - cx, t.y - cy) <= (sk.radius || 160));
         } else {
@@ -13779,6 +14268,7 @@ function useSkill(skillId) {
                 damageSkillTarget(t, mult, { tier: skillTierOf(sk), color: sk.color, sound: skillSoundKind(sk.name), knockback: sk.type === 'knockback', delivery });
                 if (skillTierOf(sk) >= 3 && !_tier3BlastDone) {
                     _tier3BlastDone = true;
+                    spawnEnvResidue(t.x, t.y + 14, (delivery === 'around' || delivery === 'rain') ? (sk.radius || 160) : 130, tierGrowColor(sk), { skillId: sk.id, name: sk.name, life: 215, delay: 6 }); // SKILL_BOSS_TELEGRAPH_V1
                     spawnEffect({ kind: 'tier3Blast', x: t.x, y: t.y - 30, color: tierGrowColor(sk),
                         radius: (delivery === 'around' || delivery === 'rain') ? (sk.radius || 160) : 140, maxLife: 34 });
                     game.shake = Math.max(game.shake || 0, 6.2);
@@ -13850,7 +14340,7 @@ function toggleAutoHunt() {
 }
 
 const ITEM_ICONS = {};
-const ITEM_ICON_SHEETS = {"검": [__TW_ASSETS[151]], "대검": [__TW_ASSETS[152]], "단검": [__TW_ASSETS[153]], "세이버": [__TW_ASSETS[154]], "레이피어": [__TW_ASSETS[155]], "도끼": [__TW_ASSETS[156]], "망치": [__TW_ASSETS[157]], "낫": [__TW_ASSETS[158]], "미늘창": [__TW_ASSETS[159]], "활": [__TW_ASSETS[160]], "지팡이": [__TW_ASSETS[161]], "완드": [__TW_ASSETS[162]], "투구": [__TW_ASSETS[163], __TW_ASSETS[164]], "왕관": [__TW_ASSETS[165]], "후드": [__TW_ASSETS[166]], "갑옷": [__TW_ASSETS[167], __TW_ASSETS[168]], "로브": [__TW_ASSETS[169]], "망토": [__TW_ASSETS[170]], "건틀릿": [__TW_ASSETS[171]], "장갑": [__TW_ASSETS[172]], "장화": [__TW_ASSETS[173], __TW_ASSETS[174]], "목걸이": [__TW_ASSETS[175], __TW_ASSETS[176]], "반지": [__TW_ASSETS[177], __TW_ASSETS[178], __TW_ASSETS[179]], "팔찌": [__TW_ASSETS[180], __TW_ASSETS[181]], "오브": [__TW_ASSETS[182]], "마법서": [__TW_ASSETS[183]], "수정구": [__TW_ASSETS[184]]};
+const ITEM_ICON_SHEETS = {"검": [__TW_ASSETS[152]], "대검": [__TW_ASSETS[153]], "단검": [__TW_ASSETS[154]], "세이버": [__TW_ASSETS[155]], "레이피어": [__TW_ASSETS[156]], "도끼": [__TW_ASSETS[157]], "망치": [__TW_ASSETS[158]], "낫": [__TW_ASSETS[159]], "미늘창": [__TW_ASSETS[160]], "활": [__TW_ASSETS[161]], "지팡이": [__TW_ASSETS[162]], "완드": [__TW_ASSETS[163]], "투구": [__TW_ASSETS[164], __TW_ASSETS[165]], "왕관": [__TW_ASSETS[166]], "후드": [__TW_ASSETS[167]], "갑옷": [__TW_ASSETS[168], __TW_ASSETS[169]], "로브": [__TW_ASSETS[170]], "망토": [__TW_ASSETS[171]], "건틀릿": [__TW_ASSETS[172]], "장갑": [__TW_ASSETS[173]], "장화": [__TW_ASSETS[174], __TW_ASSETS[175]], "목걸이": [__TW_ASSETS[176], __TW_ASSETS[177]], "반지": [__TW_ASSETS[178], __TW_ASSETS[179], __TW_ASSETS[180]], "팔찌": [__TW_ASSETS[181], __TW_ASSETS[182]], "오브": [__TW_ASSETS[183]], "마법서": [__TW_ASSETS[184]], "수정구": [__TW_ASSETS[185]]};
 
 const ITEM_ICON_INDEX = (() => {
     const rules = [['대검','대검'],['단검','단검'],['세이버','세이버'],['레이피어','레이피어'],['도끼','도끼'],['망치','망치'],['미늘창','미늘창'],['지팡이','지팡이'],['완드','완드'],['오브','오브'],['마법서','마법서'],['수정구','수정구'],['낫','낫'],['활','활'],['검','검'],['왕관','왕관'],['후드','후드'],['두건','후드'],['면갑','투구'],['투구','투구'],['판금갑옷','갑옷'],['흉갑','갑옷'],['갑옷','갑옷'],['로브','로브'],['수의','로브'],['망토','망토'],['외투','망토'],['건틀릿','건틀릿'],['팔목보호대','건틀릿'],['장갑','장갑'],['군화','장화'],['각반','장화'],['신발','장화'],['장화','장화'],['부츠','장화'],['펜던트','목걸이'],['목걸이','목걸이'],['반지','반지'],['뱅글','팔찌'],['팔찌','팔찌']];
@@ -13905,7 +14395,7 @@ function itemIconByName(it, size) {
     const cell = idx % 25, col = cell % 5, row = Math.floor(cell / 5);
     return `<span style="display:inline-block;flex:0 0 auto;width:${size}px;height:${size}px;overflow:hidden;vertical-align:middle;filter:${glow || 'none'}" title="${name}"><img src="${sheet}" alt="${name}" style="width:${size * 5}px;height:${size * 5}px;max-width:none;display:block;transform:translate(${-col * size}px,${-row * size}px)"></span>`;
 }
-const POTION_ICONS = {"hp": [__TW_ASSETS[185], __TW_ASSETS[186], __TW_ASSETS[187], __TW_ASSETS[188], __TW_ASSETS[189], __TW_ASSETS[190], __TW_ASSETS[191]], "mp": [__TW_ASSETS[192], __TW_ASSETS[193], __TW_ASSETS[194], __TW_ASSETS[195], __TW_ASSETS[196], __TW_ASSETS[197], __TW_ASSETS[198]]};
+const POTION_ICONS = {"hp": [__TW_ASSETS[186], __TW_ASSETS[187], __TW_ASSETS[188], __TW_ASSETS[189], __TW_ASSETS[190], __TW_ASSETS[191], __TW_ASSETS[192]], "mp": [__TW_ASSETS[193], __TW_ASSETS[194], __TW_ASSETS[195], __TW_ASSETS[196], __TW_ASSETS[197], __TW_ASSETS[198], __TW_ASSETS[199]]};
 const POTION_GRADE_IDX = { common:0, uncommon:1, rare:2, epic:3, legendary:4, ancient:5, mythic:6 };
 function potionIcon(kind, rarity, size) { const arr = POTION_ICONS[kind] || POTION_ICONS.hp; return `<img src="${arr[POTION_GRADE_IDX[rarity] ?? 0]}" style="width:${size}px;height:${size}px;object-fit:contain" alt="물약">`; }
 function getPotionSummary() { // POTION_SAME_FIX_V1
@@ -14042,8 +14532,8 @@ function renderQuickSlots() {
         let rowsHtml = equippedSkills.map(sk =>
             `<div class="quick-row"><button class="quick-btn" onpointerdown="event.stopPropagation(); useSkill('${sk.id}');" onclick="event.stopPropagation();"><span class="quick-icon">${skillIconHtml(sk, 34)}</span><span class="quick-name">${sk.name}</span><div class="quick-cd" style="display:none"></div></button></div>`
         ).join('');
-        if (showHp) rowsHtml += `<div class="quick-row"><button class="quick-btn side-btn potion-btn" onpointerdown="event.stopPropagation(); useQuickPotion('hp');" onclick="event.stopPropagation();" title="체력 물약 +${pot.hpHeal}">${potionIcon('hp', pot.hpRarity, 30)}<span class="quick-name">체력${pot.hpHeal?' +'+formatKoreanNum(pot.hpHeal):''}</span><span class="quick-count">${formatKoreanNum(pot.hpCount)}</span><div class="quick-cd" style="display:none"></div></button></div>`;
-        if (showMp) rowsHtml += `<div class="quick-row"><button class="quick-btn side-btn potion-btn" onpointerdown="event.stopPropagation(); useQuickPotion('mp');" onclick="event.stopPropagation();" title="마나 물약 +${pot.mpHeal}">${potionIcon('mp', pot.mpRarity, 30)}<span class="quick-name">마나${pot.mpHeal?' +'+formatKoreanNum(pot.mpHeal):''}</span><span class="quick-count">${formatKoreanNum(pot.mpCount)}</span><div class="quick-cd" style="display:none"></div></button></div>`;
+        if (showHp) rowsHtml += `<div class="quick-row"><button class="quick-btn side-btn potion-btn" onpointerdown="event.stopPropagation(); useQuickPotion('hp');" onclick="event.stopPropagation();" title="체력 물약 +${pot.hpHeal}">${potionIcon('hp', pot.hpRarity, 30)}<span class="quick-name">체력${pot.hpHeal?' +'+formatKoreanNum(pot.hpHeal):''}</span>${pot.hpCount?`<span class="quick-count">${formatKoreanNum(pot.hpCount)}</span>`:''}<div class="quick-cd" style="display:none"></div></button></div>`;
+        if (showMp) rowsHtml += `<div class="quick-row"><button class="quick-btn side-btn potion-btn" onpointerdown="event.stopPropagation(); useQuickPotion('mp');" onclick="event.stopPropagation();" title="마나 물약 +${pot.mpHeal}">${potionIcon('mp', pot.mpRarity, 30)}<span class="quick-name">마나${pot.mpHeal?' +'+formatKoreanNum(pot.mpHeal):''}</span>${pot.mpCount?`<span class="quick-count">${formatKoreanNum(pot.mpCount)}</span>`:''}<div class="quick-cd" style="display:none"></div></button></div>`;
         quickSlotEl.innerHTML = rowsHtml;
         quickSlotEl._btns = [...quickSlotEl.querySelectorAll('.quick-btn')];
         quickSlotEl._cds = [...quickSlotEl.querySelectorAll('.quick-cd')];
@@ -14122,7 +14612,7 @@ function useBagItem(idx) {
         item.count--;
         if (item.count <= 0) game.bag.splice(idx, 1);
     } else if (item.type === 'seed') { addText(p.x, p.y - 62, '🌱 농장 텃밭을 눌러 심어주세요', '#4ade80');
-    } else if (item.type === 'equip') {
+    } else if(item.type==="title"){if(item.titleId){game.title=item.titleId;addText(p.x,p.y-62,"칭호 장착: "+item.name,"#f59e0b");playSound("coin");saveGame(false)}}else if(item.type==="equip") {
         let slot = item.slot;
         if (slot === 'ring') slot = ['ring1', 'ring2', 'ring3'].find(k => !game.equipment[k] || !game.equipment[k].id) || 'ring1';
         const prev = game.equipment[slot];
@@ -14155,7 +14645,7 @@ function unequipSlot(slotKey) {
 
 function sellBagItem(idx) {
     const item = game.bag[idx];
-    if (!item) return;
+    if (!item) return;if(item.type==="title"){addText(game.player.x,game.player.y-62,"칭호는 판매할 수 없어요","#f87171");return;}
     game.gold += (item.price || 25) * (item.count || 1);
     game.bag.splice(idx, 1);
     playSound('coin'); renderModal();
@@ -14498,10 +14988,10 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         } else if (bagCategory(it) === 'title') {
             descLines.push('이름 위에 표시되는 칭호예요.');
         }
-        if (bonusStatLabel(it)) descLines.push(`<span style="color:#2563eb;font-weight:900">${bonusStatLabel(it)}</span>`);
+        if(it.type==="equip"){const _bk={str:"힘",dex:"민첩",int:"지력",vit:"체력"};const _bd=Object.keys(_bk).map(k=>{const d=((it.bonus&&it.bonus[k])||0)-((cur.bonus&&cur.bonus[k])||0);return d?_bk[k]+" "+(d>0?"▲"+formatKoreanNum(d):"▼"+formatKoreanNum(Math.abs(d))):null}).filter(Boolean);if(_bd.length)descLines.push("보너스 스탯 비교: "+_bd.join(" · "))}if(bonusStatLabel(it))descLines.push(`<span style="color:#2563eb;font-weight:900">${bonusStatLabel(it)}</span>`);
         if (setLineHtml(it)) descLines.push(setLineHtml(it));
         (it.specials || []).forEach(sp => { const _sl = specialLabel(sp); if (_sl) descLines.push(`<span style="color:#b56812;font-weight:800">${_sl}</span>`); });
-        descLines.push(`수량 ${formatKoreanNum(it.count || 1)}개 · 판매가 ${formatKoreanNum((it.price || 25) * (it.count || 1))}g`);
+        descLines.push(it.type==="title"?`수량 ${formatKoreanNum(it.count||1)}개 · 판매 불가`:`수량 ${formatKoreanNum(it.count||1)}개 · 판매가 ${formatKoreanNum((it.price||25)*(it.count||1))}g`);
         const actionLabel = it.type === 'equip' ? '착용' : (bagCategory(it) === 'consumable' ? '사용' : (bagCategory(it) === 'appearance' ? '적용' : (bagCategory(it) === 'title' ? '장착' : '확인')));
         detailHtml = `<div class="inv-detail">
             <div class="inv-detail-head">
@@ -14514,7 +15004,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             ${descLines.map(line => `<div class="eq-sub" style="margin-top:7px;font-size:12.5px">${line}</div>`).join('')}
             <div class="eq-actions" style="margin-top:10px">
                 <button class="eq-btn primary" onclick="useBagItem(${idx})">${actionLabel}</button>
-                <button class="eq-btn ghost" onclick="sellBagItem(${idx})">${formatKoreanNum((it.price || 25) * (it.count || 1))}g에 팔기</button>
+                ${it.type==="title"?"":`<button class="eq-btn ghost" onclick="sellBagItem(${idx})">${formatKoreanNum((it.price||25)*(it.count||1))}g에 팔기</button>`}
             </div>
         </div>`;
     }
@@ -14915,7 +15405,7 @@ menuBtns.forEach(btn => {
     });
 });
 
-function renderModal() {
+function renderModal() {/*ERROR_CHECK_20261227*/try{const _mp=document.getElementById("modal-panel");if(_mp){if(game.activeUiTab==="party"){_mp.style.setProperty("top","auto","important");_mp.style.setProperty("bottom","18px","important");_mp.style.setProperty("left","18px","important");_mp.style.setProperty("right","18px","important");_mp.style.setProperty("max-height","62dvh","important");_mp.style.setProperty("border-radius","18px","important")}else{["top","bottom","left","right","max-height","border-radius"].forEach(k=>_mp.style.removeProperty(k))}}}catch(e){}
     if (game.activeUiTab === 'npc') game.activeUiTab = null; // SCREEN_TALK_V1
     const _hideBtns = Boolean(game.activeUiTab);
     const _ab = document.getElementById('auto-btn'); if (_ab) _ab.style.display = _hideBtns ? 'none' : 'flex';
@@ -14944,7 +15434,7 @@ function renderModal() {
             { key: 'intStat', label: '지력', icon: '✳', bg: '#ede9fe', sub: '마법 공격력 +1 · 최대 마나 +6' },
             { key: 'vit', label: '체력', icon: '❤', bg: '#fee2e2', sub: '최대 체력 +5' }
         ];
-        body = `<div class="ref-sub">레벨 업마다 5포인트가 쌓여요.</div><div class="ref-points">남은 포인트 : ${formatKoreanNum(p.statPoints)}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${formatKoreanNum(p[c.key])}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}', 1)" ${p.statPoints<=0?'disabled':''}>+1</button><button class="inc-btn" onclick="allocateStat('${c.key}', 5)" ${p.statPoints<=0?'disabled':''}>+5</button></div></div>`).join('') + `<div class="ref-sec">지금 능력</div><div class="ref-table"><div class="ref-row"><span>물리 공격력</span><span class="ref-row-val">${formatKoreanNum(st.physAtk)}</span></div><div class="ref-row"><span>마법 공격력</span><span class="ref-row-val">${formatKoreanNum(st.magAtk)}</span></div><div class="ref-row"><span>방어력</span><span class="ref-row-val">${formatKoreanNum(st.def)}</span></div><div class="ref-row"><span>최대 체력</span><span class="ref-row-val">${formatKoreanNum(p.maxHp)}</span></div><div class="ref-row"><span>치명타 확률</span><span class="ref-row-val">${st.crit}%</span></div><div class="ref-row"><span>치명타 피해</span><span class="ref-row-val">${st.critDmg}%</span></div><div class="ref-row"><span>흡혈</span><span class="ref-row-val">${st.lifestealChance || 0}% 확률 · 피해의 ${st.lifestealPct || 0}% 회복</span></div><div class="ref-row"><span>이동 속도</span><span class="ref-row-val">+${st.moveSpeed || 0}%</span></div><div class="ref-row"><span>공격 속도</span><span class="ref-row-val">+${st.atkSpdBonus}%</span></div><div class="ref-row"><span>경험치 획득</span><span class="ref-row-val">+${st.expBonus}%</span></div><div class="ref-row"><span>아이템 드랍 확률</span><span class="ref-row-val">${st.dropRate}%</span></div><div class="ref-row"><span>자동 공격 거리</span><span class="ref-row-val">${st.autoRange}</span></div></div><div class="ref-sec">전직의성소 안내</div>
+        body = `<div class="ref-sub">레벨 업마다 5포인트가 쌓여요.</div><div class="ref-points">남은 포인트 : ${formatKoreanNum(p.statPoints)}</div>` + cards.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:${c.bg}">${c.icon}</div><div><div class="ref-name">${c.label} ${formatKoreanNum(p[c.key]+(Object.values(game.equipment||{}).reduce((a,it)=>a+((it&&it.bonus&&it.bonus[c.key==="intStat"?"int":c.key])||0),0)))}${(()=>{const _b=Object.values(game.equipment||{}).reduce((a,it)=>a+((it&&it.bonus&&it.bonus[c.key==="intStat"?"int":c.key])||0),0);return _b?' <span style="color:#2563eb;font-size:12px">(장비 +'+formatKoreanNum(_b)+')</span>':''})()}</div><div class="ref-desc">${c.sub}</div></div></div><div class="ref-btns"><button class="inc-btn" onclick="allocateStat('${c.key}', 1)" ${p.statPoints<=0?'disabled':''}>+1</button><button class="inc-btn" onclick="allocateStat('${c.key}', 5)" ${p.statPoints<=0?'disabled':''}>+5</button></div></div>`).join('') + `<div class="ref-sec">지금 능력</div><div class="ref-table"><div class="ref-row"><span>물리 공격력</span><span class="ref-row-val">${formatKoreanNum(st.physAtk)}</span></div><div class="ref-row"><span>마법 공격력</span><span class="ref-row-val">${formatKoreanNum(st.magAtk)}</span></div><div class="ref-row"><span>방어력</span><span class="ref-row-val">${formatKoreanNum(st.def)}</span></div><div class="ref-row"><span>최대 체력</span><span class="ref-row-val">${formatKoreanNum(p.maxHp)}</span></div><div class="ref-row"><span>치명타 확률</span><span class="ref-row-val">${st.crit}%</span></div><div class="ref-row"><span>치명타 피해</span><span class="ref-row-val">${st.critDmg}%</span></div><div class="ref-row"><span>흡혈</span><span class="ref-row-val">${st.lifestealChance || 0}% 확률 · 피해의 ${st.lifestealPct || 0}% 회복</span></div><div class="ref-row"><span>이동 속도</span><span class="ref-row-val">+${st.moveSpeed || 0}%</span></div><div class="ref-row"><span>공격 속도</span><span class="ref-row-val">+${st.atkSpdBonus}%</span></div><div class="ref-row"><span>경험치 획득</span><span class="ref-row-val">+${st.expBonus}%</span></div><div class="ref-row"><span>아이템 드랍 확률</span><span class="ref-row-val">${st.dropRate}%</span></div><div class="ref-row"><span>자동 공격 거리</span><span class="ref-row-val">${st.autoRange}</span></div></div><div class="ref-sec">전직의성소 안내</div>
 <div class="ref-sub">전직은 중앙 마을 서쪽 <b>전직의성소</b>에 다가가서 진행할 수 있습니다. (현재 ${isNearJobSanctuary() ? '<b style="color:#16a34a">성소 내부</b>' : '성소 밖'})</div>
 <button class="ref-cta indigo" style="margin-bottom:8px" onclick="openJobSanctuaryModal()" ${isNearJobSanctuary() ? '' : 'disabled'}>🏛 전직의성소 열기</button>
 <button class="ref-cta teal" onclick="game.activeUiTab='skill';menuBtns.forEach(b=>b.classList.toggle('active',b.dataset.tab==='skill'));renderModal();">⚔ 스킬 창 · 남은 스킬 포인트 ${formatKoreanNum(p.skillPoints)}</button><div class="ref-sub" style="text-align:center">총 레벨 ${p.level} · 처치 ${formatKoreanNum(p.kills)} · 자동 저장 켜짐</div><div style="display:flex;gap:8px;margin-top:4px"><button class="ref-cta indigo" style="margin:0;flex:1" onclick="saveGame(true)">💾 지금 저장</button></div>`;
@@ -15012,7 +15502,7 @@ function renderModal() {
             const equipped = !(game.quickOff && game.quickOff[sk.id]);
             const sel = game._skillSel === sk.id;
             return `<div style="display:inline-flex;flex-direction:column;align-items:center;width:23%;margin:1%;vertical-align:top">
-              <button onclick="game._skillSel = game._skillSel === '${sk.id}' ? null : '${sk.id}'; renderModal();" style="width:60px;height:60px;border-radius:16px;border:3px solid ${sel ? '#f59e0b' : (sk.color || '#e7dcc6')};background:${equipped ? (sk.color || '#f59e0b') : '#fffdf8'};font-size:32px;cursor:pointer;position:relative">${skillIconHtml(sk, 52)}${equipped ? '<span style="position:absolute;top:-7px;right:-7px;background:#f59e0b;color:#fff;font-size:10px;font-weight:900;border-radius:99px;padding:1px 6px">장착</span>' : ''}</button>
+              <button onclick="game._skillSel = game._skillSel === '${sk.id}' ? null : '${sk.id}'; renderModal();" style="width:60px;height:60px;border-radius:16px;border:3px solid ${sel ? '#f59e0b' : (sk.color || '#e7dcc6')};background:${equipped ? '#fff3d6' : '#fffdf8'};font-size:32px;cursor:pointer;position:relative">${skillIconHtml(sk, 52)}${equipped ? '<span style="position:absolute;top:-7px;right:-7px;background:#f59e0b;color:#fff;font-size:10px;font-weight:900;border-radius:99px;padding:1px 6px">장착</span>' : ''}</button>
               <div style="font-size:10px;color:#b56812;font-weight:800;margin-top:2px">Lv.${sk.level}</div>
             </div>`;
         }).join('') + (() => {
@@ -15813,7 +16303,7 @@ function runDevCommand(text) { // DEV_RESET_V1
     if (cmd === '시간이동') { game.timeOffset = (game.timeOffset || 0) + 10800; say('시간을 이동했어요 (낮↔밤)'); return true; }
     if (cmd === '무적') { game.devInvincible = !game.devInvincible; say(game.devInvincible ? '무적 ON' : '무적 OFF'); return true; }
     if (cmd === '회복') { p.hp = p.maxHp; p.mp = p.maxMp; say('전부 회복했어요'); return true; }
-    if (cmd === '마을') { if (game.dungeon) exitDungeon(); game.farmMap = false; p.x = CENTER_X; p.y = CENTER_Y + 20; say('마을로 이동했어요'); return true; }
+    if (cmd === '마을') { if (game.dungeon) exitDungeon(); game.farmMap = false; p.x = CENTER_X; p.y = CENTER_Y + 150; say('마을로 이동했어요'); return true; }
     say('모르는 명령어예요. /도움말 을 쳐보세요'); return true;
 }
 function sendChat() {
@@ -16272,7 +16762,7 @@ function update() {
             if (g._syncX != null) { g.x += (g._syncX - g.x) * 0.22; g.y += (g._syncY - g.y) * 0.22; }
             if (g.burnTimer > 0) g.burnTimer--; if (g.poisonTimer > 0) g.poisonTimer--;
             if (g.freezeTimer > 0) g.freezeTimer--; if (g.stunTimer > 0) g.stunTimer--;
-            if (g.slowTimer > 0) g.slowTimer--; if (g.casting > 0) g.casting--;
+            if (g.slowTimer > 0) g.slowTimer--; if (g.shockTimer > 0) g.shockTimer--; if (g.casting > 0) g.casting--;
             if (Math.hypot(p.x - g.x, p.y - g.y) <= 66 && (!g.atkCd || g.atkCd <= 0) && !(g.freezeTimer > 0) && !(g.stunTimer > 0)) monsterAttackPlayer(g);
             return;
         }
@@ -16298,7 +16788,7 @@ function update() {
         }
         if (g.freezeTimer > 0) { g.freezeTimer--; return; }
         if (g.stunTimer > 0) { g.stunTimer--; return; }
-        if (g.slowTimer > 0) g.slowTimer--; // 프로스트 노바 슬로우
+        if (g.slowTimer > 0) g.slowTimer--; if (g.shockTimer > 0) g.shockTimer--; // 프로스트 노바 슬로우
         let _mtx = p.x, _mty = p.y, _mtIsMe = true; // MULTI_MERGE_V1 가장 가까운 플레이어 추격
         if (game._worldSynced) for (const _rp of (game.remotePlayers || [])) {
             if (Math.hypot(_rp.x - g.x, _rp.y - g.y) < Math.hypot(_mtx - g.x, _mty - g.y)) { _mtx = _rp.x; _mty = _rp.y; _mtIsMe = false; } }
@@ -16356,6 +16846,7 @@ function update() {
         const _bFrozen = updateHitReaction(b); // 히트스톱·넉백·강인도 붕괴
         if (b.hit > 0 && !_bWasStop) b.hit--;
         if (b.freezeTimer > 0) b.freezeTimer--;
+        if (b.burnTimer > 0) b.burnTimer--; if (b.poisonTimer > 0) b.poisonTimer--; if (b.shockTimer > 0) b.shockTimer--; // STATUS_BODY_V1
         if (b.atkCd > 0) b.atkCd--;
         if (b.atkAnim > 0) b.atkAnim--;
         const distBoss = Math.hypot(p.x - b.x, p.y - b.y);
@@ -16401,7 +16892,7 @@ function update() {
             unlockStage(nextSt);
             setStage(nextSt);
             p.x = CENTER_X;
-            p.y = CENTER_Y + 20;
+            p.y = CENTER_Y + 150;
             p.prevX = p.x;
             p.prevY = p.y;
             playSound('levelup');
@@ -17134,14 +17625,14 @@ function drawStageAmbient() {
 // ===== 맵 전체 치비 스프라이트 (캐릭터와 같은 그림체로 생성한 아틀라스) =====
 // 바닥 타일 ST.1~30 x4, 테마 배경물 ST.1~30 x8, 마을 건물 16, 시설 6x3프레임,
 // 성벽·성문, 마을 장식 16, 랜드마크 ST.1~30, 농장·작물·던전 전부 스프라이트다.
-const MAP_CHIBI = {ground:__TW_ASSETS[199],theme:__TW_ASSETS[200],town:__TW_ASSETS[201],facility:__TW_ASSETS[202],wall:__TW_ASSETS[203],decor:__TW_ASSETS[204],landmark:__TW_ASSETS[205],farm:__TW_ASSETS[206],crop:__TW_ASSETS[207],dungeon:__TW_ASSETS[208]};
+const MAP_CHIBI = {ground:__TW_ASSETS[200],theme:__TW_ASSETS[201],town:__TW_ASSETS[202],facility:__TW_ASSETS[203],wall:__TW_ASSETS[204],decor:__TW_ASSETS[205],landmark:__TW_ASSETS[206],farm:__TW_ASSETS[207],crop:__TW_ASSETS[208],dungeon:__TW_ASSETS[209]};
 const MAP_CHIBI_IMG = {};
 Object.entries(MAP_CHIBI).forEach(([k,src])=>{ const im=new Image(); im.src=src; MAP_CHIBI_IMG[k]=im; });
 // ===== 맵 고품질 스프라이트 (MAP_QUALITY_V1) =====
 // 참고 이미지 수준으로 새로 생성한 바닥 질감·나무·수정·꽃 패치 스프라이트.
 // 바닥은 거울 타일링이라 이음새·경계선이 없고, 테마가 다른 스테이지는
 // 질감만 옅게 얹어 원래 테마 색을 유지한다. 코드 도형으로 그리지 않는다.
-const MAP_HQ = {ground:__TW_ASSETS[209],tree:__TW_ASSETS[210],crystal:__TW_ASSETS[211],detail:__TW_ASSETS[212]};
+const MAP_HQ = {ground:__TW_ASSETS[210],tree:__TW_ASSETS[211],crystal:__TW_ASSETS[212],detail:__TW_ASSETS[213]};
 const MAP_HQ_IMG = {};
 Object.entries(MAP_HQ).forEach(([k,src])=>{ const im=new Image(); im.src=src; MAP_HQ_IMG[k]=im; });
 function hqMapReady(k){ const im=MAP_HQ_IMG[k]; return !!(im&&im.complete&&im.naturalWidth); }
@@ -17149,7 +17640,7 @@ function hqMeadowStage(){ return [1,2,3,13,23].includes(Number(game.stage)||1); 
 // ===== 테마별 고품질 바닥 (MAP_ALL_THEME_V1) =====
 // ST.4~30 각 테마 전용 바닥 텍스처. 초원(ST.1~3·13·23)은 기존 HQ 잔디.
 // 2층(ST.22~30)은 같은 테마에 어두운 막을 얹어 깊이를 준다. 경계선 없음.
-const MAP_HQ_THEME = {mist:__TW_ASSETS[213],rift:__TW_ASSETS[214],snow:__TW_ASSETS[215],ash:__TW_ASSETS[216],lava:__TW_ASSETS[217],abyss:__TW_ASSETS[218],holy:__TW_ASSETS[219],spirit:__TW_ASSETS[220],stone:__TW_ASSETS[221],shore:__TW_ASSETS[222],war:__TW_ASSETS[223],sky:__TW_ASSETS[224]};
+const MAP_HQ_THEME = {mist:__TW_ASSETS[214],rift:__TW_ASSETS[215],snow:__TW_ASSETS[216],ash:__TW_ASSETS[217],lava:__TW_ASSETS[218],abyss:__TW_ASSETS[219],holy:__TW_ASSETS[220],spirit:__TW_ASSETS[221],stone:__TW_ASSETS[222],shore:__TW_ASSETS[223],war:__TW_ASSETS[224],sky:__TW_ASSETS[225]};
 const MAP_HQ_THEME_IMG = {};
 Object.entries(MAP_HQ_THEME).forEach(([k,src])=>{ const im=new Image(); im.src=src; MAP_HQ_THEME_IMG[k]=im; });
 function hqThemeKey(stage){
@@ -17770,7 +18261,7 @@ function drawNpcNameplate(x, y, label) {
 
 
 
-const THEME_NPC_SRC = __TW_ASSETS[225];
+const THEME_NPC_SRC = __TW_ASSETS[226];
 const THEME_NPC_IMG = new Image(); THEME_NPC_IMG.src = THEME_NPC_SRC;
 const THEME_NPC_NAMES = [['꽃집 로제', '농부 토토', '양치기 미미'], ['이슬요정 루루', '낚시꾼 피피', '꽃상인 모모'], ['드루이드 오크', '다람쥐지기 리리', '나무꾼 잭'], ['등불지기 노아', '유령소녀 유유', '박쥐지기 바바'], ['광부 코코', '수정상인 아메', '두더지기 모리'], ['설녀 유키', '펭귄지기 펭펭', '얼음낚시꾼 할배'], ['해골집사 본', '까마귀지기 크로', '가고일지기 가고'], ['대장장이 마그', '불꽃소녀 플레', '불사조지기 피닉'], ['심연지기 아비', '그림자상인 셰이', '악마소녀 데미'], ['천사 세라', '빛사제 루멘', '유니콘지기 유니'], ['불정령 이그', '물정령 아쿠', '바람정령 실프']];
 const THEME_NPC_LINES = ['오늘도 좋은 날이에요!', '몬스터 조심하세요!', '보스방은 북쪽이에요.', '장비 자랑해 주세요!', '회복의샘에서 쉬어가세요.'];
@@ -17790,7 +18281,7 @@ function npcRumorLine(idx) {
 function npcTalkLines(name, idx) {
     return ['안녕하세요, 모험가님! 저는 ' + name + '예요.', npcRumorLine(idx), '보스방은 북쪽이에요. 회복의샘에서 쉬어가세요.', '퀘스트 창에서 제 의뢰를 확인할 수 있어요. 잘 부탁해요!'];
 }
-const DUNGEON_CAVE_IMG = new Image(); DUNGEON_CAVE_IMG.src = __TW_ASSETS[226];
+const DUNGEON_CAVE_IMG = new Image(); DUNGEON_CAVE_IMG.src = __TW_ASSETS[227];
 function npcWalkers() {
     const key = game.stage + ':' + CENTER_X + ',' + CENTER_Y;
     if (!game._npcWalk || game._npcWalkKey !== key) {
@@ -17897,7 +18388,7 @@ function drawThemeNpcs() {
                 ? game._talkBubble.lines[Math.min(game._talkBubble.line, game._talkBubble.lines.length - 1)]
                 : (Math.floor(game.frame / 240) % 2 === 0 ? npcRumorLine(idx) : THEME_NPC_LINES[(Math.floor(game.frame / 240) + idx) % THEME_NPC_LINES.length]);
             if (_talking) game._npcTalkDraw = { x, y: n.y - 146, line, name: names[i], hint: game._talkBubble.line < game._talkBubble.lines.length - 1 ? '말걸기 버튼을 눌러 다음' : '말걸기 버튼을 눌러 끝내기' }; // HEAD_FIXED_V1 말풍선 고정
-            else drawSpeechBubble(x, n.y - 104, line, { maxW: 240, maxLines: 3 }); // HEAD_FIXED_V1 말풍선 고정
+            else drawSpeechBubble(x, n.y - 168, line, { maxW: 240, maxLines: 3 }); // HEAD_FIXED_V1 말풍선 고정
         }
     });
     drawShopNpc(); // GENERAL_STORE_NPC_V1
@@ -17992,7 +18483,7 @@ function drawIllustratedObjects() {
     if (nmVisible(game.fountain.x, game.fountain.y, 300)) {
         drawValueLandmark(game.fountain.x, game.fountain.y + 34, 72, 20, '#38bdf8');
         if (!worldMapReady() && !villageSpritesReady()) drawNpcSprite('fountain', game.fountain.x, game.fountain.y + 34, 150);
-        drawNpcNameplate(game.fountain.x, game.fountain.y + 44, '회복의샘');
+        drawNpcNameplate(game.fountain.x - 128, game.fountain.y + 44, '회복의샘'); // POLISH_AUDIT_V2
     }
     if (!worldMapReady() && !villageSpritesReady()) {
         game.lamps.forEach(l => { if (nmVisible(l.x, l.y, 260)) drawNpcSprite('lamp', l.x, l.y + 24, 112); });
@@ -18582,7 +19073,7 @@ function drawIllustratedGroundRaw() {
     mapClearings().forEach((c, ci) => {
         if (c.x < game.camX - 360 || c.x > game.camX + vw + 360 || c.y < game.camY - 320 || c.y > game.camY + vh + 320) return; // OPTIMIZE_V2
         // 공터 경계선 없이: 넓힌 타원을 옅게 겹쳐 사냥터 바닥으로 번진다
-        [[104, 0.023], [80, 0.057], [58, 0.175], [38, 0.216], [20, 0.201], [0, 0.118]].forEach(([g, a]) => {
+        featherSteps(104, 0.58, 28).forEach(([g, a]) => { // SOUTH_BOUNDARY_V1
             ctx.save();
             ctx.beginPath(); ctx.ellipse(c.x, c.y, 238 + g, 178 + g * 0.75, 0, 0, Math.PI * 2); ctx.clip();
             fillSoftMapPattern('ground', _od.clearTile, _grow, c.x - 238 - g, c.y - 178 - g, 476 + g * 2, 356 + g * 2, a * 0.38); // STAGE_MATCH_V1
@@ -19227,7 +19718,7 @@ function mapLayerEntities() {
     const bc = (typeof bossRoomCenter === 'function' && game.northBoss) ? bossRoomCenter() : { x: CENTER_X, y: 300 };
     const names = THEME_NPC_NAMES[(game.stage - 1) % 11] || THEME_NPC_NAMES[0];
     game._mapEntities = {
-        spawn: { type: 'spawn', x: CENTER_X, y: CENTER_Y + 20 },
+        spawn: { type: 'spawn', x: CENTER_X, y: CENTER_Y + 150 },
         portals: [
             { type: 'portal', id: 'warpGate', x: game.warpGate.x, y: game.warpGate.y, r: game.warpGate.radius || 95 },
             { type: 'portal', id: 'stagePortal', x: game.stagePortal.x, y: game.stagePortal.y, r: 90, active: !!game.stagePortal.active },
@@ -19540,47 +20031,10 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
         ctx.restore();
 
         // 학습 적용: 상태이상은 부분만 표시한다 (전신을 덮으면 어지럽다)
-        ctx.save();
-        if (g.burnTimer > 0) {
-            for (let i = -1; i <= 1; i++) {
-                const fx2 = g.x + i * 17 * size, fh = (13 + Math.sin(game.frame * 0.45 + i * 2.1) * 4) * size;
-                ctx.fillStyle = i === 0 ? '#f97316' : '#fb923c'; ctx.globalAlpha = 0.9;
-                ctx.beginPath(); ctx.moveTo(fx2 - 6 * size, g.y + 13 * size);
-                ctx.quadraticCurveTo(fx2, g.y + 13 * size - fh, fx2 + 6 * size, g.y + 13 * size);
-                ctx.closePath(); ctx.fill();
-            }
-            ctx.globalAlpha = 0.16 + 0.10 * Math.sin(game.frame * 0.5);
-            ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.ellipse(g.x, g.y - 18 * size, 24 * size, 28 * size, 0, 0, Math.PI * 2); ctx.fill();
-        }
-        if (g.poisonTimer > 0) {
-            ctx.globalAlpha = 0.75; ctx.fillStyle = '#84cc16';
-            [-16, 0, 16].forEach((off, i) => {
-                const by = g.y + 11 * size - ((game.frame * 0.7 + i * 9) % 18) * size;
-                ctx.beginPath(); ctx.arc(g.x + off * size, by, 4.2 * size, 0, Math.PI * 2); ctx.fill();
-            });
-        }
-        if (g.freezeTimer > 0) {
-            ctx.globalAlpha = 0.55; ctx.fillStyle = '#bae6fd';
-            ctx.beginPath(); ctx.ellipse(g.x, g.y + 2 * size, 27 * size, 20 * size, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
-            ctx.globalAlpha = 0.9; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.ellipse(g.x, g.y + 2 * size, 27 * size, 20 * size, 0, 0, Math.PI); ctx.stroke();
-            if (g.freezeTimer < 30) { // 풀리기 직전 금
-                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.beginPath();
-                ctx.moveTo(g.x - 12 * size, g.y + 16 * size); ctx.lineTo(g.x - 2 * size, g.y + 4 * size);
-                ctx.lineTo(g.x + 8 * size, g.y + 12 * size); ctx.stroke();
-            }
-        }
-        if (g.stunTimer > 0) {
-            ctx.globalAlpha = 0.95; ctx.fillStyle = '#fde047';
-            for (let i = 0; i < 3; i++) {
-                const a = game.frame * 0.12 + i * Math.PI * 2 / 3;
-                ctx.beginPath(); ctx.arc(g.x + Math.cos(a) * 20 * size, g.y - 58 * size + Math.sin(a) * 5 * size, 3.4 * size, 0, Math.PI * 2); ctx.fill();
-            }
-        }
-        ctx.restore(); ctx.globalAlpha = 1;
+        drawStatusBody(g, g.x, g.y, size); // STATUS_BODY_V1
         if ((game.zoom || 1) < 0.55 && !g.elite && g.hp >= g.maxHp) return; // PERF_FIX_V1 줌아웃 이름표 생략
         const plateW = Math.max(58, g.name.length * 11 + 10);
-        const plateY = g.y - 52 * size;
+        const plateY = g.y - 86 * size; // POLISH_AUDIT_V1
         const _plate = plateCanvas('mon|' + g.name + '|' + (g.elite ? 1 : 0), plateW, 13, pg => {
             pg.fillStyle = g.elite ? 'rgba(120,53,15,0.85)' : 'rgba(0,0,0,0.68)';
             pg.beginPath(); pg.roundRect(0, 0, plateW, 13, 5); pg.fill();
@@ -19630,21 +20084,22 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
             b._whiteFlash > 0 ? '#ffffff' : b.hit > 0 ? '#ff6b6b' : (b.bossColor || bossTheme.bossColor),
             bossTheme.rim, bossTheme.accent, game.frame, 7.7, true, b.atkAnim || 0, true, null, b._whiteFlash || 0);
         ctx.restore();
-        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(b.x - 46, b.y - 92, 92, 16);
+        drawStatusBody(b, b.x, b.y + 4, 1.75); // STATUS_BODY_V1 // FREEZE_FROST_V1
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(b.x - 46, b.y - 120, 92, 16);
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`★ ${b.name}`, b.x, b.y - 80);
-        ctx.fillStyle = '#222'; ctx.fillRect(b.x - 46, b.y - 74, 92, 13);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 46, b.y - 74, 92 * Math.max(0, b.hp / b.maxHp), 13);
+        ctx.fillText(`★ ${b.name}`, b.x, b.y - 108);
+        ctx.fillStyle = '#222'; ctx.fillRect(b.x - 46, b.y - 102, 92, 13);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 46, b.y - 102, 92 * Math.max(0, b.hp / b.maxHp), 13);
         ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         const _bHpTxt = `${formatKoreanNum(Math.ceil(b.hp))} / ${formatKoreanNum(Math.ceil(b.maxHp))}`;
-        ctx.strokeText(_bHpTxt, b.x, b.y - 64);
-        ctx.fillStyle = '#fff'; ctx.fillText(_bHpTxt, b.x, b.y - 64);
+        ctx.strokeText(_bHpTxt, b.x, b.y - 92);
+        ctx.fillStyle = '#fff'; ctx.fillText(_bHpTxt, b.x, b.y - 92);
         // 강인도 바: 다 깎이면 크게 휘청이며 무방비가 된다
         ensurePoise(b);
-        ctx.fillStyle = '#3f2d12'; ctx.fillRect(b.x - 46, b.y - 59, 92, 8);
+        ctx.fillStyle = '#3f2d12'; ctx.fillRect(b.x - 46, b.y - 87, 92, 8);
         ctx.fillStyle = b._staggerTimer > 0 ? '#fde047' : '#f59e0b';
-        ctx.fillRect(b.x - 46, b.y - 59, 92 * Math.max(0, (b._poise ?? b._poiseMax) / b._poiseMax), 8);
+        ctx.fillRect(b.x - 46, b.y - 87, 92 * Math.max(0, (b._poise ?? b._poiseMax) / b._poiseMax), 8);
         ctx.font = '900 8px sans-serif'; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         const _poiseTxt = b._staggerTimer > 0 ? '💫 강인도 붕괴!' : '강인도';
         ctx.strokeText(_poiseTxt, b.x, b.y - 52.5); ctx.fillStyle = '#fff7d6'; ctx.fillText(_poiseTxt, b.x, b.y - 52.5);
@@ -19963,10 +20418,7 @@ function drawTitleScene() {
     if (typeof meiSprite !== 'undefined') {
         const bob = Math.sin(t * 2.4) * 5;
         tctx.save(); tctx.imageSmoothingEnabled = false;
-        tctx.fillStyle = 'rgba(255, 244, 195, 0.45)';
-        tctx.beginPath();
-        tctx.ellipse(w * 0.5, h * 0.50 + 162, 62, 16, 0, 0, Math.PI * 2);
-        tctx.fill();
+        // POLISH_AUDIT_V1 타이틀 이중 그림자 제거
         drawJobSprite(tctx, '노비스', w * 0.5, h * 0.50 + 86, 2.75, t * 60, { moving: false, attacking: false, dir: 'down', hpRatio: 1 });
         tctx.restore();
     }
@@ -20064,5 +20516,5 @@ window.addEventListener('popstate', () => {
 });
 
 </script>
-</body>
+<style id="polish-audit-v1">/*POLISH_AUDIT_V1*/.quick-name{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:58px!important;font-size:8.5px!important;line-height:1.05!important;word-break:keep-all}.quick-cd{align-items:flex-start!important;padding-top:6px!important;background:rgba(0,0,0,.45)!important}#modal-panel{box-sizing:border-box!important;padding-right:24px!important}.modal-head{padding-right:4px!important}.modal-close{flex:none!important}</style></body>
 </html>
