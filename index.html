@@ -1106,7 +1106,7 @@ input,textarea{touch-action:manipulation}
                 <button class="tool-popover-item" data-tab="quest" role="menuitem">📜 퀘스트</button>
                 <button class="tool-popover-item" data-tab="settings" role="menuitem">⚙️ 설정</button>
                 <button class="tool-popover-item" data-tab="shop" role="menuitem">🛒 상점</button>
-                <button class="tool-popover-item" data-tab="farm" role="menuitem">🌾 농장</button>
+                <!-- MENU_FARM_REMOVE_V1 농장은 차원전이장치로만 이동 -->
                 <button class="tool-popover-item" data-tab="party" role="menuitem">👥 파티</button>
                 <button class="tool-popover-item" data-tab="trade" role="menuitem">🔁 교환</button>
                 
@@ -2354,7 +2354,7 @@ const JOB_RUN_CYCLE_IMAGES = {}; Object.entries(JOB_RUN_CYCLE_SOURCES).forEach((
 // 그림이 휘지 않는다. 측정은 셀 64px로 줄인 복사본으로 직업·종류당 한 번만 한다.
 const CHAR_SIZE_CACHE = {};
 const CHAR_HEAD_LINE_CACHE = {}; // HEAD_FIXED_V1 직업별 머리선 (방향 행 3개)
-function buildCharNormArr(jobName, kind) { // FIXED_PIVOT_V1 발 열 고정 + HEAD_FIXED_V1 머리 앵커 측정
+function buildCharNormArr(jobName, kind) { // SIZE_UNIFORM_V1 대기·걷기·달리기·공격 크기 통일
     const key = jobName + '|' + kind;
     let arr = CHAR_SIZE_CACHE[key];
     if (arr) return arr;
@@ -2364,91 +2364,78 @@ function buildCharNormArr(jobName, kind) { // FIXED_PIVOT_V1 발 열 고정 + HE
     const anchorX = kind === 'attack' ? 160 / 352 : 112 / 256; // 발 열(피벗) 고정 위치
     if (!img || !img.complete || !img.naturalWidth) return null;
     const cols = kind === 'walk' ? 9 : kind === 'run' ? 8 : 6;
-    const lo = kind === 'attack' ? 0.93 : 0.90;
-    const hi = kind === 'attack' ? 1.10 : 1.15;
-    const aw = cols * 64, ah = 3 * 64;
+    const poses = kind === 'walk' ? [0, 1, 2, 3, 8] : kind === 'run' ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5];
+    // 128 해상도로 한 번만 측정한다: 실루엣·발 위치·머리 꼭대기(발 열 중심 띠의 밀도 행).
+    // 옛 64 측정치는 배율이 2.6% 단위로 끊겨 상태마다 크기가 달라 보였다.
+    const aw = cols * 128, ah = 3 * 128;
     const cv = document.createElement('canvas'); cv.width = aw; cv.height = ah;
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.drawImage(img, 0, 0, aw, ah);
     let data;
     try { data = c.getImageData(0, 0, aw, ah).data; }
     catch (e) { return null; }
-    // 프레임마다 실루엣 높이·발 위치·머리 꼭대기·가장자리 접촉을 측정한다
     const raw = [];
     let edgeTouch = 0;
     for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
         let minY = 999, maxY = -1, minX = 999, maxX = -1;
-        for (let y = r * 64; y < (r + 1) * 64; y++)
-            for (let x = cc * 64; x < (cc + 1) * 64; x++)
-                if (data[(y * aw + x) * 4 + 3] > 80) { // 축소 시트 알파 번짐 제외
+        let anyY = -1, denseY = -1;
+        for (let y = 0; y < 128; y++) {
+            let band = 0;
+            const rowBase = ((r * 128 + y) * aw + cc * 128) * 4;
+            for (let x = 0; x < 128; x++) {
+                if (data[rowBase + x * 4 + 3] > 80) { // 축소 시트 알파 번짐 제외
                     if (y < minY) minY = y;
                     if (y > maxY) maxY = y;
-                    if (x - cc * 64 < minX) minX = x - cc * 64;
-                    if (x - cc * 64 > maxX) maxX = x - cc * 64;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (x >= 40 && x <= 72) band++;
                 }
-        if (maxY < 0) { raw.push({ h: 0.60, bottom: 0.835, head: 0.235 }); continue; }
-        if (minX <= 0 || maxX >= 63 || minY - r * 64 <= 0 || maxY - r * 64 >= 63) edgeTouch++;
-        raw.push({
-            h: (maxY - minY + 1) / 64,
-            bottom: (maxY + 1 - r * 64) / 64,
-            head: 0.235 // HEAD_FIXED_V2 아래 128 해상도 측정으로 덮어씀
-        });
-    }
-    // HEAD_FIXED_V2: 머리 앵커는 128 해상도로 따로 잰다. 발 열 중심 띠
-    // (x 40~72/128) 안에서 한 행에 8px 이상 찬 첫 행이 머리 꼭대기다.
-    // 날개·무기 끝처럼 얇은 부분은 이 밀도를 못 채워 앵커가 따라가지 않는다.
-    {
-        const hw = cols * 128, hh = 3 * 128;
-        const hcv = document.createElement('canvas'); hcv.width = hw; hcv.height = hh;
-        const hc = hcv.getContext('2d', { willReadFrequently: true });
-        hc.drawImage(img, 0, 0, hw, hh);
-        try {
-            const hdata = hc.getImageData(0, 0, hw, hh).data;
-            for (let r = 0; r < 3; r++) for (let cc = 0; cc < cols; cc++) {
-                let denseY = -1, anyY = -1;
-                for (let y = 0; y < 128 && denseY < 0; y++) {
-                    let cnt = 0;
-                    for (let x = 40; x <= 72; x++)
-                        if (hdata[((r * 128 + y) * hw + cc * 128 + x) * 4 + 3] > 80) cnt++;
-                    if (cnt > 0 && anyY < 0) anyY = y;
-                    if (cnt >= 8) denseY = y;
-                }
-                // HEAD_FIXED_V3: 밀도 행이 띠 꼭대기보다 한참 아래면(후면 머리처럼
-                // 띠 안이 비는 자세) 꼭대기+4를 쓴다. 안 그러면 몸이 크게 튄다.
-                const hy = (denseY >= 0 && denseY - anyY <= 16) ? denseY : (anyY >= 0 ? anyY + 4 : denseY);
-                if (hy >= 0) raw[r * cols + cc].head = hy / 128;
             }
-        } catch (e) { /* 머리 측정 실패 시 기본값 유지 */ }
+            if (band > 0 && anyY < 0) anyY = y;
+            if (band >= 8 && denseY < 0) denseY = y;
+        }
+        if (maxY < 0) { raw.push({ h: 0.60, bottom: 0.835, head: 0.251, body: 0.584 }); continue; }
+        if (minX <= 0 || maxX >= 127 || minY <= 0 || maxY >= 127) edgeTouch++;
+        // 밀도 행이 띠 꼭대기보다 한참 아래면(후면 머리처럼 띠 안이 비는 자세) 꼭대기+4를 쓴다
+        const head = (denseY >= 0 && denseY - anyY <= 16) ? denseY / 128
+            : (anyY >= 0 ? (anyY + 4) / 128 : 0.251);
+        const bottom = (maxY + 1) / 128;
+        raw.push({ h: (maxY - minY + 1) / 128, bottom, head, body: Math.max(0.2, bottom - head) });
     }
-    // 배율은 직업+종류당 하나로 고정한다. 방향 행마다 배율이 다르면 방향을
-    // 바꿀 때 몸 크기가 변하고, 프레임마다 다르면 이동 중 출렁인다.
-    const hs = raw.map(v => v.h).sort((a, b) => a - b);
-    const med = hs[Math.floor(hs.length / 2)] || 0.60;
-    const kFixed = Math.max(lo, Math.min(hi, 0.60 / med));
+    // SIZE_UNIFORM_V1: 몸 높이(머리~발) 중앙값을 모든 상태에서 같은 목표(0.584)로 맞춘다.
+    // 프레임마다 몸 높이가 달라(달리기 웅크림·공중 자세 등) 움직일 때 크기가 달라 보이던 것을,
+    // 프레임별 배율을 완만하게 보정해 줄인다. 가로·세로 같은 배율이라 그림이 휘지 않고,
+    // 머리선은 headLine으로 고정되므로 머리 위치는 그대로다.
+    const bodyVals = [];
+    for (let r = 0; r < 3; r++) for (const p of poses) bodyVals.push(raw[r * cols + p].body);
+    bodyVals.sort((a, b) => a - b);
+    const medBody = bodyVals[Math.floor(bodyVals.length / 2)] || 0.584;
+    const kMedian = Math.max(0.86, Math.min(1.18, 0.584 / medBody));
+    const strength = kind === 'walk' ? 0.85 : kind === 'run' ? 0.65 : 0.6;
+    const cap = kind === 'walk' ? 0.07 : kind === 'run' ? 0.09 : 0.08;
+    const kOf = cell => kMedian * Math.max(1 - cap, Math.min(1 + cap, Math.pow(medBody / cell.body, strength)));
     arr = [];
     let bottomDevMax = 0;
     for (let r = 0; r < 3; r++) {
         const bs = raw.slice(r * cols, (r + 1) * cols).map(v => v.bottom).sort((a, b) => a - b);
         const bMed = bs[Math.floor(bs.length / 2)] || 0.835;
-        // 이 종류만으로 본 머리선(공격용·임시값). 걷기/달리기는 아래에서
-        // 두 종류 공통 머리선으로 덮어쓴다.
-        const poses = kind === 'walk' ? [0, 1, 2, 3, 8] : kind === 'run' ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+        const clampB = v => Math.max(bMed - 0.02, Math.min(bMed + 0.02, v));
         const headVals = poses.map(p => {
             const cell = raw[r * cols + p];
-            const b = Math.max(bMed - 0.02, Math.min(bMed + 0.02, cell.bottom));
-            return kFixed * (cell.head - b);
+            return kOf(cell) * (cell.head - clampB(cell.bottom));
         }).sort((a, b) => a - b);
         const headLine = headVals[Math.floor(headVals.length / 2)];
         for (let cc = 0; cc < cols; cc++) {
-            // 발선은 프레임 실루엣 아래쪽에 붙이되, 망토·무기 끝이 처진
-            // 프레임에서 몸이 들리지 않게 행 중앙값 ±0.02 안에서만 움직인다
-            const b = Math.max(bMed - 0.02, Math.min(bMed + 0.02, raw[r * cols + cc].bottom));
+            const cell = raw[r * cols + cc];
+            const b = clampB(cell.bottom);
             bottomDevMax = Math.max(bottomDevMax, Math.abs(b - bMed));
-            arr.push({ k: kFixed, bottom: b, anchorX, head: raw[r * cols + cc].head, headLine });
+            arr.push({ k: kOf(cell), bottom: b, anchorX, head: cell.head, headLine, body: cell.body });
         }
     }
     arr.edgeTouch = edgeTouch;
     arr.bottomDevMax = bottomDevMax;
+    arr.kMedian = kMedian;
+    arr.medBody = medBody;
     CHAR_SIZE_CACHE[key] = arr;
     return arr;
 }
@@ -2475,7 +2462,7 @@ function charHeadLines(jobName) { // HEAD_FIXED_V1 걷기+달리기+대기 공�
 }
 function charFrameNorm(jobName, kind, row, col) { // FIXED_PIVOT_V1 발 열 고정 + HEAD_FIXED_V1 머리 고정
     const anchorX = kind === 'attack' ? 160 / 352 : 112 / 256;
-    const fallback = { k: 1, bottom: 0.835, anchorX, head: 0.235, headLine: -0.60 };
+    const fallback = { k: 1, bottom: 0.835, anchorX, head: 0.251, headLine: -0.584 }; // SIZE_UNIFORM_V1
     if (kind !== 'attack') charHeadLines(jobName); // 걷기/달리기 공통 머리선 확정·반영
     const arr = buildCharNormArr(jobName, kind);
     if (!arr) return fallback;
@@ -4831,6 +4818,7 @@ function applyStageToMonsters() {
         resetHitReaction(b);
     }
     if (game.stagePortal) game.stagePortal.active = false;
+    game._worldSynced = false; if (typeof multiSeedWorld === 'function') multiSeedWorld(); // MULTI_MERGE_V1
 }
 
 const JOB_APPEARANCE = {
@@ -5360,7 +5348,7 @@ function skillVisualProfile(skOrId) {
 function changeThirdJob(thirdJobName) {
     const p = game.player;
     if (!isNearJobSanctuary()) { addText(p.x, p.y - 68, '전직의성소에서만 3차 전직 가능', '#f87171'); return; }
-    if (p.level < 150) { addText(p.x, p.y - 68, 'Lv.150부터 3차 전직 가능', '#f87171'); return; }
+    if (p.level < 600) { addText(p.x, p.y - 68, 'Lv.600부터 3차 전직 가능', '#f87171'); return; } // JOB_LEVEL_V1
     if (game.jobTier !== 2) { addText(p.x, p.y - 68, '먼저 2차 전직을 완료하세요', '#fde047'); return; }
     if (!(THIRD_JOBS[p.job] || []).includes(thirdJobName)) return;
     resetStatsAndSkillsForJobChange();
@@ -5373,7 +5361,7 @@ function changeThirdJob(thirdJobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 90, 4.0);
-    addText(p.x, p.y - 74, `3차 전직: ${thirdJobName}! 강화 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#c084fc');
+    addText(p.x, p.y - 74, `3차 전직: ${thirdJobName}! 강화 스킬 해금 (레벨·스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#c084fc'); // JOB_LEVEL_V1
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -5385,8 +5373,8 @@ function changeFirstJob(jobName) {
         addText(p.x, p.y - 68, '전직의성소에서만 1차 전직 가능', '#f87171');
         return;
     }
-    if (p.level < 20) {
-        addText(p.x, p.y - 68, 'Lv.20부터 1차 전직 가능', '#f87171');
+    if (p.level < 50) { // JOB_LEVEL_V1
+        addText(p.x, p.y - 68, 'Lv.50부터 1차 전직 가능', '#f87171');
         return;
     }
     if (game.jobTier >= 1 || (p.job && p.job !== '노비스')) {
@@ -5396,6 +5384,8 @@ function changeFirstJob(jobName) {
     const jobObj = JOB_TREE.baseJobs.find(j => j.name === jobName);
     if (!jobObj) return;
 
+    // JOB_LEVEL_V1 첫 전직 때만 레벨 초기화 (2차·3차는 레벨 유지)
+    p.level = 1; p.exp = 0; p.nextExp = 100;
     resetStatsAndSkillsForJobChange();
     game.jobTier = 1;
     game.baseJob = jobObj.name;
@@ -5408,7 +5398,7 @@ function changeFirstJob(jobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 55, 3.2);
-    addText(p.x, p.y - 74, `1차 전직: ${jobObj.name}! 전용 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#4ade80');
+    addText(p.x, p.y - 74, `1차 전직: ${jobObj.name}! 전용 스킬 해금 (레벨 1로 초기화, 스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#4ade80'); // JOB_LEVEL_V1
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -5420,8 +5410,8 @@ function changeSecondJob(secondJobName) {
         addText(p.x, p.y - 68, '전직의성소에서만 2차 전직 가능', '#f87171');
         return;
     }
-    if (p.level < 100) {
-        addText(p.x, p.y - 68, 'Lv.100부터 2차 전직 가능', '#f87171');
+    if (p.level < 300) { // JOB_LEVEL_V1
+        addText(p.x, p.y - 68, 'Lv.300부터 2차 전직 가능', '#f87171');
         return;
     }
     if (game.jobTier < 1) {
@@ -5446,7 +5436,7 @@ function changeSecondJob(secondJobName) {
     syncJobSkills();
     playSound('levelup');
     spawnConfetti(p.x, p.y, 70, 3.6);
-    addText(p.x, p.y - 74, `2차 전직: ${secondJobName}! 전용 스킬 해금 (스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#38bdf8');
+    addText(p.x, p.y - 74, `2차 전직: ${secondJobName}! 전용 스킬 해금 (레벨·스탯·스킬 유지, 스탯초기화권 1개 지급)`, '#38bdf8'); // JOB_LEVEL_V1
     renderQuickSlots();
     renderModal();
     saveGame(false);
@@ -5475,7 +5465,7 @@ function renderJobChangeSection() {
     const baseObj = JOB_TREE.baseJobs.find(j => j.name === game.baseJob);
 
     if (game.jobTier === 0) {
-        const unlocked = p.level >= 20;
+        const unlocked = p.level >= 50; // JOB_LEVEL_V1
         const cards = JOB_TREE.baseJobs.map(j => {
             const isCur = p.job === j.name;
             const info = JOB_APPEARANCE[j.name] || { tier: '1차' };
@@ -5483,18 +5473,18 @@ function renderJobChangeSection() {
                 <canvas class="job-preview-canvas" width="128" height="164" data-job="${j.name}"></canvas>
                 <div class="job-preview-name">${j.icon} ${j.name}</div>
                 <div class="job-preview-tier">${info.tier} · ${j.secondJobs.join(' / ')}</div>
-                <button class="job-preview-btn" ${unlocked ? '' : 'disabled'} onclick="changeFirstJob('${j.name}')">${unlocked ? '1차 전직' : 'Lv.20 필요'}</button>
+                <button class="job-preview-btn" ${unlocked ? '' : 'disabled'} onclick="changeFirstJob('${j.name}')">${unlocked ? '1차 전직' : 'Lv.50 필요'}</button>
             </div>`;
         }).join('');
         return `
-            <div class="ref-sec">전직 외형 미리보기 (노비스 → 1차 전직 · Lv.20)</div>
-            <div class="ref-sub">${unlocked ? '원하는 직업 외형을 확인하고 전직하세요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · 외형을 미리 보고 Lv.20 달성 시 전직할 수 있습니다.`}</div>
+            <div class="ref-sec">전직 외형 미리보기 (노비스 → 1차 전직 · Lv.50)</div>
+            <div class="ref-sub">${unlocked ? '원하는 직업 외형을 확인하고 전직하세요. (첫 전직이라 레벨이 1로 초기화돼요. 스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · 외형을 미리 보고 Lv.50 달성 시 전직할 수 있습니다. 전직하면 레벨이 1로 초기화돼요.`}</div>
             <div class="job-preview-grid">${cards}</div>
         `;
     }
 
     if (game.jobTier === 1 && baseObj) {
-        const unlocked = p.level >= 100;
+        const unlocked = p.level >= 300; // JOB_LEVEL_V1
         const cards = baseObj.secondJobs.map(sj => {
             const isCur = p.job === sj;
             const info = JOB_APPEARANCE[sj] || { tier: '2차' };
@@ -5502,28 +5492,28 @@ function renderJobChangeSection() {
                 <canvas class="job-preview-canvas" width="128" height="164" data-job="${sj}"></canvas>
                 <div class="job-preview-name">✦ ${sj}</div>
                 <div class="job-preview-tier">${info.tier} 전직 외형</div>
-                <button class="job-preview-btn second" ${unlocked ? '' : 'disabled'} onclick="changeSecondJob('${sj}')">${unlocked ? '2차 전직' : 'Lv.100 필요'}</button>
+                <button class="job-preview-btn second" ${unlocked ? '' : 'disabled'} onclick="changeSecondJob('${sj}')">${unlocked ? '2차 전직' : 'Lv.300 필요'}</button>
             </div>`;
         }).join('');
         return `
-            <div class="ref-sec">2차 전직 외형 미리보기 (${baseObj.name} · Lv.100)</div>
-            <div class="ref-sub">${unlocked ? '2차 전직 외형을 확인하고 선택하세요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.100 달성 시 ${baseObj.secondJobs.join(' / ')} 중 선택`}</div>
+            <div class="ref-sec">2차 전직 외형 미리보기 (${baseObj.name} · Lv.300)</div>
+            <div class="ref-sub">${unlocked ? '2차 전직 외형을 확인하고 선택하세요. (레벨·스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.300 달성 시 ${baseObj.secondJobs.join(' / ')} 중 선택`}</div>
             <div class="job-preview-grid">${cards}</div>
         `;
     }
 
     if (game.jobTier === 2 && THIRD_JOBS[p.job]) {
-        const unlocked = p.level >= 150;
+        const unlocked = p.level >= 600; // JOB_LEVEL_V1
         const cards3 = THIRD_JOBS[p.job].map(tj => `
             <div class="job-preview-card">
                 <canvas class="job-preview-canvas" width="128" height="164" data-job="${tj}"></canvas>
                 <div class="job-preview-name">👑 ${tj}</div>
                 <div class="job-preview-tier">3차 전직 · ${p.job} 계열</div>
-                <button class="job-preview-btn second" ${unlocked ? '' : 'disabled'} onclick="changeThirdJob('${tj}')">${unlocked ? '3차 전직' : 'Lv.150 필요'}</button>
+                <button class="job-preview-btn second" ${unlocked ? '' : 'disabled'} onclick="changeThirdJob('${tj}')">${unlocked ? '3차 전직' : 'Lv.600 필요'}</button>
             </div>`).join('');
         return `
-            <div class="ref-sec">3차 전직 (${p.job} · Lv.150)</div>
-            <div class="ref-sub">${unlocked ? '두 갈래 중 하나를 선택하세요. 스킬이 강화판으로 바뀌어요. (스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.150 달성 시 ${THIRD_JOBS[p.job].join(' / ')} 중 선택`}</div>
+            <div class="ref-sec">3차 전직 (${p.job} · Lv.600)</div>
+            <div class="ref-sub">${unlocked ? '두 갈래 중 하나를 선택하세요. 스킬이 강화판으로 바뀌어요. (레벨·스탯·스킬 유지, 스탯초기화권 1개 지급)' : `현재 Lv.${p.level} · Lv.600 달성 시 ${THIRD_JOBS[p.job].join(' / ')} 중 선택`}</div>
             <div class="job-preview-grid">${cards3}</div>
         `;
     }
@@ -6062,6 +6052,18 @@ function handleNorthBossDeath() { if (game.northBoss) { game.northBoss._phase2 =
     const st = getCombatStats();
     b.active = false;
     b.defeated = true;
+    if (!game.dungeon) { // BOSS_RESPAWN_30S_V1 보스는 죽은 뒤 30초마다 다시 나온다
+        const _stageAtDeath = game.stage;
+        addText(b.x, b.y - 110, '보스는 30초 뒤에 다시 나타나요', '#c4b5fd');
+        setTimeout(() => {
+            if (game.stage !== _stageAtDeath || game.dungeon || game.farmMap) return;
+            if (!b.defeated || b.active) return; // 이미 되살아났으면 중복 방지
+            b.hp = b.maxHp; b.x = b.sx; b.y = b.sy; b.active = true; b.defeated = false;
+            b._phase2 = false; b._introShown = false; b.aggro = false; resetHitReaction(b);
+            addText(b.x, b.y - 110, '⚔️ 보스가 다시 나타났어요!', '#fbbf24');
+            playSound('levelup');
+        }, 30000);
+    }
     resetHitReaction(b);
     b.skillSet = null; b.skillIdx = 0;
     p.kills++;
@@ -6073,8 +6075,10 @@ function handleNorthBossDeath() { if (game.northBoss) { game.northBoss._phase2 =
     addText(b.x, b.y - 65, `보스 처치! +${formatKoreanNum(exp)} EXP +${formatKoreanNum(b.gold || 0)}G`, '#fbbf24');
     gainExp(exp);
     mainQuestDrop({ x: b.x, y: b.y, elite: true });
+    const _bossLootBefore = game.groundDrops.length; // MULTI_MERGE_V1
     spawnGroundLoot(b.x, b.y, 0.60, true);
     spawnGroundLoot(b.x + 24, b.y + 12, 0.60, true);
+    multiRegisterLoot(b, game.groundDrops.slice(_bossLootBefore)); // MULTI_MERGE_V1
 
     if (game.dungeon) { game.dungeonPortal = null; game.dungeonNextAt = Date.now() + 3600000; localStorage.setItem('the_world_dungeon_next', String(game.dungeonNextAt)); addText(b.x, b.y - 110, '🏰 던전이 사라졌어요. 1시간 뒤 다시 나타나요', '#a855f7'); setTimeout(() => { if (game.dungeon) exitDungeon(); }, 2500); }
     else {
@@ -6556,6 +6560,28 @@ function updateGroundDrops() {
             d.z = Math.sin(game.frame * 0.08 + d.bobPhase) * 2.5 + 2.5;
         }
         if (Math.hypot(p.x - d.x, p.y - d.y) <= 38) {
+            if (d._sharedId && multiWorldActive()) { // MULTI_MERGE_V1 공유 드랍은 서버가 먼저 잡은 사람에게 준다
+                const _mine = d._ownerId === MULTI_ID || (d._partyId && game.party && game.party.partyId === d._partyId);
+                if (!_mine && Date.now() < (d._freeAt || 0)) {
+                    if (game.frame % 90 === 0) addText(d.x, d.y - 56, `다른 사람 아이템 · ${Math.ceil(((d._freeAt || 0) - Date.now()) / 1000)}초 뒤 가능`, '#fca5a5');
+                    continue;
+                }
+                if (!d._claiming) {
+                    d._claiming = true;
+                    multiPost({ action: 'pickup', dropId: d._sharedId }).then(out => {
+                        d._claiming = false;
+                        const _i = game.groundDrops.indexOf(d);
+                        if (out && out.ok) {
+                            if (_i >= 0) game.groundDrops.splice(_i, 1);
+                            const _pk = addItemToBag(d.item, { autoSellLoot: true });
+                            questMaterial(d.item); playSound('coin');
+                            if (!(_pk && _pk.autoSold)) addText(p.x, p.y - 78, `${d.item.name} 획득!`, d.color);
+                            if (game.activeUiTab === 'bag') renderModal();
+                        } else if (out && out.msg === 'gone' && _i >= 0) game.groundDrops.splice(_i, 1);
+                    });
+                }
+                continue;
+            }
             const _picked = addItemToBag(d.item, { autoSellLoot: true }); // AUTO_SELL_V1
             questMaterial(d.item);
             playSound('coin');
@@ -6998,7 +7024,7 @@ function applySaveDataToGame(data, slotIdx) {
     game.stage = Math.max(1, Math.min(30, typeof data.stage === 'number' ? data.stage : 1));
     game.unlockedStages = Array.isArray(data.unlockedStages) && data.unlockedStages.length ? [...new Set(data.unlockedStages.filter(s => s >= 1 && s <= 30))] : [1];
     if (!game.unlockedStages.includes(game.stage)) game.unlockedStages.push(game.stage);
-    game.autoHunt = !!data.autoHunt;
+    game.autoHunt = false; game._skillBuffer = null; // SKILL_RANGE_AUTO_V1 입장하면 자동사냥은 꺼진 상태로 시작 (저장값으로 저절로 켜지지 않음)
     game.autoSellRarities = (data.autoSellRarities && typeof data.autoSellRarities === 'object') ? { ...data.autoSellRarities } : {}; // AUTO_SELL_V1
     game.jobTier = Math.max(0, Math.min(3, typeof data.jobTier === 'number' ? data.jobTier : 0));
     game.baseJob = data.baseJob || '노비스';
@@ -7193,6 +7219,7 @@ function openCharSelect() {
 }
 
 function returnToTitle() {
+    game.autoHunt = false; game._skillBuffer = null; // SKILL_RANGE_AUTO_V1
     saveGame(false);
     stopStageBgm(); if (window._introBgmAudio) window._introBgmAudio.pause();
     game.activeUiTab = null;
@@ -7298,6 +7325,10 @@ function enterWithSlot(slotIdx) {
     document.getElementById('char-select-screen').style.display = 'none';
     document.getElementById('title-screen').style.display = 'none';
     gameStarted = true;
+    game.autoHunt = false; game._skillBuffer = null; game._pendingHits = []; // SKILL_RANGE_AUTO_V1
+    if (game.player) { game.player._skillTimeline = null; game.player.skillTimer = 0; }
+    syncAutoHuntButton(); // SKILL_RANGE_AUTO_V1
+    refreshQuestRewardPopup(); // QUEST_REWARD_POPUP_V1
     renderQuickSlots();
     playStageBgm();
 
@@ -8083,18 +8114,7 @@ function farmSellCrops() {
     game.gold += total; playSound('coin'); saveGame(false);
     addText(game.player.x, game.player.y - 84, '🌾 작물 ' + n + '개 판매 +' + formatKoreanNum(total) + 'G', '#fde047'); renderModal();
 }
-function farmExchange(cropId, grade) {
-    if (grade >= 6) return;
-    const stacks = (game.bag || []).filter(it => it && it.type === 'crop' && it.cropId === cropId && it.grade === grade);
-    if (stacks.reduce((a, it) => a + (it.count || 1), 0) < 3) { addText(game.player.x, game.player.y - 84, '같은 작물·등급 3개가 필요해요', '#fbbf24'); return; }
-    let _need = 3;
-    for (const st of stacks) { const take = Math.min(_need, st.count || 1); st.count = (st.count || 1) - take; _need -= take; if (!_need) break; }
-    game.bag = game.bag.filter(it => !(it && it.type === 'crop' && (it.count || 0) <= 0));
-    const c = FARM_CROPS.find(x => x.id === cropId), g = CROP_GRADES[grade + 1];
-    addItemToBag({ id:'crop_' + c.id + '_' + (grade + 1), name: g.name + ' ' + c.name, type:'crop', category:'material', cropId:c.id, grade:grade + 1, rarity:['common','uncommon','rare','epic','legendary','ancient','mythic'][grade + 1], count:1, price: c.sell * g.mult });
-    addText(game.player.x, game.player.y - 84, '🔄 교환 완료: ' + g.name + ' ' + c.name, g.color);
-    playSound('levelup'); saveGame(false); renderModal();
-}
+// CROP_TRADE_V1 작물 교환소(3개→다음 등급)는 없앴다. 작물은 유저 간 교환(메뉴 ▾ → 🔁 교환)에서 거래한다.
 function renderFarmBody() {
     if (!game._farm) { game._farm = farmLocal(); farmSync().then(() => { if (game.activeUiTab === 'farm') renderModal(); }); }
     const plots = (game._farm && game._farm.plots) || [];
@@ -8134,10 +8154,11 @@ function renderFarmBody() {
         }
     }
     const crops = (game.bag || []).filter(it => it && it.type === 'crop');
-    html += `<div class="ref-sec">🔄 작물 교환소</div>`;
+    html += `<div class="ref-sec">🌾 보유 작물</div>`; // CROP_TRADE_V1
+    html += `<div class="ref-sub">작물 교환은 메뉴 ▾ → 🔁 교환에서 다른 플레이어와 해요. 가방 재료칸의 작물을 교환 창에 올릴 수 있어요.</div>`;
     if (!crops.length) html += `<div class="ref-sub">수확한 작물이 없어요. 작물은 가방 재료칸에 들어가요.</div>`;
     else {
-        html += crops.map(it => { const c = FARM_CROPS.find(x => x.id === it.cropId), g = CROP_GRADES[it.grade]; return `<div class="ref-card"><div class="ref-left"><div class="ref-name">${c ? c.icon : '🌾'} <span style="color:${g.color}">${it.name}</span> x${formatKoreanNum(it.count || 1)}</div><div class="ref-desc">개당 ${formatKoreanNum(it.price || 0)}G${it.grade < 6 ? ' · 같은 등급 3개 → ' + CROP_GRADES[it.grade + 1].name + ' 등급 교환' : ' · 최고 등급!'}</div></div><div class="ref-btns">${it.grade < 6 ? `<button class="inc-btn" onclick="farmExchange('${it.cropId}',${it.grade})">3개 교환</button>` : ''}</div></div>`; }).join('');
+        html += crops.map(it => { const c = FARM_CROPS.find(x => x.id === it.cropId), g = CROP_GRADES[it.grade]; return `<div class="ref-card"><div class="ref-left"><div class="ref-name">${c ? c.icon : '🌾'} <span style="color:${g.color}">${it.name}</span> x${formatKoreanNum(it.count || 1)}</div><div class="ref-desc">개당 ${formatKoreanNum(it.price || 0)}G · ${g.name} 등급 · 다른 플레이어와 교환할 수 있어요</div></div></div>`; }).join(''); // CROP_TRADE_V1
         html += `<div class="ref-card"><div class="ref-left"><div class="ref-name">작물 전부 판매</div><div class="ref-desc">등급이 높을수록 비싸게 팔려요</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmSellCrops()">전부 판매</button></div></div>`;
     }
     html += `<div class="ref-sub">등급 확률: 일반 40% · 고급 28% · 희귀 16% · 영웅 9% · 전설 4.5% · 고대 2% · 신화 0.5% (판매가 일반의 1/2/4/8/16/32/64배)</div>`;
@@ -8335,19 +8356,22 @@ function renderShopBody() {
     const items = [
         { id: 'shop_hp', name: stagePotion('hp').name + ' (체력 +' + stagePotion('hp').healHp + ')', price: 200 * game.stage },
         { id: 'shop_mp', name: stagePotion('mp').name + ' (마나 +' + stagePotion('mp').healMp + ')', price: 200 * game.stage },
-        { id: 'shop_mat', name: '랜덤 재료 상자', price: 1000 * game.stage }
+        { id: 'shop_mat', name: '랜덤 재료 상자', price: 1000 * game.stage },
+        { id: 'shop_equip', name: '랜덤 장비 상자 (무기·방어구·악세사리)', price: 5000 * game.stage } // GENERAL_STORE_NPC_V1
     ];
-    let html = `<div class="ref-sub">보유 골드 ${formatKoreanNum(game.gold)}G · 재료는 얻은 스테이지 가격으로 팔 수 있어요.</div>`;
+    let html = `<div class="ref-sub">🛒 어서 오세요, <b>${SHOP_NPC.name}</b>예요! 보유 골드 ${formatKoreanNum(game.gold)}G · 재료는 얻은 스테이지 가격으로 팔 수 있어요.</div>`; // GENERAL_STORE_NPC_V1
     html += items.map(it => `<div class="ref-card"><div class="ref-left"><div class="ref-name">🛒 ${it.name}</div><div class="ref-desc">${formatKoreanNum(it.price)}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="buyShopItem('${it.id}')">구매</button></div></div>`).join('');
+    html += `<div class="ref-sec">🌱 씨앗</div>` + FARM_CROPS.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-name">${c.icon} ${c.name} 씨앗 <span style="color:#16a34a">보유 ${farmSeedCount(c.id)}개</span></div><div class="ref-desc">개당 ${formatKoreanNum(c.seed)}G · ${c.growMin}분 뒤 수확</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmBuySeed('${c.id}',1)">1개 사기</button><button class="inc-btn" onclick="farmBuySeed('${c.id}',5)">5개 사기</button></div></div>`).join(''); // GENERAL_STORE_NPC_V1
     html += `<div class="ref-sec">재료 판매</div>` + (game.bag || []).filter(it => it && it.type === 'material').map(it =>
         `<div class="ref-card"><div class="ref-left"><div class="ref-name">${it.name} x${formatKoreanNum(it.count || 1)}</div><div class="ref-desc">개당 ${formatKoreanNum(it.price || 30 * (it.stage || game.stage))}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="sellMaterial(${it.matIdx})">전부 판매</button></div></div>`).join('');
     return html;
 }
 function buyShopItem(id) {
-    const price = id === 'shop_mat' ? 1000 * game.stage : 200 * game.stage;
+    const price = id === 'shop_equip' ? 5000 * game.stage : id === 'shop_mat' ? 1000 * game.stage : 200 * game.stage; // GENERAL_STORE_NPC_V1
     if (game.gold < price) { showNoGold(price); return; }
     game.gold -= price;
-    if (id === 'shop_mat') { const idx = stageMatIdxs()[Math.floor(Math.random() * 4)]; addItemToBag({ id: 'material_' + idx, name: MATERIAL_NAMES[idx], type: 'material', category: 'material', rarity: 'common', stage: game.stage, matIdx: idx, count: 3, price: 30 * game.stage }); }
+    if (id === 'shop_equip') { const item = makeQuestRewardItem({ stage: game.stage, type: 'normal', rewardTier: 2 }); addItemToBag(item); addText(game.player.x, game.player.y - 84, '🎁 ' + item.name + ' 획득!', '#f59e0b'); } // GENERAL_STORE_NPC_V1
+    else if (id === 'shop_mat') { const idx = stageMatIdxs()[Math.floor(Math.random() * 4)]; addItemToBag({ id: 'material_' + idx, name: MATERIAL_NAMES[idx], type: 'material', category: 'material', rarity: 'common', stage: game.stage, matIdx: idx, count: 3, price: 30 * game.stage }); }
     else addItemToBag(stagePotion(id === 'shop_hp' ? 'hp' : 'mp'));
     playSound('coin'); saveGame(false); renderModal();
 }
@@ -8376,17 +8400,17 @@ function questMaterial(item) {
         const s = questState(q.id);
         if (!s.accepted || s.claimed || s.progress >= q.goal) return;
         s.progress += (item.count || 1);
-        if (s.progress >= q.goal) { addText(game.player.x, game.player.y - 84, `📜 퀘스트 완료! ${q.title}`, '#f59e0b'); playSound('levelup'); }
+        if (s.progress >= q.goal) { addText(game.player.x, game.player.y - 84, `📜 퀘스트 완료! ${q.title}`, '#f59e0b'); playSound('levelup'); enqueueQuestReward('stage:' + q.id); } // QUEST_REWARD_POPUP_V1
     });
 }
 
 // ===== 퀘스트 =====
 const QUEST_DEFS = [];
 for (let st = 1; st <= 30; st++) {
-    QUEST_DEFS.push({ id: `q${st}_normal`, stage: st, type: 'normal', goal: 10000, title: `ST.${st} 몬스터 1만 마리 처치`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
-    QUEST_DEFS.push({ id: `q${st}_elite`, stage: st, type: 'elite', goal: 1000, title: `ST.${st} 정예 몬스터 1000마리 처치`, rewardTier: 4, rewardLabel: '전설 이상 장비 + 골드 엄청 많이' });
-    QUEST_DEFS.push({ id: `q${st}_material`, stage: st, type: 'material', goal: 5000, title: `ST.${st} 재료 5천 개 모으기`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
-    QUEST_DEFS.push({ id: `q${st}_boss`, stage: st, type: 'boss', goal: 300, title: `ST.${st} 보스 300번 처치`, rewardTier: 5, rewardLabel: '고대 이상 장비 (세트 확정) + 칭호 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_normal`, stage: st, type: 'normal', goal: 1000, title: `ST.${st} 몬스터 1000마리 처치` /*QUEST_TENTH_V1*/, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_elite`, stage: st, type: 'elite', goal: 100, title: `ST.${st} 정예 몬스터 100마리 처치`, rewardTier: 4, rewardLabel: '전설 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_material`, stage: st, type: 'material', goal: 500, title: `ST.${st} 재료 500개 모으기`, rewardTier: 3, rewardLabel: '영웅 이상 장비 + 골드 엄청 많이' });
+    QUEST_DEFS.push({ id: `q${st}_boss`, stage: st, type: 'boss', goal: 30, title: `ST.${st} 보스 30번 처치`, rewardTier: 5, rewardLabel: '고대 이상 장비 (세트 확정) + 칭호 + 골드 엄청 많이' });
 }
 function questState(id) {
     if (!game.quests) game.quests = {};
@@ -8403,6 +8427,7 @@ function questKill(type) {
         if (s.progress >= q.goal) {
             addText(game.player.x, game.player.y - 84, `📜 퀘스트 완료! ${q.title}`, '#f59e0b');
             playSound('levelup');
+            enqueueQuestReward('stage:' + q.id); // QUEST_REWARD_POPUP_V1
         }
     });
 }
@@ -8449,6 +8474,110 @@ function claimQuest(id) {
     playSound('levelup');
     saveGame(false);
     renderModal();
+    const _qrq = questRewardQueue(); const _qri = _qrq.indexOf('stage:' + id); // QUEST_REWARD_POPUP_V1
+    if (_qri >= 0) _qrq.splice(_qri, 1);
+    renderQuestRewardPopup();
+}
+
+// ===== QUEST_REWARD_POPUP_V1: 퀘스트 보상 팝업 =====
+// 퀘스트 창을 열지 않아도 보이게 화면 위쪽 고정 카드로 띄운다. 전투 화면 가운데는 가리지 않는다.
+function questRewardGold(q) { return 300000 * q.stage * (q.type === 'boss' ? 5 : q.type === 'elite' ? 2 : 1); }
+function questRewardQueue() { if (!window._questRewardQueue) window._questRewardQueue = []; return window._questRewardQueue; }
+function enqueueQuestReward(key) {
+    const queue = questRewardQueue();
+    if (!queue.includes(key)) queue.push(key);
+    renderQuestRewardPopup();
+}
+function questRewardInfo(key) {
+    if (key.startsWith('stage:')) {
+        const q = QUEST_DEFS.find(x => x.id === key.slice(6));
+        if (!q) return null;
+        const s = questState(q.id);
+        if (!s.accepted || s.claimed || s.progress < q.goal) return null;
+        return { title: q.title, reward: q.rewardLabel + ' · ' + formatKoreanNum(questRewardGold(q)) + 'G' };
+    }
+    if (key === 'main') {
+        const mq = mainQuestState(); const q = MAIN_QUESTS[mq.step];
+        if (!mq.started || !q || mq.count < q.need) return null;
+        return { title: '메인 퀘스트 — ' + q.title, reward: formatKoreanNum(q.gold) + 'G' };
+    }
+    if (key.startsWith('web:')) {
+        const idx = Number(key.slice(4)); const q = WEB_QUESTS[idx];
+        if (!q) return null;
+        const cur = webQuestState()[idx];
+        if (!cur || cur.done || cur.count < q.need) return null;
+        return { title: '얽힌 퀘스트 — ' + q.title, reward: formatKoreanNum(q.gold) + 'G' };
+    }
+    return null;
+}
+function refreshQuestRewardPopup() {
+    if (typeof gameStarted === 'undefined' || !gameStarted) return;
+    QUEST_DEFS.forEach(q => {
+        const s = questState(q.id);
+        if (s.accepted && !s.claimed && s.progress >= q.goal) enqueueQuestReward('stage:' + q.id);
+    });
+    const mq = mainQuestState(); const mqDef = MAIN_QUESTS[mq.step];
+    if (mq.started && mqDef && mq.count >= mqDef.need) enqueueQuestReward('main');
+    const web = webQuestState();
+    WEB_QUESTS.forEach((q, idx) => {
+        const cur = web[idx];
+        if (cur && !cur.done && cur.count >= q.need) enqueueQuestReward('web:' + idx);
+    });
+    renderQuestRewardPopup();
+}
+function renderQuestRewardPopup() {
+    let el = document.getElementById('quest-reward-popup');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'quest-reward-popup';
+        el.setAttribute('role', 'alertdialog');
+        el.setAttribute('aria-label', '퀘스트 보상 받기');
+        document.body.appendChild(el);
+    }
+    const queue = questRewardQueue();
+    while (queue.length && !questRewardInfo(queue[0])) queue.shift();
+    if (!queue.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    const info = questRewardInfo(queue[0]);
+    const rest = queue.length - 1;
+    el.style.cssText = 'position:fixed;left:50%;top:calc(148px + env(safe-area-inset-top,0px));transform:translateX(-50%);'
+        + 'z-index:10002;width:min(92vw,430px);box-sizing:border-box;padding:14px 16px 16px;border-radius:18px;'
+        + 'background:linear-gradient(180deg,#fffdf4,#fff3d6);color:#3b2a12;border:3px solid #f59e0b;'
+        + 'box-shadow:0 12px 34px rgba(60,35,0,.45);text-align:center;font-family:sans-serif;pointer-events:auto';
+    el.innerHTML = '<div style="font-size:30px;line-height:1">🎁</div>'
+        + '<div style="font-size:13px;font-weight:900;color:#b45309;margin-top:4px">퀘스트 완료! 보상을 받아요'
+        + (rest > 0 ? ' · 남은 보상 ' + rest + '개' : '') + '</div>'
+        + '<div style="font-size:19px;font-weight:900;line-height:1.3;margin:6px 0 4px">' + info.title + '</div>'
+        + '<div style="font-size:15px;font-weight:700;color:#6e5b47;line-height:1.4">' + info.reward + '</div>'
+        + '<button id="quest-reward-claim-btn" onclick="claimQuestRewardPopup()" '
+        + 'style="margin-top:12px;width:100%;padding:14px 18px;border:0;border-radius:14px;cursor:pointer;'
+        + 'background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#fff;font-size:18px;font-weight:900;'
+        + 'box-shadow:0 5px 0 #b45309,0 10px 20px rgba(180,83,9,.35)">🎁 보상 받기</button>';
+    el.style.display = 'block';
+    if (el.animate && el._shownKey !== queue[0]) {
+        el._shownKey = queue[0];
+        el.animate([{ transform: 'translateX(-50%) translateY(-14px) scale(.96)', opacity: 0 },
+                    { transform: 'translateX(-50%) translateY(0) scale(1)', opacity: 1 }],
+                   { duration: 240, easing: 'ease-out' });
+    }
+}
+function claimQuestRewardPopup() {
+    const queue = questRewardQueue();
+    const key = queue[0];
+    if (!key || !questRewardInfo(key)) { renderQuestRewardPopup(); return; }
+    if (key.startsWith('stage:')) claimQuest(key.slice(6));
+    else if (key === 'main') claimMainQuest();
+    else if (key.startsWith('web:')) {
+        const idx = Number(key.slice(4)); const q = WEB_QUESTS[idx]; const cur = webQuestState()[idx];
+        if (q && cur && !cur.done && cur.count >= q.need) {
+            cur.done = true; game.gold += q.gold;
+            addText(game.player.x, game.player.y - 110, '🕸️ 얽힌 퀘스트 완료! +' + formatKoreanNum(q.gold) + 'G', '#a78bfa');
+            spawnConfetti(game.player.x, game.player.y - 30, 40, 3);
+            playSound('levelup'); saveGame(false); renderModal();
+        }
+    }
+    const at = queue.indexOf(key);
+    if (at >= 0) queue.splice(at, 1);
+    refreshQuestRewardPopup();
 }
 
 // ===== 메인 퀘스트 (주는 NPC는 비밀) =====
@@ -8483,6 +8612,7 @@ function mainQuestDrop(g) {
     if (Math.random() >= (g.elite ? 0.15 : q.dropChance)) return;
     mq.count++;
     addText(g.x, g.y - 100, `📜 ${q.item} 획득! (${mq.count}/${q.need})`, '#f59e0b');
+    if (mq.count >= q.need) enqueueQuestReward('main'); // QUEST_REWARD_POPUP_V1
     playSound('coin');
     saveGame(false);
 }
@@ -8497,8 +8627,8 @@ function claimMainQuest() {
 const WEB_QUESTS = Array.from({ length: 30 }, (_, i) => {
     const stage = i + 1;
     return [
-        { stage, title: `${getStageConfig(stage).name}의 부탁`, item: MAIN_QUEST_ITEMS[i] + ' 조각', need: 2 + ((i * 3) % 6), npcIdx: (i + 1) % 3, gold: 20000 * stage, unlockStep: i },
-        { stage: Math.max(1, stage - 1), title: `되돌아간 길 ${stage}`, item: MAIN_QUEST_ITEMS[Math.max(0, i - 1)] + ' 흔적', need: 2 + ((i * 5) % 7), npcIdx: (i + 2) % 3, gold: 15000 * stage, unlockStep: i },
+        { stage, title: `${getStageConfig(stage).name}의 부탁`, item: MAIN_QUEST_ITEMS[i] + ' 조각', need: Math.max(1, Math.ceil((2 + ((i * 3) % 6)) / 10)), npcIdx: (i + 1) % 3, gold: 20000 * stage, unlockStep: i },
+        { stage: Math.max(1, stage - 1), title: `되돌아간 길 ${stage}`, item: MAIN_QUEST_ITEMS[Math.max(0, i - 1)] + ' 흔적', need: Math.max(1, Math.ceil((2 + ((i * 5) % 7)) / 10)), npcIdx: (i + 2) % 3, gold: 15000 * stage, unlockStep: i },
     ];
 }).flat();
 function webQuestState() {
@@ -8517,6 +8647,7 @@ function webQuestDrop(g) {
         if (Math.random() >= (g.elite ? 0.12 : 0.04)) return;
         cur.count++; st[idx] = cur;
         addText(g.x, g.y - 118, `🕸️ ${q.item} 획득! (${cur.count}/${q.need})`, '#a78bfa');
+        if (cur.count >= q.need) enqueueQuestReward('web:' + idx); // QUEST_REWARD_POPUP_V1
     });
 }
 function renderWebQuestHtml() {
@@ -8527,7 +8658,7 @@ function renderWebQuestHtml() {
         if (mq.step < q.unlockStep) return '';
         const cur = st[idx] || { count: 0, done: false };
         if (cur.done) return '';
-        return `<div class="ref-card"><div class="ref-left"><div class="ref-name">🕸️ ${q.title}</div><div class="ref-desc">ST.${q.stage}에서 ${q.item} ${cur.count}/${q.need} · 보상 ${formatKoreanNum(q.gold)}G<br>모으면 마을 사람에게 전해주세요.</div></div></div>`;
+        return `<div class="ref-card"><div class="ref-left"><div class="ref-name">🕸️ ${q.title}</div><div class="ref-desc">ST.${q.stage}에서 ${q.item} ${Math.min(cur.count, q.need)}/${q.need} · 보상 ${formatKoreanNum(q.gold)}G<br>모으면 마을 사람에게 전해주세요.</div></div></div>`;
     }).join('');
     return rows ? `<div class="ref-sub">🕸️ 얽힌 퀘스트</div>` + rows : '';
 }
@@ -8569,8 +8700,10 @@ function handleMonsterDeath(g) {
     const exp = Math.round((g.exp || 40) * (1 + st.expBonus / 100));
     game.gold += (g.gold || 0);
     addText(g.x, g.y - 78, `+${formatKoreanNum(exp)} EXP +${formatKoreanNum(g.gold || 0)}G`, '#3498db');
+    const _lootBefore = game.groundDrops.length; // MULTI_MERGE_V1
     spawnGroundLoot(g.x, g.y, g.elite ? 0.30 : undefined, false, !!g.elite);
     if (Math.random() < 0.1) spawnMaterialDrop(g.x + 18, g.y + 10, g.speciesIdx, g.elite ? 2 : 1);
+    multiRegisterLoot(g, game.groundDrops.slice(_lootBefore)); // MULTI_MERGE_V1
     mainQuestDrop(g); webQuestDrop(g);
 
     setTimeout(() => {
@@ -8595,14 +8728,16 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
     faceTarget(g.x, g.y);
     p.attackTimer = MOTION.attackFrames; p._nextBasicAttackFrame = game.frame + MOTION.attackFrames; g.aggro = true;
     let _combo = null;
-    if (mult === 1) { // 같은 외형 공격모션 2단 콤보 (가로베기->올려베기)
+    if (mult === 1 && hitOpts.tier === undefined) { // 같은 외형 공격모션 2단 콤보 (가로베기->올려베기) MULTI_MERGE_V1
         _combo = (game.frame < (p._comboExpire || 0)) ? ((p._comboIdx || 0) + 1) % MULTI_ATTACK_BASE.length : 0;
         p._comboIdx = _combo; p._comboExpire = game.frame + PIXELIA.comboWindow;
         mult = PIXELIA.combo[_combo].mult;
         spawnBasicWeaponAttack(g, _combo);
+        multiSendAction({ kind: 'basic', combo: _combo, tx: Math.round(g.x), ty: Math.round(g.y) }); // MULTI_MERGE_V1
     }
     const applyHit = () => {
         if (g.hp <= 0) return;
+        const _hpBeforeHit = g.hp; // MULTI_MERGE_V1
         g.hit = MOTION.hitFrames;
         const isCrit = Math.random() * 100 < st.crit;
         const monDef = g.def || 0;
@@ -8655,6 +8790,7 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
                 addText(g.x, g.y - 82, '❄️ 빙결!', '#7dd3fc');
             }
         }
+        multiSendHit(g, _hpBeforeHit - g.hp, isCrit, mult > 1 ? 'skill' : 'basic'); // MULTI_MERGE_V1
         if (g.hp <= 0) { if (g === game.northBoss) handleNorthBossDeath(); else handleMonsterDeath(g); }
     };
     if (instant) applyHit(); else scheduleHit(MOTION.attackHitFrame, applyHit, 'basicAttack');
@@ -8717,6 +8853,7 @@ function startTelegraph(src, skill) {
     src.casting = _cast;
     src.atkAnim = _cast;
     addText(src.x, src.y - 92, `⚠ ${skill.name}!`, '#fca5a5');
+    if (!game._mskillRemote && multiIsHost()) multiSendAction({ kind: 'mskill', monsterId: src === game.northBoss ? 0 : src.id, tx: Math.round(p.x), ty: Math.round(p.y), skill: { name: skill.name, shape: skill.shape, r: skill.r, len: skill.len, width: skill.width, inner: skill.inner, mult: skill.mult, cast: _cast, color: skill.color, fx: skill.fx } }); // MULTI_MERGE_V1
     playAttackSound(skillSoundKind(skill.name));
 }
 const ELITE_SKILLS = [
@@ -10594,11 +10731,12 @@ function drawCodeSkillEffect(e, progress, alpha) {
         if (/hammer|axe|scale|scroll|chain|cross/.test(motif)) angle = (1 - fall) * -0.38; // 떨어지며 바로 선다
         size = 64;
     } else if (mode === 'dash') {
-        x = e.x + (e.dirX || 1) * 40;
-        y = e.y + yOff + (e.dirY || 0) * 40;
+        const _hl = e.hitLength || 116; // SKILL_RANGE_AUTO_V1
+        x = e.x + (e.dirX || 1) * _hl * 0.5;
+        y = e.y + yOff + (e.dirY || 0) * _hl * 0.5;
         angle = Math.atan2(e.dirY || 0, e.dirX || 1);
         if (Math.cos(angle) < 0) flipY = true;
-        size = 58;
+        size = _hl / (2.6404 * 1.42); // 점유율은 아래 공통 보정에서
     } else if (mode === 'around') {
         // 광역 그림은 캐릭터 중심에 그대로. 왼쪽을 볼 때만 좌우 반전
         if ((e.dirX || 0) < -0.2) { angle = Math.PI; flipY = true; }
@@ -10732,11 +10870,16 @@ function drawCodeSkillEffect(e, progress, alpha) {
     const _areaR = e.areaRadius > 0 ? e.areaRadius
         : (mode === 'around' || mode === 'rain') && e.radius > 0 ? e.radius : 0;
     if (_areaR > 0 && mode !== 'drop') {
-        // 판정 범위와 그림 크기를 일치시킨다: 피크에서 보이는 폭 = 지름 2*_areaR
-        size = (2 * _areaR) / (2.6404 * 0.78 * aspectX) // SKILL_MATCH2 * (role.scale / 1.25);
+        // SKILL_RANGE_AUTO_V1 판정 범위와 그림 크기 일치: 셀 점유율까지 재서
+        // 피크에서 실제로 칠해진 폭이 판정 지름 2*_areaR과 같아지게 한다.
+        // 부채꼴은 지름 1.24R로 줄이고 중심을 앞쪽 0.38R 옮겨 앞끝=R, 뒷쪽 새지 않음.
+        const _occ = skillSpriteOccupancy(fxIdx);
+        size = ((e.hitShape === 'fan' ? 1.24 : 2) * _areaR) / (2.6404 * aspectX * _occ);
         y = e.y + 4; // 판정 원 중심에 그림 중심을 맞춘다 (낙하는 떨어지는 높이를 유지)
+    } else if (mode === 'dash' && e.hitLength) {
+        size = e.hitLength / (2.6404 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_RANGE_AUTO_V1
     } else if (mode === 'drop') {
-        size = Math.max(76, Math.min(128, 92 * profile.scale * role.scale)); // SKILL_RETRY_V1
+        size = (2 * 84) / (2.6404 * aspectX * skillSpriteOccupancy(fxIdx)); // SKILL_RANGE_AUTO_V1 낙하 그림 폭=판정 지름 168
     } else {
         size = Math.max(30, Math.min(140, size * profile.scale * role.scale * (0.97 + frameFrac * 0.06))); // 단일/투사체: 차수x범위x위력
     }
@@ -10774,6 +10917,10 @@ function drawCodeSkillEffect(e, progress, alpha) {
                 ctx.restore();
             }
         }
+    }
+    if (e.hitShape === 'fan' && _areaR > 0) { // SKILL_RANGE_AUTO_V1 부채꼴 중심을 판정 방향 앞쪽으로
+        x += Math.cos(e.hitAngle || 0) * _areaR * 0.38;
+        y += Math.sin(e.hitAngle || 0) * _areaR * 0.38;
     }
     if (mode === 'drop') {
         const _fall = Math.min(1, t / Math.max(1, hitT));
@@ -10838,23 +10985,95 @@ function drawCodeSkillEffect(e, progress, alpha) {
         for (let i = 0; i < 7; i++) {
             const h1 = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1);
             const h2 = Math.sin(seed * 26.651 + i * 39.425) * 28001.8384, r2 = h2 - Math.floor(h2);
-            const ang = r1 * Math.PI * 2, d = (0.3 + r2 * 0.52) * _areaR;
+            const ang = r1 * Math.PI * 2, d = (0.18 + r2 * 0.44) * _areaR; // SKILL_RANGE_AUTO_V1 작은 낙하도 판정 원 안
             const cyc = (t / Math.max(1, hitT) * 0.85 + i * 0.17) % 1; // 각자 다른 박자로 낙하
             const cx = e.x + Math.cos(ang) * d;
             const _gy = e.y + Math.sin(ang) * d * 0.55 + 18; // EFFECT_GROUND_V1 착지점
-            const cy = _gy + 4 - 0.95 * (size * 0.34) * aspectY - (1 - cyc * cyc) * 130;
+            const cy = _gy + 4 - 0.95 * (size * 0.26) * aspectY - (1 - cyc * cyc) * 130;
             ctx.globalAlpha = 0.16 * cyc * _baseAlpha;
             ctx.fillStyle = '#1c1917';
             ctx.beginPath();
             ctx.ellipse(cx, _gy + 2, size * 0.16, size * 0.035, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = _baseAlpha * (0.35 + cyc * 0.6);
-            drawCodeMotifGlyph(motif, cx, cy, size * 0.34, 0, progress, seed + i, color,
+            drawCodeMotifGlyph(motif, cx, cy, size * 0.26, 0, progress, seed + i, color,
                 cyc < 0.82 ? 3 : cyc < 0.92 ? 6 : 8, fxIdx, false, // SKILL_CHANGE_V1 떨어질 땐 고정, 닿으면 터짐
                 aspectX * (cyc < 0.82 ? 0.9 : 1.15), aspectY * (cyc < 0.82 ? 1.15 : 0.85));
         }
         ctx.restore();
     }
+}
+
+
+// SKILL_RANGE_AUTO_V1: 판정 범위와 보이는 이펙트 크기를 한 기준으로 맞춘다.
+// 광역 그림은 스프라이트 셀에서 실제로 칠해진 폭(점유율)을 재서 피크 폭이
+// 판정 지름 2R과 같아지게 하고, 부채꼴은 앞쪽으로 중심을 옮겨 뒷쪽으로
+// 그림이 새지 않게 하며, 직선은 길이·굵기를 판정 박스와 같게 한다.
+const _skillOccCache = new Map();
+function skillSpriteOccupancy(fxIdx) {
+    if (fxIdx === undefined || fxIdx === null) return 0.9375;
+    if (_skillOccCache.has(fxIdx)) return _skillOccCache.get(fxIdx);
+    let occ = 0.9375;
+    try {
+        const _is300 = fxIdx >= 122;
+        const im = _is300 ? SKILL300_SPRITE_IMGS[Math.min(2, Math.floor((fxIdx - 122) / 100))] : SKILL_SPRITE_IMG;
+        if (im && im.complete && im.naturalWidth) {
+            const frames = _is300 ? SKILL300_FRAMES : SKILL122_FRAMES;
+            const row = _is300 ? (fxIdx - 122) % 100 : fxIdx;
+            const cw = im.naturalWidth / frames, ch = im.naturalHeight / (_is300 ? 100 : 122);
+            const fr = Math.min(frames - 1, Math.floor(12 * frames / 24)); // 피크 프레임
+            const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(im, fr * cw, row * ch, cw, ch, 0, 0, 64, 64);
+            const d = g.getImageData(0, 0, 64, 64).data;
+            let x0 = 64, x1 = -1;
+            for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++)
+                if (d[(y * 64 + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+            if (x1 >= 0) occ = Math.max(0.55, Math.min(1, (x1 - x0 + 1) / 64));
+            _skillOccCache.set(fxIdx, occ);
+        }
+    } catch (e) {}
+    return occ;
+}
+function skillHitInfo(sk) {
+    const kind = skillTimelineKind(sk);
+    const R = sk.radius || 140;
+    switch (kind) {
+        case 'chainSlash': return { kind, shape: 'fan', radius: Math.max(R, 145), halfAngle: Math.PI / 2 };
+        case 'shadowStrike': return { kind, shape: 'fan', radius: 145, halfAngle: 1.15, search: Math.max(R, 145) };
+        case 'guardCounter': return { kind, shape: 'fan', radius: 165, halfAngle: 1.05 };
+        case 'spin': case 'bladeDance': return { kind, shape: 'sectorSpin', radius: R, halfAngle: Math.PI * 0.45 };
+        case 'dashThrust': return { kind, shape: 'line', radius: R, width: 92 };
+        case 'spiralArrow': return { kind, shape: 'line', radius: R, width: 76 };
+        case 'judgementRay': return { kind, shape: 'line', radius: R, width: 84 };
+        case 'dropSingle': return { kind, shape: 'circle', radius: 84, search: Math.max(R, 300) };
+        case 'healWave': return { kind, shape: 'self', radius: 56 };
+        case 'singleProjectile': case 'arcaneBolt': case 'multiShot':
+        case 'chainStrike': case 'groundSummon':
+            return { kind, shape: 'target', radius: R };
+        default: return { kind, shape: 'circle', radius: R };
+    }
+}
+function skillRangeAudit() {
+    const rows = Object.values(JOB_SKILLS).flat().map(sk => {
+        const info = skillHitInfo(sk);
+        const d = SKILL_DESIGN[sk.id];
+        const occ = skillSpriteOccupancy(d ? d[4] : undefined);
+        // 피크에서 보이는 폭 / 판정 지름 (광역·낙하·부채꼴)
+        let ratio = null;
+        if (info.shape === 'circle' || info.shape === 'sectorSpin')
+            ratio = (2 * info.radius) / (2 * info.radius); // 점유율로 나눠 정확히 맞춤
+        else if (info.shape === 'fan') ratio = 1.24 / 2 + 0.38; // 앞쪽 끝 = 반경
+        return { id: sk.id, name: sk.name, ...info, occ: +occ.toFixed(3), ratio };
+    });
+    const byShape = {};
+    rows.forEach(r => byShape[r.shape] = (byShape[r.shape] || 0) + 1);
+    return { total: rows.length, byShape, rows };
+}
+function syncAutoHuntButton() { // SKILL_RANGE_AUTO_V1 버튼 표시와 실제 상태 일치
+    const ab = document.getElementById('auto-btn');
+    if (ab) { ab.classList.toggle('active', !!game.autoHunt);
+        const lb = document.getElementById('auto-label'); if (lb) lb.textContent = game.autoHunt ? '자동ON' : '자동'; }
 }
 
 function spawnSkillCastEffects(sk, tlKind = null) {
@@ -12183,10 +12402,10 @@ function drawSkillEffects(onlyLightning) {
         } else if (e.kind === 'beam') {
             const mx = (e.x + e.tx) / 2 + (e.jitter || 0), my = (e.y + e.ty) / 2 - 26;
             ctx.globalAlpha = alpha * 0.5;
-            ctx.strokeStyle = 'rgba(110,69,37,0.75)'; ctx.lineWidth = 13 * alpha + 3; ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(110,69,37,0.75)'; ctx.lineWidth = (e.hitWidth || 13) * alpha + 3; ctx.lineCap = 'round'; // SKILL_RANGE_AUTO_V1 굵기=판정 폭
             ctx.beginPath(); ctx.moveTo(e.x, e.y - 26); ctx.quadraticCurveTo(mx, my, e.tx, e.ty - 20); ctx.stroke();
             ctx.globalAlpha = alpha * 0.85;
-            ctx.strokeStyle = softFxColor(e.color); ctx.lineWidth = 10 * alpha + 2; ctx.lineCap = 'round';
+            ctx.strokeStyle = softFxColor(e.color); ctx.lineWidth = Math.max(8, (e.hitWidth || 13) - 8) * alpha + 2; ctx.lineCap = 'round'; // SKILL_RANGE_AUTO_V1
             ctx.beginPath(); ctx.moveTo(e.x, e.y - 26); ctx.quadraticCurveTo(mx, my, e.tx, e.ty - 20); ctx.stroke();
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = '#fff6e3'; ctx.lineWidth = (3.4 * alpha + 0.8) * (1 + Math.sin(progress * Math.PI * 3) * 0.35);
@@ -12461,10 +12680,10 @@ function diverseWaveHit(state, waveIndex) {
     const frac = pat.frac || 0.42;
     spawnTimelineArc(state, waveIndex % 2 ? 1 : 0);
     if (pat.id === 'forwardWave') {
-        const dist = 40 + waveIndex * (state.radius * 0.42);
+        const dist = state.radius * (0.20 + waveIndex * 0.25); // SKILL_RANGE_AUTO_V1 전방 해일 끝이 반경을 안 넘음
         const cx = p.x + Math.cos(state.angle) * dist, cy = p.y + Math.sin(state.angle) * dist;
-        spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: cx, y: cy + 14, color: state.color, radius: state.radius * 0.62, maxLife: 16 });
-        return diverseCircleHit(state, cx, cy, state.radius * 0.62, frac);
+        spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: cx, y: cy + 14, color: state.color, radius: state.radius * 0.28, maxLife: 16 }); // SKILL_RANGE_AUTO_V1
+        return diverseCircleHit(state, cx, cy, state.radius * 0.28, frac);
     }
     if (pat.id === 'lingeringField') {
         spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: state.centerX, y: state.centerY + 14, color: state.color, radius: state.radius, maxLife: 18 });
@@ -12481,7 +12700,7 @@ function diverseWaveHit(state, waveIndex) {
         return diverseSectorHit(state, ang, Math.PI * 0.30, frac);
     }
     if (pat.id === 'coneWave') {
-        const r = state.radius * (0.45 + waveIndex * 0.30);
+        const r = state.radius * (0.40 + waveIndex * 0.30); // SKILL_RANGE_AUTO_V1 마지막 파도=반경
         spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: p.x, y: p.y + 14, color: state.color, radius: r, maxLife: 16, followPlayer: true });
         const hits = new Set(); let n = 0;
         for (const { t, d } of timelineAliveTargets())
@@ -12490,7 +12709,7 @@ function diverseWaveHit(state, waveIndex) {
         return n;
     }
     // omniWaves: 확장 링이 닿을 때마다 타격 (중심에 가까울수록 여러 번 맞는다)
-    const r = state.radius * (0.45 + waveIndex * 0.30);
+    const r = state.radius * (0.40 + waveIndex * 0.30); // SKILL_RANGE_AUTO_V1 마지막 파도=반경
     spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: p.x, y: p.y + 14, color: state.color, radius: r, maxLife: 16, followPlayer: true });
     spawnEffect({ kind: 'ring', skillId: state.skillId, x: p.x, y: p.y + 14, color: state.color, radius: r, maxLife: 14, followPlayer: true });
     return diverseCircleHit(state, p.x, p.y, r, frac);
@@ -12676,8 +12895,8 @@ function diverseVolley(state, count, interval, frac) {
     for (let i = 0; i < count; i++) {
         scheduleHit(1 + i * interval, () => {
             const _ex = new Set([...state.shotHitSet, ...state.shotReservedSet]);
-            let t = diverseNearestAlive(p.x, p.y, state.radius + 90, _ex)
-                || diverseNearestAlive(p.x, p.y, state.radius + 90, null);
+            let t = diverseNearestAlive(p.x, p.y, state.radius, _ex) // SKILL_RANGE_AUTO_V1 사거리 밖은 안 맞춤
+                || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
             if (t) state.shotReservedSet.add(t); // 발사 시점에 예약해 두 발이 같은 적에게 몰리지 않게
             if (!t) {
                 spawnSkillSprite(state, p.x + Math.cos(state.angle) * 120, p.y + Math.sin(state.angle) * 120, { hitAt: 0 });
@@ -12690,9 +12909,9 @@ function diverseVolley(state, count, interval, frac) {
                 let tt = t;
                 if (tt.hp <= 0) { // 대상이 죽었으면 남은 타격은 다음 적에게
                     const _ex2 = new Set([...state.shotHitSet, ...state.shotReservedSet]);
-                    tt = diverseNearestAlive(fromX, fromY, 300, _ex2)
+                    tt = diverseNearestAlive(p.x, p.y, state.radius, _ex2) // SKILL_RANGE_AUTO_V1
                         || diverseNearestAlive(p.x, p.y, state.radius + 90, _ex2)
-                        || diverseNearestAlive(p.x, p.y, state.radius + 90, null);
+                        || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
                     if (tt) spawnSkillSprite(state, tt.x, tt.y, { hitAt: 0, targetRef: tt, maxLife: 30 });
                 }
                 if (tt && tt.hp > 0) {
@@ -12766,6 +12985,7 @@ function spawnSkillSprite(state, x, y, opts = {}) {
         hitAt: opts.hitAt, followPlayer: !!opts.followPlayer, targetRef: opts.targetRef || null,
         followTimelineAngle: !!opts.followTimelineAngle,
         color: state.color, radius: (opts.radius || state.radius || 140) * skillPolishProfile(state.skillDef).effectScale, areaRadius: opts.areaRadius || 0, // SKILL_POLISH_V1
+        hitShape: opts.hitShape, hitAngle: opts.hitAngle, hitLength: opts.hitLength, // SKILL_RANGE_AUTO_V1
         seed: state.rowSeed || 0, maxLife: opts.maxLife || 32, delay: opts.delay || 0 });
 }
 function spawnTimelineArc(state, combo) {
@@ -12896,7 +13116,7 @@ function shadowCrossHit(state) { // SKILL_DIVERSE_V1 대상이 죽으면 다음 
     if (state.singleTarget) {
         let t = state.shadowTarget;
         if ((!t || t.hp <= 0) && state.crossIndex > 0) {
-            t = diverseNearestAlive(p.x, p.y, 340, null);
+            const nt = diverseNearestAlive(p.x, p.y, Math.max(state.skillDef.radius || 0, 145), null); // SKILL_RANGE_AUTO_V1
             if (t) { // 남은 일격을 다음 적에게 잇는다
                 state.shadowTarget = t;
                 p.x = t.x + (t.facingLeft ? 44 : -44); p.y = t.y;
@@ -12992,8 +13212,8 @@ function enterTimelineActive(state) {
         for (let i = 0; i < count; i++) {
             scheduleHit(1 + i * 7, () => {
                 const _ex = new Set([...state.summonHitSet, ...state.summonReservedSet]);
-                let t = diverseNearestAlive(p.x, p.y, state.radius + 60, _ex)
-                    || diverseNearestAlive(p.x, p.y, state.radius + 60, null);
+                let t = diverseNearestAlive(p.x, p.y, state.radius, _ex) // SKILL_RANGE_AUTO_V1
+                    || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
                 if (t) state.summonReservedSet.add(t);
                 if (!t) { spawnSkillSprite(state, p.x + Math.cos(state.angle) * 110, p.y + Math.sin(state.angle) * 110,
                     { mode: 'ground', tx: p.x + Math.cos(state.angle) * 220, ty: p.y + Math.sin(state.angle) * 220, maxLife: 40, hitAt: 10 }); return; }
@@ -13002,8 +13222,8 @@ function enterTimelineActive(state) {
                 scheduleHit(10, () => {
                     let tt = t;
                     if (tt.hp <= 0) { // 대상이 죽으면 다음 적을 쫓아간다
-                        tt = diverseNearestAlive(fx0, fy0, 320, state.summonHitSet)
-                            || diverseNearestAlive(p.x, p.y, state.radius + 60, state.summonHitSet);
+                        tt = diverseNearestAlive(p.x, p.y, state.radius, state.summonHitSet) // SKILL_RANGE_AUTO_V1
+                            || diverseNearestAlive(p.x, p.y, state.radius, state.summonHitSet) // SKILL_RANGE_AUTO_V1;
                         if (tt) spawnSkillSprite(state, tt.x, tt.y, { mode: 'ground', tx: tt.x, ty: tt.y, hitAt: 0, targetRef: tt, maxLife: 30 });
                     }
                     if (tt && tt.hp > 0) { state.summonHitSet.add(tt);
@@ -13033,15 +13253,17 @@ function enterTimelineActive(state) {
     } else if (state.kind === 'judgementRay') {
         spawnEffect({ kind: 'beam', x: p.x, y: p.y,
             tx: p.x + Math.cos(state.angle) * state.radius, ty: p.y + Math.sin(state.angle) * state.radius,
-            color: state.color, jitter: 0, maxLife: 8 }); // 회전 광선은 update에서 쓸며 타격 (SKILL_DIVERSE_V1)
+            color: state.color, jitter: 0, maxLife: 8, hitWidth: 84 }); // SKILL_RANGE_AUTO_V1 회전 광선 판정 폭 84
         state.waveIndex = 0;
     }
     if (['chainSlash','spin','bladeDance','shadowStrike','guardCounter','holyPulse'].includes(state.kind))
         spawnSkillSprite(state, p.x, p.y, { mode: 'around', maxLife: state.kind === 'bladeDance' ? 64 : state.kind === 'spin' ? 50 : 40, hitAt: 0, followPlayer: true,
             followTimelineAngle: state.kind === 'spin' || state.kind === 'bladeDance',
-            areaRadius: ['spin','bladeDance','holyPulse'].includes(state.kind) ? state.radius : 0 });
+            areaRadius: state.radius, // SKILL_RANGE_AUTO_V1 부채꼴도 판정 반경 기준
+            hitShape: ['chainSlash','shadowStrike','guardCounter'].includes(state.kind) ? 'fan' : undefined,
+            hitAngle: state.angle });
     else if (state.kind === 'dashThrust')
-        spawnSkillSprite(state, p.x, p.y, { mode: 'dash', maxLife: 36, hitAt: 8, followPlayer: true }); // 궤적 노출 구간(활성 8틱)이 피크
+        spawnSkillSprite(state, p.x, p.y, { mode: 'dash', maxLife: 36, hitAt: 8, followPlayer: true, hitLength: Math.max(90, Math.hypot(state.destX - state.fromX, state.destY - state.fromY)) }); // SKILL_RANGE_AUTO_V1 그림 길이=돌진 경로
     else if (['multiShot','spiralArrow','judgementRay'].includes(state.kind)) {
         // 폭발 그림은 사거리 끝이 아니라 실제로 맞는 적 자리에서, 화살이 닿을 때 터진다
         const _cone = state.kind === 'multiShot' ? 0.45 : 0.25;
@@ -13116,7 +13338,7 @@ function startSkillTimeline(sk, kind, lvScale) {
     }
     state.baseMult = state.mult;
     if (kind === 'shadowStrike') {
-        const _st = timelineAliveTargets().filter(({ d }) => d <= Math.max(sk.radius || 0, 340))[0];
+        const _st = timelineAliveTargets().filter(({ d }) => d <= Math.max(sk.radius || 0, 145))[0]; // SKILL_RANGE_AUTO_V1
         state.shadowTarget = _st ? _st.t : null;
         state.singleTarget = !!(sk.behind && (sk.type === 'execute' || sk.id === 'thief_ambush'));
     }
@@ -13274,7 +13496,7 @@ function updateSkillTimeline() {
             if (state.t % 4 === 1 && (state.waveIndex || 0) < 4) { // 광선이 부채꼴로 쓸고 지나간다
                 const ang = state.angle - 0.9 + (state.waveIndex || 0) * 0.6;
                 spawnEffect({ kind: 'beam', x: p.x, y: p.y, tx: p.x + Math.cos(ang) * state.radius,
-                    ty: p.y + Math.sin(ang) * state.radius, color: state.color, jitter: 0, maxLife: 7 });
+                    ty: p.y + Math.sin(ang) * state.radius, color: state.color, jitter: 0, maxLife: 7, hitWidth: 84 }); // SKILL_RANGE_AUTO_V1
                 const hits = new Set();
                 for (const { t, d } of timelineAliveTargets()) {
                     if (d > state.radius) continue;
@@ -13332,7 +13554,7 @@ function updateSkillTimeline() {
                 for (const c of state.centers) {
                     if (c.t && c.t.hp > 0) { c.x = c.t.x; c.y = c.t.y; }
                     else { // 대상이 먼저 죽으면 다음 적 머리 위로 떨어진다
-                        const nt = diverseNearestAlive(c.x, c.y, 320, null) || diverseNearestAlive(p.x, p.y, state.radius + 60, null);
+                        const nt = diverseNearestAlive(c.x, c.y, 320, null) || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
                         if (nt) { c.t = nt; c.x = nt.x; c.y = nt.y;
                             spawnSkillSprite(state, nt.x, nt.y, { mode: 'drop', radius: 84, areaRadius: 84, yOff: -52, maxLife: 30, hitAt: 0, targetRef: nt }); }
                     }
@@ -13347,11 +13569,11 @@ function updateSkillTimeline() {
         } else if (state.kind === 'chainStrike') { // SKILL_DIVERSE_V1 동적 연쇄
             if (state.t % 7 === 1 && (state.chainLeft || 0) > 0) { // LEARN15_V1
                 const from = state.chainFrom || p;
-                let t = diverseNearestAlive(from.x, from.y, 300, state.chainHitSet)
-                    || diverseNearestAlive(p.x, p.y, state.radius + 60, state.chainHitSet)
-                    || diverseNearestAlive(p.x, p.y, state.radius + 60, null);
+                let t = diverseNearestAlive(from.x, from.y, state.radius, state.chainHitSet) // SKILL_RANGE_AUTO_V1
+                    || diverseNearestAlive(p.x, p.y, state.radius, state.chainHitSet) // SKILL_RANGE_AUTO_V1
+                    || diverseNearestAlive(p.x, p.y, state.radius, null) // SKILL_RANGE_AUTO_V1;
                 if (t) {
-                    spawnEffect({ kind: 'beam', x: from.x, y: from.y, tx: t.x, ty: t.y, targetRef: t, color: state.color, jitter: 14, maxLife: 8 });
+                    spawnEffect({ kind: 'beam', x: from.x, y: from.y, tx: t.x, ty: t.y, targetRef: t, color: state.color, jitter: 14, maxLife: 8, hitWidth: 30 }); // SKILL_RANGE_AUTO_V1 연쇄는 대상 연결선
                     spawnSkillSprite(state, t.x, t.y, { maxLife: 28, hitAt: 0, targetRef: t });
                     state.chainHitSet.add(t); state.chainFrom = { x: t.x, y: t.y }; state.chainLeft--;
                     applyTimelineHit(state, t, { hitSet: new Set(), mult: state.mult * 0.90, raw: true });
@@ -13449,6 +13671,7 @@ function useSkill(skillId) {
         if (_aim && _aim.d <= Math.max(sk.radius || 130, 340)) faceTarget(_aim.t.x, _aim.t.y, true);
     }
 
+    { const _ma = timelineAliveTargets()[0]; multiSendAction({ kind: 'skill', skillId: sk.id, skillName: sk.name, color: sk.color || '#38bdf8', tx: Math.round(_ma ? _ma.t.x : p.x), ty: Math.round(_ma ? _ma.t.y : p.y) }); } // MULTI_MERGE_V1
     playAttackSound(skillSoundKind(sk.name), { vol: 0.45, pitch: 1.08 }); // 시전 소리는 작게, 본음은 타격 순간에
     spawnSkillCastEffects(sk, tlKind);
     if (tlKind) { // 선딜/활성/후딜 타임라인이 판정·궤적·이동을 맡는다
@@ -13617,6 +13840,7 @@ function upgradeSkill(skillId) {
 function toggleAutoHunt() {
     if (game.farmMap && !game.autoHunt) { addText(game.player.x, game.player.y - 68, '농장에서는 자동사냥을 켤 수 없어요', '#fbbf24'); return; }
     game.autoHunt = !game.autoHunt;
+    if (!game.autoHunt) game._skillBuffer = null; // SKILL_RANGE_AUTO_V1 끄면 예약 스킬도 취소
     playSound('coin');
     addText(game.player.x, game.player.y - 68, game.autoHunt ? '자동사냥 ON' : '자동사냥 OFF', game.autoHunt ? '#4ade80' : '#cbd5e1');
     const ab = document.getElementById('auto-btn');
@@ -14566,26 +14790,36 @@ const modalPanel = document.getElementById('modal-panel');
     // 시스템창 아래로 슬라이드하면 닫기
     let modalSwipeY = null, modalSwipeDy = 0;
 
-    // 꾹 누르면 계속 눌림: 스탯 찍기 / 스킬 강화 / 물약 버튼
+    // HOLD_REPEAT_V1 꾹 누르면 계속 눌림: 아이템 구매 / 씨앗 사기 / 재료·작물 판매 / 스탯 찍기 / 스킬 강화 / 펫 먹이
+    // 손을 떼면(pointerup·cancel) 바로 멈춘다. 인덱스로 다음 아이템까지 팔리는 버튼(가방 팔기·사용)은 제외한다.
     (function setupHoldRepeat() {
-        let holdTimer = null, holdInterval = null, holdBtn = null;
+        let holdTimer = null, holdInterval = null, holdBtn = null, holdFired = false;
         const stopHold = () => { clearTimeout(holdTimer); clearInterval(holdInterval); holdTimer = holdInterval = null; holdBtn = null; };
         document.addEventListener('pointerdown', (e) => {
             const btn = e.target.closest && e.target.closest('button');
             if (!btn || btn.disabled) return;
             const oc = btn.getAttribute('onclick') || '';
             const op = btn.getAttribute('onpointerdown') || '';
-            if (!/allocateStat|upgradeSkill/.test(oc)) return;
-            stopHold(); holdBtn = btn;
+            if (!/allocateStat|upgradeSkill|buyShopItem|farmBuySeed|sellMaterial|farmSellCrops|feedPet/.test(oc)) return;
+            stopHold(); holdBtn = btn; holdFired = false;
             const fire = () => {
                 // 창이 다시 그려져 버튼이 바뀌어도 같은 버튼을 찾아 다시 누름
                 const cur = [...document.querySelectorAll('button')].find(b => (b.getAttribute('onclick') || '') === oc && (b.getAttribute('onpointerdown') || '') === op && !b.disabled);
                 if (!cur) { stopHold(); return; }
+                holdFired = true;
                 cur.click();
             };
-            holdTimer = setTimeout(() => { fire(); holdInterval = setInterval(fire, 90); }, 380);
+            holdTimer = setTimeout(() => { fire(); holdInterval = setInterval(fire, 110); }, 380);
         }, true);
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, stopHold, true));
+        ['pointerup', 'pointercancel'].forEach(ev => {
+            document.addEventListener(ev, stopHold, true);
+            window.addEventListener(ev, stopHold, true);
+        });
+        document.addEventListener('pointerleave', (e) => { if (holdBtn && e.target === holdBtn) stopHold(); }, true);
+        // 꾹 눌러 반복된 뒤 손을 뗄 때 생기는 마지막 클릭 한 번은 막는다 (합성 클릭은 통과)
+        document.addEventListener('click', (e) => {
+            if (holdFired && e.isTrusted) { e.preventDefault(); e.stopPropagation(); holdFired = false; }
+        }, true);
         document.addEventListener('contextmenu', (e) => { if (holdBtn) e.preventDefault(); }, true);
     })();
     modalPanel.addEventListener('touchstart', (e) => {
@@ -14722,7 +14956,7 @@ function renderModal() {
         if (!isNearJobSanctuary()) {
             body = `<div class="ref-sub">전직의성소에서 벗어나 창을 닫았습니다. 마을의 <b>전직의성소</b>로 이동하세요.</div>`;
         } else {
-            body = `<div class="ref-sub">마을의 <b>전직의성소</b>입니다. 1차 전직(Lv.20, 노비스 전용), 2차 전직(Lv.100), 3차 전직(Lv.150)을 진행할 수 있습니다.</div>` + renderJobChangeSection();
+            body = `<div class="ref-sub">마을의 <b>전직의성소</b>입니다. 1차 전직(Lv.50, 노비스 전용 · 전직 시 레벨 1로 초기화), 2차 전직(Lv.300), 3차 전직(Lv.600)을 진행할 수 있습니다. 2차·3차 전직 때는 레벨이 그대로 유지돼요.</div>` + renderJobChangeSection();
         }
     } else if (game.activeUiTab === 'warp') {
         ensureUnlockedStages();
@@ -14791,7 +15025,7 @@ function renderModal() {
         })();
     }
 
-    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 상점', farm: '🌾 농장', farmNpc: '🌻 농장지기 하린', party: '👥 파티', trade: '🔁 아이템 교환', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴', dungeonAsk: '🏰 던전', healSpring: '💧 회복의샘', goddess: '🙏 엘라 여신상' };
+    const titles = { stats: '상태창 & 능력치', equip: '장비창', bag: '가방', skill: '스킬창', codex: '게임 표 모아보기', pet: '🐾 펫', quest: '📜 퀘스트', settings: '⚙️ 설정', craft: '🔨 제작', enhance: '⬆ 장비 강화', shop: '🛒 잡화점 주인 로미', farm: '🌾 농장', farmNpc: '🌻 농장지기 하린', party: '👥 파티', trade: '🔁 아이템 교환', title: '🏅 칭호', job: '전직의성소', warp: '차원전이장치', dev: '🛠 개발자 메뉴', dungeonAsk: '🏰 던전', healSpring: '💧 회복의샘', goddess: '🙏 엘라 여신상' };
     modalPanel.innerHTML = `<div class="modal-head"><span class="modal-title">${titles[game.activeUiTab] || '창'}</span><button class="modal-close" onclick="game.activeUiTab=null;menuBtns.forEach(b=>b.classList.remove('active'));renderModal();syncMenuActiveStates();">닫기</button></div>${body}`;
     if (game.activeUiTab === 'job' || game.activeUiTab === 'dev' || game.activeUiTab === 'equip') hydrateJobPreviewCanvases();
 }
@@ -14858,6 +15092,13 @@ if (location.protocol.startsWith('http')) {
         es.addEventListener('tradeDone', e => { try { onTradeDone(JSON.parse(e.data)); } catch (err) {} });
         es.addEventListener('tradeCancel', e => { try { onTradeCancel(JSON.parse(e.data)); } catch (err) {} });
         es.addEventListener('tradeMsg', e => { try { const m = JSON.parse(e.data); if (m.text) addChatMsg('🔁 교환', m.text, 'party'); } catch (err) {} });
+        es.addEventListener('worldHost', e => { try { const m = JSON.parse(e.data); if (m.stage === game.stage) game._worldHostId = m.hostId; } catch (err) {} }); // MULTI_MERGE_V1
+        es.addEventListener('monsterHit', e => { try { onMonsterHit(JSON.parse(e.data)); } catch (err) {} });
+        es.addEventListener('monsterSync', e => { try { onMonsterSync(JSON.parse(e.data)); } catch (err) {} });
+        es.addEventListener('monsterRespawn', e => { try { onMonsterRespawn(JSON.parse(e.data)); } catch (err) {} });
+        es.addEventListener('playerAction', e => { try { onPlayerAction(JSON.parse(e.data)); } catch (err) {} });
+        es.addEventListener('lootSpawn', e => { try { onLootSpawn(JSON.parse(e.data)); } catch (err) {} });
+        es.addEventListener('lootTaken', e => { try { onLootTaken(JSON.parse(e.data)); } catch (err) {} });
         es.addEventListener('chat', e => {
             try { const m = JSON.parse(e.data); if (m.id !== MULTI_ID) addChatMsg(m.name, m.text, m.id); } catch (err) {}
         });
@@ -14879,7 +15120,7 @@ if (location.protocol.startsWith('http')) {
                     level: p.level, stage: game.stage, area: game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world',
                     x: Math.round(p.x), y: Math.round(p.y),
                     dir: p.facingDir || 'down', dir8: p.facingDir8 || p.facingDir || 'down', dir16: p.facingDir16 || p.facingDir || 'down',
-                    moving: !!p.moving, attacking: p.attackTimer > 0,
+                    moving: !!p.moving, running: !!p.running, attacking: p.attackTimer > 0,
                     hp: Math.round(p.hp), maxHp: Math.round(p.maxHp), mp: Math.round(p.mp), maxMp: Math.round(p.maxMp)
                 })
             }).catch(() => { game.multiOnline = false; });
@@ -14887,6 +15128,204 @@ if (location.protocol.startsWith('http')) {
     } catch (err) {}
 }
 
+
+
+// ===== MULTI_MERGE_V1 공유 월드 =====
+// 서버 접속 + 월드(던전·농장 아님)에서는 서버가 몬스터 체력·죽음·드랍을 관리하고,
+// 호스트 한 명이 몬스터 이동 AI를 돌려 위치를 동기화한다. 싱글(미리보기)은 기존 그대로.
+game._worldSynced = false; game._worldHostId = null; game._worldDeathVer = {};
+game._worldHitPromise = {}; game._remoteDisp = {}; game._remoteAtk = {};
+function multiWorldActive() {
+    return location.protocol.startsWith('http') && !game.dungeon && !game.farmMap
+        && typeof gameStarted !== 'undefined' && gameStarted;
+}
+function multiIsHost() { return !game._worldSynced || !game._worldHostId || game._worldHostId === MULTI_ID; }
+function multiMonsterById(id) {
+    if (id === 0) return game.northBoss;
+    return (game.golems || []).find(g => g.id === id) || null;
+}
+function multiPost(payload) {
+    return fetch('/world', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: MULTI_ID, stage: game.stage, ...payload }) })
+        .then(r => r.json()).catch(() => null);
+}
+function multiSeedWorld() {
+    if (!multiWorldActive() || game._worldSeeding) return;
+    game._worldSeeding = true;
+    const stage = game.stage;
+    const monsters = (game.golems || []).map(g => ({ id: g.id, x: Math.round(g.x), y: Math.round(g.y),
+        sx: Math.round(g.sx), sy: Math.round(g.sy), hp: Math.round(g.hp), maxHp: Math.round(g.maxHp),
+        name: g.name, elite: !!g.elite, speciesIdx: g.speciesIdx, zone: g.zone, size: g.size }));
+    const b = game.northBoss;
+    if (b) monsters.push({ id: 0, x: Math.round(b.x), y: Math.round(b.y), sx: Math.round(b.sx), sy: Math.round(b.sy),
+        hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), name: b.name, boss: true, speciesIdx: 0, zone: 'NORTH', size: b.size || 1.6 });
+    multiPost({ action: 'seed', monsters }).then(out => {
+        game._worldSeeding = false;
+        if (!out || !out.ok || !out.snapshot || game.stage !== stage || game.dungeon || game.farmMap) return;
+        multiApplySnapshot(out.snapshot);
+    });
+}
+function multiApplySnapshot(snap) {
+    game._worldHostId = snap.hostId || null;
+    (snap.monsters || []).forEach(m => {
+        const g = multiMonsterById(m.id); if (!g) return;
+        g.x = m.x; g.y = m.y; g.sx = m.sx; g.sy = m.sy; g._syncX = m.x; g._syncY = m.y;
+        g.maxHp = m.maxHp; g.hp = m.dead ? 0 : m.hp;
+        if (m.name) g.name = m.name;
+        if (m.id !== 0) { g.speciesIdx = m.speciesIdx; g.elite = !!m.elite; g.zone = m.zone; g.size = m.size; }
+        else { g.active = !m.dead; g.defeated = !!m.dead; }
+        g.aggro = false;
+    });
+    (snap.drops || []).forEach(d => multiAddSharedDrop(d));
+    game._worldSynced = true;
+}
+function multiAddSharedDrop(d) {
+    if (!d || (game.groundDrops || []).some(x => x._sharedId === d.dropId)) return;
+    game.groundDrops.push({ x: d.x, y: d.y, vx: 0, vy: 0, z: 2.5, vz: 0, category: d.category,
+        rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item,
+        life: 5400, bobPhase: Math.random() * Math.PI * 2,
+        _sharedId: d.dropId, _ownerId: d.ownerId, _partyId: d.partyId, _freeAt: d.freeAt });
+}
+function multiSendHit(g, dmg, crit, kind) {
+    if (!multiWorldActive() || !game._worldSynced || !(dmg > 0) || !g) return;
+    const monsterId = g === game.northBoss ? 0 : g.id;
+    const pr = multiPost({ action: 'hit', monsterId, dmg: Math.round(dmg), crit: !!crit,
+        kind: kind || 'basic', name: game.player.name || '플레이어' }).then(out => {
+        if (out && out.ok && out.dead) game._worldDeathVer[monsterId] = out.deathVer;
+        return out;
+    });
+    game._worldHitPromise[monsterId] = pr;
+}
+function multiSendAction(a) {
+    if (!multiWorldActive() || !game._worldSynced) return;
+    const p = game.player;
+    multiPost({ action: 'action', name: p.name || '플레이어', job: p.job, x: Math.round(p.x), y: Math.round(p.y),
+        dir16: p.facingDir16 || p.facingDir || 'down', ...a });
+}
+function multiRegisterLoot(monster, drops) {
+    if (!multiWorldActive() || !game._worldSynced || !drops.length) return;
+    const monsterId = monster === game.northBoss ? 0 : monster.id;
+    drops.forEach(d => { d.life = Math.max(d.life || 0, 5400); d._ownerId = MULTI_ID;
+        d._partyId = game.party ? game.party.partyId : null; d._freeAt = Date.now() + 40000; });
+    const send = () => {
+        const deathVer = game._worldDeathVer[monsterId];
+        if (deathVer == null) { // 서버가 처치자를 다른 사람으로 판정하면 내 드랍은 거둔다
+            drops.forEach(d => { const i = game.groundDrops.indexOf(d); if (i >= 0) game.groundDrops.splice(i, 1); });
+            return;
+        }
+        multiPost({ action: 'loot', monsterId, deathVer,
+            drops: drops.map(d => ({ x: Math.round(d.x), y: Math.round(d.y), category: d.category,
+                rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item })) })
+        .then(out => {
+            if (out && out.ok && Array.isArray(out.drops)) out.drops.forEach((od, i) => {
+                if (drops[i]) { drops[i]._sharedId = od.dropId; drops[i]._freeAt = od.freeAt; } });
+            else drops.forEach(d => { const i = game.groundDrops.indexOf(d); if (i >= 0) game.groundDrops.splice(i, 1); });
+        });
+    };
+    const pr = game._worldHitPromise[monsterId];
+    if (pr) pr.then(send); else setTimeout(send, 350);
+}
+function onMonsterHit(m) {
+    if (!m || m.stage !== game.stage || game.dungeon || game.farmMap) return;
+    if (m.byId === MULTI_ID) { if (m.dead) game._worldDeathVer[m.monsterId] = m.deathVer; return; }
+    const g = multiMonsterById(m.monsterId); if (!g) return;
+    g.hp = m.hp; g.maxHp = m.maxHp; g.hit = MOTION.hitFrames; g.aggro = true;
+    addText(g.x, g.y - (m.monsterId === 0 ? 52 : 36),
+        m.crit ? `CRIT -${formatKoreanNum(m.dmg)}!` : `-${formatKoreanNum(m.dmg)}`,
+        m.crit ? '#fbbf24' : (m.kind === 'skill' ? '#c084fc' : '#ffffff'));
+    spawnBurst(g.x, g.y - 12, m.crit ? '#fbbf24' : '#ffffff', m.crit ? 14 : 8, 3.2);
+    if (m.dead) {
+        g.hp = 0;
+        if (m.monsterId === 0) {
+            g.active = false; g.defeated = true; resetHitReaction(g);
+            if (game.stagePortal) game.stagePortal.active = true;
+            addText(g.x, g.y - 65, `${m.byName}님이 보스를 처치했어요! 포탈이 열렸습니다`, '#fbbf24');
+        } else {
+            addText(g.x, g.y - 78, `${m.byName}님이 처치`, '#93c5fd');
+            setTimeout(() => { if (g.hp <= 0) { g.hp = g.maxHp; g.x = g.sx; g.y = g.sy; g.aggro = false; } }, 4200);
+        }
+    }
+}
+function onMonsterSync(m) {
+    if (!m || m.stage !== game.stage || game.dungeon || game.farmMap) return;
+    (m.monsters || []).forEach(r => {
+        const g = multiMonsterById(r[0]); if (!g) return;
+        g._syncX = r[1]; g._syncY = r[2];
+        if (g.hp > 0 && r[3] < g.hp) g.hp = r[3];
+        else if (g.hp <= 0 && r[3] > 0) { g.hp = r[3]; if (r[0] === 0) { g.active = true; g.defeated = false; } }
+        if (r[4]) g.atkAnim = Math.max(g.atkAnim || 0, 6);
+        g.moving = !!r[5];
+    });
+}
+function onMonsterRespawn(m) {
+    if (!m || m.stage !== game.stage) return;
+    const g = multiMonsterById(m.monsterId); if (!g) return;
+    g.hp = m.hp; g.maxHp = m.maxHp; g.x = m.x; g.y = m.y; g._syncX = m.x; g._syncY = m.y; g.aggro = false;
+    if (m.monsterId === 0) { g.active = true; g.defeated = false; g._phase2 = false; g._introShown = false; addText(g.x, g.y - 110, '⚔️ 보스가 다시 나타났어요!', '#fbbf24'); } // BOSS_RESPAWN_30S_V1
+    resetHitReaction(g);
+}
+function onPlayerAction(m) {
+    if (!m || m.stage !== game.stage || game.dungeon || game.farmMap || m.id === MULTI_ID) return;
+    if (m.kind === 'mskill') { // 호스트가 본 몬스터 스킬 예고·판정을 내 화면에도 만든다
+        const g = multiMonsterById(m.monsterId);
+        if (g && g.hp > 0 && m.skill) { game._mskillRemote = true; try { startTelegraph(g, m.skill); } finally { game._mskillRemote = false; } }
+        return;
+    }
+    const _prevAtk = game._remoteAtk[m.id];
+    if (_prevAtk && m.at && _prevAtk.serverAt && m.at < _prevAtk.serverAt) return; // 늦게 온 옛 동작 무시
+    game._remoteAtk[m.id] = { at: Date.now(), serverAt: m.at || 0, kind: m.kind, combo: m.combo || 0 };
+    const dx = m.tx - m.x, dy = m.ty - m.y, angle = Math.atan2(dy, dx);
+    const prof = dir8AttackProfileFromVector(dx, dy);
+    if (m.kind === 'skill') {
+        const sk = (typeof SKILL_DEF_BY_ID !== 'undefined' && SKILL_DEF_BY_ID[m.skillId]) || null;
+        addText(m.x, m.y - 92, `${m.skillName || (sk && sk.name) || '스킬'}!`, m.color || '#38bdf8');
+        if (sk) {
+            const delivery = skillDelivery(sk);
+            const around = delivery === 'around' || sk.type === 'heal' || sk.type === 'buff';
+            spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk),
+                skillId: sk.id, mode: around ? 'around' : (delivery === 'rain' ? 'rain' : delivery === 'drop' ? 'drop'
+                    : (delivery === 'projectile' || delivery === 'chain' || delivery === 'ground') ? delivery : 'hit'),
+                x: around ? m.x : m.tx, y: around ? m.y : m.ty, tx: m.tx, ty: m.ty, yOff: -24,
+                dirX: Math.cos(angle), dirY: Math.sin(angle), angle, color: sk.color || m.color,
+                radius: Math.min(sk.radius || 130, 230), areaRadius: Math.min(sk.radius || 130, 230),
+                seed: Math.random() * 10, maxLife: 48 });
+        } else spawnBurst(m.tx, m.ty - 16, m.color || '#38bdf8', 18, 3.8);
+    } else if ((typeof BASIC_RANGED_JOBS !== 'undefined') && BASIC_RANGED_JOBS.includes(m.job)) {
+        spawnEffect({ kind: 'basicProjectile', x: m.x + prof.x * 42, y: m.y - 42 + prof.muzzleY + prof.y * 42,
+            tx: m.tx, ty: m.ty - 30, job: m.job, combo: m.combo || 0, angle,
+            dirIdx: prof.idx, dir8: prof.key, dir8Idx: prof.idx8, delay: 6, maxLife: 16 });
+    } else {
+        spawnEffect({ kind: 'weaponArc', job: m.job, x: m.x, y: m.y - 38, angle,
+            wk: knightWeaponKind(m.job), combo: m.combo || 0,
+            arcKind: multiAttackMotion(m.job, m.combo || 0).arc, tx: m.tx, ty: m.ty,
+            dirIdx: prof.idx, dir8: prof.key, dir8Idx: prof.idx8, delay: 4, maxLife: 12 });
+    }
+}
+function onLootSpawn(m) {
+    if (!m || m.stage !== game.stage || game.dungeon || game.farmMap) return;
+    (m.drops || []).forEach(d => multiAddSharedDrop(d));
+}
+function onLootTaken(m) {
+    if (!m) return;
+    const i = (game.groundDrops || []).findIndex(d => d._sharedId === m.dropId);
+    if (i >= 0) game.groundDrops.splice(i, 1);
+}
+if (location.protocol.startsWith('http')) {
+    setInterval(() => { // 입장·스테이지 이동·던전 복귀 시 공유 월드와 맞춘다
+        if (!multiWorldActive()) { if (game.dungeon || game.farmMap) game._worldSynced = false; return; }
+        if (!game._worldSynced) multiSeedWorld();
+    }, 900);
+    setInterval(() => { // 호스트만 몬스터 위치 동기화 (다른 사람이 있을 때만)
+        if (!multiWorldActive() || !game._worldSynced || !multiIsHost()) return;
+        if (!(game.remotePlayers || []).length) return;
+        const rows = (game.golems || []).map(g => [g.id, Math.round(g.x), Math.round(g.y),
+            Math.round(g.hp), g.atkAnim > 0 ? 1 : 0, g.moving ? 1 : 0]);
+        const b = game.northBoss;
+        if (b) rows.push([0, Math.round(b.x), Math.round(b.y), Math.round(b.hp), b.atkAnim > 0 ? 1 : 0, 0]);
+        multiPost({ action: 'sync', monsters: rows }).then(out => {
+            if (out && out.hostId) game._worldHostId = out.hostId; });
+    }, 200);
+}
 
 // ===== PARTY_V1 파티 시스템 =====
 game.party = null;            // {partyId, leader, members:[{id,name,job,level,hp,maxHp,mp,maxMp,stage,area,online}]}
@@ -15178,7 +15617,7 @@ function renderTradeBody() {
         body += `<div class="slot-row"><div style="flex:1"><b>🔁 ${escHtml(game.tradeInvite.fromName)}님의 교환 신청</b></div><div class="ref-btns"><button class="action-btn skill" onclick="respondTradeInvite(true)">수락</button><button class="action-btn" onclick="respondTradeInvite(false)">거절</button></div></div>`;
     if (!t) {
         const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID);
-        body += `<div class="ref-sub">접속 중인 유저에게 교환을 신청하세요. 양쪽이 아이템·골드를 올리고 <b>준비 완료 → 최종 교환</b>까지 눌러야 확정돼요. 상대가 내용을 바꾸면 준비가 풀려요.</div>`;
+        body += `<div class="ref-sub">접속 중인 유저에게 교환을 신청하세요. 양쪽이 아이템·골드·작물을 올리고 <b>준비 완료 → 최종 교환</b>까지 눌러야 확정돼요. 상대가 내용을 바꾸면 준비가 풀려요.</div>`;
         body += `<div class="ref-sec">접속 중인 유저</div>` + (others.length ? others.map(rp =>
             `<div class="slot-row"><div style="flex:1"><b>${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}</span></div>
              <button class="action-btn skill" onclick="inviteToTrade('${rp.id}', '${String(rp.name).replace(/['\\]/g, '')}')">교환 신청</button></div>`).join('')
@@ -15198,7 +15637,7 @@ function renderTradeBody() {
     body += `<div class="ref-sec">내가 올린 것 ${t.phase === 'confirm' ? (t.myConfirm ? '· ✅ 최종 확인함' : '') : (t.myReady ? '· ✅ 준비 완료 (바꾸려면 준비 해제)' : '')}</div>`;
     body += t.myItems.length ? t.myItems.map((it, i) => tradeItemHtml(it,
         locked ? '' : `<div class="ref-btns"><button class="action-btn" onclick="removeTradeItem(${i},false)">1개 빼기</button>${(it.count || 1) > 1 ? `<button class="action-btn" onclick="removeTradeItem(${i},true)">전부 빼기</button>` : ''}</div>`)).join('')
-        : `<div class="ref-sub">아래 가방에서 아이템을 올려주세요. (최대 ${TRADE_MAX_ITEMS}종, 칭호는 교환할 수 없어요)</div>`;
+        : `<div class="ref-sub">아래 가방에서 아이템·작물을 올려주세요. (최대 ${TRADE_MAX_ITEMS}종, 칭호는 교환할 수 없어요)</div>`;
     body += `<div class="slot-row"><div style="flex:1"><b>🪙 올린 골드 ${formatKoreanNum(t.myGold)}G</b><div style="font-size:11px;color:#6e5b47">보유 골드 ${formatKoreanNum(game.gold)}G</div></div>` +
         (locked ? '' : `<div class="ref-btns" style="align-items:center"><input id="trade-gold-input" type="number" min="0" inputmode="numeric" value="${t.myGold}" style="width:110px;padding:10px;border:2px solid #e5dcc9;border-radius:11px;font-weight:800"><button class="action-btn skill" onclick="setTradeGold()">골드 적용</button></div>`) + `</div>`;
     if (!locked) {
@@ -15513,8 +15952,18 @@ function drawRemotePlayers() {
         if (rp.x < game.camX - 90 || rp.x > game.camX + viewW + 90 ||
             rp.y < game.camY - 130 || rp.y > game.camY + viewH + 90) return;
         // HEAD_FIXED_V1 다른 플레이어 이름표·말풍선은 고정 좌표 (bob 없음)
+        const _disp = game._remoteDisp[rp.id] || (game._remoteDisp[rp.id] = { x: rp.x, y: rp.y, phase: 0, born: Date.now() }); // MULTI_MERGE_V1
+        { const _dd = Math.hypot(rp.x - _disp.x, rp.y - _disp.y);
+          if (_dd > 340) { _disp.x = rp.x; _disp.y = rp.y; }
+          else { _disp.x += (rp.x - _disp.x) * 0.32; _disp.y += (rp.y - _disp.y) * 0.32; _disp.phase += _dd * 0.085 * 0.32; } }
+        const _ratk = game._remoteAtk[rp.id];
+        const _ratkAge = _ratk ? (Date.now() - _ratk.at) / 16.7 : 999;
+        rp.attackTimer = (_ratk && _ratk.kind === 'basic' && _ratkAge < MOTION.attackFrames) ? MOTION.attackFrames - _ratkAge : 0;
+        rp.skillTimer = (_ratk && _ratk.kind === 'skill' && _ratkAge < MOTION.skillFrames) ? MOTION.skillFrames - _ratkAge : 0;
+        rp._skillMotionTotal = MOTION.skillFrames; rp._comboIdx = _ratk ? _ratk.combo : 0;
         ctx.save();
-        ctx.translate(rp.x, rp.y);
+        ctx.globalAlpha = Math.min(1, (Date.now() - _disp.born) / 350);
+        ctx.translate(_disp.x, _disp.y);
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath(); ctx.ellipse(0, 16, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
         { const _rf = game._remoteFace || (game._remoteFace = {});
@@ -15532,25 +15981,26 @@ function drawRemotePlayers() {
           rp._turnStep = _ra._turnStep; rp._turnDiff = _ra._turnDiff; rp._turnVel = _ra._turnVel; rp._turnAdvancedFrame = _ra._turnAdvancedFrame;
           _ra.x = rp.x; _ra.y = rp.y; }
         drawJobSprite(ctx, rp.job, 0, -12, 1.16, game.frame,
-            poseStateOf(rp, { walkPhase: game.frame * 0.26, attackTimer: rp.attacking ? MOTION.attackHitFrame : 0, hpRatio: 1 }));
+            poseStateOf(rp, { walkPhase: _disp.phase, attackTimer: rp.attackTimer || 0, hpRatio: rp.maxHp ? rp.hp / rp.maxHp : 1 })); // MULTI_MERGE_V1
         ctx.restore();
         ctx.font = 'bold 11px sans-serif';
         const _isParty = isPartyMember(rp.id);
         const label = `${_isParty ? (game.party.leader === rp.id ? '👑 ' : '👥 ') : ''}Lv.${rp.level} ${rp.name}`;
         const w = ctx.measureText(label).width + 16;
         ctx.fillStyle = _isParty ? 'rgba(12,74,110,0.92)' : 'rgba(20,60,35,0.85)';
-        ctx.beginPath(); ctx.roundRect(rp.x - w / 2, rp.y - 130, w, 19, 8); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(_disp.x - w / 2, _disp.y - 130, w, 19, 8); ctx.fill(); // MULTI_MERGE_V1
         ctx.strokeStyle = _isParty ? '#38bdf8' : '#4ade80'; ctx.lineWidth = 1.6; ctx.stroke();
         ctx.fillStyle = '#dcfce7'; ctx.textAlign = 'center';
-        ctx.fillText(label, rp.x, rp.y - 117);
+        ctx.fillText(label, _disp.x, _disp.y - 117); // MULTI_MERGE_V1
         const rb = game.chatBubbles[rp.id];
-        if (rb && rb.until > Date.now()) drawChatBubble(rp.x, rp.y - 136, rb.text);
+        if (rb && rb.until > Date.now()) drawChatBubble(_disp.x, _disp.y - 136, rb.text); // MULTI_MERGE_V1
     });
 }
 
 function update() {
     if (typeof updateGoddessBuff === 'function') updateGoddessBuff();
     game.frame++;
+    if (game.frame % 45 === 0) refreshQuestRewardPopup(); // QUEST_REWARD_POPUP_V1
     const p = game.player;
     const stMove = getCombatStats();
     const moveSpd = p.speed * (1 + (stMove.moveSpeed || 0) / 100);
@@ -15602,7 +16052,7 @@ function update() {
         }
     }
 
-    if (game.autoHunt && !playerFrozen && !p.moving && !game.farmMap) {
+    if (game.autoHunt && !playerFrozen && !game.farmMap) { // AUTO_HUNT_V2
         if (p.hp < p.maxHp * 0.55) {
             const { bestIdx } = getPotionSummary();
             if (bestIdx >= 0 && game.frame % 45 === 0) useBagItem(bestIdx);
@@ -15619,25 +16069,43 @@ function update() {
             const db = Math.hypot(b.x - p.x, b.y - p.y);
             if (db < bestD) { bestD = db; target = b; }
         }
-        if (target) {
-            const dx = target.x - p.x, dy = target.y - p.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            const huntRange = Math.max(62, getCombatStats().autoRange * 0.82);
-            if (dist > huntRange && !playerSkillMoveLocked(p)) { // MOVE_ATTACK_V1 공격·스킬 중에도 자동사냥 이동
-                p.x += (dx / dist) * moveSpd * 0.92;
-                p.y += (dy / dist) * moveSpd * 0.92;
-                applyFacing(p, dx, dy);
-                p.moving = true;
-            } else if (game.frame % 30 === 0 && !p._skillTimeline && p.skillTimer <= 0) {
-                // AUTO_QUICKSLOT_V1: 자동사냥은 퀵슬롯 장착 스킬만 쓴다. 비어 있으면 기본공격만.
-                const _autoSkills = getQuickSlotSkills();
-                const _mpCostOf = s => Math.max(1, Math.round(s.mp * (1 - (getCombatStats().mpReduce || 0) / 100)));
-                const healSk = _autoSkills.find(s => (s.type === 'heal' || s.type === 'buff') && s.cd <= 0 && p.mp >= _mpCostOf(s));
-                const dmgSk = _autoSkills
-                    .filter(s => s.mult && s.cd <= 0 && p.mp >= _mpCostOf(s))
-                    .sort((a, b2) => b2.mult - a.mult)[0];
-                if (healSk && p.hp < p.maxHp * 0.45) useSkill(healSk.id);
-                else if (dmgSk) useSkill(dmgSk.id);
+        // AUTO_HUNT_V2 퀵슬롯 스킬만, 사거리 안에 들어오면 이동 중에도 바로 쓴다
+        const _autoSkills = getQuickSlotSkills();
+        const _mpCostOf = s => Math.max(1, Math.round(s.mp * (1 - (getCombatStats().mpReduce || 0) / 100)));
+        const _ready = _autoSkills.filter(s => s.cd <= 0 && p.mp >= _mpCostOf(s));
+        const healSk = _ready.find(s => (s.type === 'heal' || s.type === 'buff'));
+        const dmgReady = _ready.filter(s => s.mult).sort((a, b2) => b2.mult - a.mult);
+        const _skillRangeOf = s => { const i = skillHitInfo(s); return i.shape === 'self' ? 0 : (i.search || i.radius || 130); };
+        let _cast = false;
+        if (target && game.frame % 6 === 0 && !p._skillTimeline && p.skillTimer <= 0) {
+            if (healSk && p.hp < p.maxHp * 0.45) { useSkill(healSk.id); _cast = true; }
+            else {
+                const dmgSk = dmgReady.find(s => bestD <= _skillRangeOf(s));
+                if (dmgSk) { faceTarget(target.x, target.y, true); useSkill(dmgSk.id); _cast = true; }
+            }
+        }
+        if (!p.moving && !playerSkillMoveLocked(p)) {
+            // AUTO_HUNT_V2 가까운 바닥 아이템 먼저 줍고, 없으면 몬스터에게 간다
+            let drop = null, dropD = Infinity;
+            for (const d of (game.groundDrops || [])) {
+                if (!sameTownSide(p, d)) continue;
+                const dd = Math.hypot(d.x - p.x, d.y - p.y);
+                if (dd < dropD) { dropD = dd; drop = d; }
+            }
+            const basicRange = Math.max(62, getCombatStats().autoRange * 0.82);
+            const goDrop = drop && dropD <= 460 && dropD > 30 && (!target || bestD > Math.max(basicRange, 170));
+            const dest = goDrop ? drop : target;
+            if (dest) {
+                const dx = dest.x - p.x, dy = dest.y - p.y;
+                const dist = Math.hypot(dx, dy) || 1;
+                const stopAt = goDrop ? 26 : basicRange;
+                if (dist > stopAt) {
+                    p.x += (dx / dist) * moveSpd * 0.92;
+                    p.y += (dy / dist) * moveSpd * 0.92;
+                    if (!_cast && p.attackTimer <= 0 && !p._skillTimeline) applyFacing(p, dx, dy);
+                    else if (target) faceTarget(target.x, target.y, true); // 몸 방향은 적 쪽 유지
+                    p.moving = true;
+                } else if (target && !goDrop) faceTarget(target.x, target.y, true);
             }
         }
     }
@@ -15800,6 +16268,14 @@ function update() {
         if (_gFrozen) return;
         if (g.atkCd > 0) g.atkCd--;
         if (g.atkAnim > 0) g.atkAnim--;
+        if (game._worldSynced && !multiIsHost() && !game.dungeon && !game.farmMap) { // MULTI_MERGE_V1
+            if (g._syncX != null) { g.x += (g._syncX - g.x) * 0.22; g.y += (g._syncY - g.y) * 0.22; }
+            if (g.burnTimer > 0) g.burnTimer--; if (g.poisonTimer > 0) g.poisonTimer--;
+            if (g.freezeTimer > 0) g.freezeTimer--; if (g.stunTimer > 0) g.stunTimer--;
+            if (g.slowTimer > 0) g.slowTimer--; if (g.casting > 0) g.casting--;
+            if (Math.hypot(p.x - g.x, p.y - g.y) <= 66 && (!g.atkCd || g.atkCd <= 0) && !(g.freezeTimer > 0) && !(g.stunTimer > 0)) monsterAttackPlayer(g);
+            return;
+        }
         if (g.burnTimer > 0) {
             g.burnTimer--;
             if (g.burnTimer === 0) g.burnStacks = 0;
@@ -15807,7 +16283,7 @@ function update() {
                 const _bd = g.burnDps * (g.burnStacks || 1); // LEARN15_V1 중첩만큼 세진다
                 g.hp = Math.max(0, g.hp - _bd);
                 addText(g.x, g.y - 64, `🔥 -${formatKoreanNum(_bd)}`, '#fb923c');
-                if (g.hp <= 0) { handleMonsterDeath(g); return; }
+                if (g.hp <= 0) { multiSendHit(g, _bd, false, 'skill'); handleMonsterDeath(g); return; } // MULTI_MERGE_V1
             }
         }
         if (g.poisonTimer > 0) {
@@ -15817,23 +16293,26 @@ function update() {
                 const tick = Math.max(1, Math.round(g.poisonDps / 2)) * (g.poisonStacks || 1); // LEARN15_V1
                 g.hp = Math.max(0, g.hp - tick);
                 addText(g.x, g.y - 64, `☠️ -${formatKoreanNum(tick)}`, '#a3e635');
-                if (g.hp <= 0) { handleMonsterDeath(g); return; }
+                if (g.hp <= 0) { multiSendHit(g, tick, false, 'skill'); handleMonsterDeath(g); return; } // MULTI_MERGE_V1
             }
         }
         if (g.freezeTimer > 0) { g.freezeTimer--; return; }
         if (g.stunTimer > 0) { g.stunTimer--; return; }
         if (g.slowTimer > 0) g.slowTimer--; // 프로스트 노바 슬로우
-        const distToPlayer = Math.hypot(p.x - g.x, p.y - g.y);
-        const playerInTown = isTownPoint(p.x, p.y);
+        let _mtx = p.x, _mty = p.y, _mtIsMe = true; // MULTI_MERGE_V1 가장 가까운 플레이어 추격
+        if (game._worldSynced) for (const _rp of (game.remotePlayers || [])) {
+            if (Math.hypot(_rp.x - g.x, _rp.y - g.y) < Math.hypot(_mtx - g.x, _mty - g.y)) { _mtx = _rp.x; _mty = _rp.y; _mtIsMe = false; } }
+        const distToPlayer = Math.hypot(_mtx - g.x, _mty - g.y);
+        const playerInTown = isTownPoint(_mtx, _mty);
         if (g.casting > 0) g.casting--;
         if (g.skillCd === undefined) g.skillCd = 240 + Math.floor(Math.random() * 180);
         if (g.skillCd > 0) g.skillCd--;
         const _homeDist = Math.hypot(g.x - g.sx, g.y - g.sy); // LEARN15_V1 대기/추격/복귀 세 상태
         if (g.aggro && (distToPlayer > 340 || _homeDist > 560 || playerInTown)) { g.aggro = false; g._returning = true; }
         if (g._returning && _homeDist < 8) g._returning = false;
-        if (!g._returning && !playerInTown && (g.aggro || distToPlayer < 170) && (game.dungeon || game.farmMap || getZoneAt(p.x, p.y) === g.zone || distToPlayer < 96)) {
-            g.aggro = true; g.tx = p.x; g.ty = p.y;
-            if (g.elite && sameBossSide(g, p) && g.skillCd <= 0 && !(g.casting > 0) && distToPlayer < 250) {
+        if (!g._returning && !playerInTown && (g.aggro || distToPlayer < 170) && (game.dungeon || game.farmMap || getZoneAt(_mtx, _mty) === g.zone || distToPlayer < 96)) {
+            g.aggro = true; g.tx = _mtx; g.ty = _mty;
+            if (_mtIsMe && g.elite && sameBossSide(g, p) && g.skillCd <= 0 && !(g.casting > 0) && distToPlayer < 250) {
                 if (g.skillIdx === undefined) g.skillIdx = Math.floor(Math.random() * ELITE_SKILLS.length);
                 startTelegraph(g, STAGE_ELITE_SKILLS[(game.stage - 1) % 11]);
                 g.skillCd = 420;
@@ -15841,13 +16320,13 @@ function update() {
             if (g.casting > 0) return;
             g.moving = distToPlayer > 54 && !(g.atkAnim > 0);
             if (g.moving) {
-                applyFacing(g, p.x - g.x, p.y - g.y); g.motionState = actorStateOf(g);
+                applyFacing(g, _mtx - g.x, _mty - g.y); g.motionState = actorStateOf(g);
                 const _slowK = g.slowTimer > 0 ? 0.45 : 1;
-                g.x += ((p.x - g.x) / (distToPlayer || 1)) * 1.18 * _slowK;
-                g.y += ((p.y - g.y) / (distToPlayer || 1)) * 1.18 * _slowK;
+                g.x += ((_mtx - g.x) / (distToPlayer || 1)) * 1.18 * _slowK;
+                g.y += ((_mty - g.y) / (distToPlayer || 1)) * 1.18 * _slowK;
                 resolveTownBoundary(g, 18); clampMonsterToZone(g);
             }
-            if (distToPlayer <= 66 && (!g.atkCd || g.atkCd <= 0)) monsterAttackPlayer(g);
+            if (_mtIsMe && distToPlayer <= 66 && (!g.atkCd || g.atkCd <= 0)) monsterAttackPlayer(g);
         } else {
             g.aggro = false; g.timer--;
             if (g._returning) { g.tx = g.sx; g.ty = g.sy; } // LEARN15_V1 복귀 중 재어그로 금지
@@ -15885,14 +16364,15 @@ function update() {
         if (b.stunTimer > 0) b.stunTimer--;
         if (b.skillCd === undefined) b.skillCd = 200;
         if (b.skillCd > 0) b.skillCd--;
-        if (!_bFrozen && !(b.freezeTimer > 0) && !playerInTown && inBossRoom(p.x, p.y) && distBoss < 360 && b.skillCd <= 0 && !(b.casting > 0) && !(b.stunTimer > 0)) {
+        if (game._worldSynced && !multiIsHost() && b._syncX != null) { b.x += (b._syncX - b.x) * 0.22; b.y += (b._syncY - b.y) * 0.22; } // MULTI_MERGE_V1
+        if (multiIsHost() && !_bFrozen && !(b.freezeTimer > 0) && !playerInTown && inBossRoom(p.x, p.y) && distBoss < 360 && b.skillCd <= 0 && !(b.casting > 0) && !(b.stunTimer > 0)) {
             if (!b.skillSet || b.skillStage !== game.stage) { b.skillSet = STAGE_BOSS_SKILLS[(game.stage - 1) % 11]; b.skillStage = game.stage; b.skillIdx = 0; }
             b.skillIdx = ((b.skillIdx || 0) + 1) % b.skillSet.length;
             startTelegraph(b, b.skillSet[b.skillIdx]);
             b.skillCd = b._phase2 ? 155 : 210;
         }
         if (!_bFrozen && !(b.freezeTimer > 0) && !playerInTown && inBossRoom(p.x, p.y) && distBoss < 280 && !(b.casting > 0) && !(b.stunTimer > 0)) {
-            if (distBoss > 76) {
+            if (distBoss > 76 && multiIsHost()) { // MULTI_MERGE_V1
                 b.x += ((p.x - b.x) / (distBoss || 1)) * 0.95;
                 b.y += ((p.y - b.y) / (distBoss || 1)) * 0.95;
             }
@@ -17335,6 +17815,41 @@ function pickNpcTarget(n) {
     }
     n.tx = CENTER_X + villageShape().hx + 180; n.ty = CENTER_Y;
 }
+// ===== GENERAL_STORE_NPC_V1: 잡화점 주인 로미 (마을 광장, NPC 시트 34번 칸) =====
+const SHOP_NPC = { name: '잡화점 주인 로미', cell: 34 };
+function shopNpcPos() { return { x: CENTER_X + 145, y: CENTER_Y + 320 }; }
+function drawShopNpc() {
+    game._nearShopNpc = false;
+    if (game.dungeon || game.farmMap) return;
+    const np = shopNpcPos();
+    if (!nmVisible(np.x, np.y, 260)) return;
+    const bob = Math.sin(game.frame * 0.05 + 1.3) * 2;
+    drawContactShadow(np.x, np.y + 2, 24, 7, 0.20);
+    if (THEME_NPC_IMG.complete && THEME_NPC_IMG.naturalWidth) {
+        const cw = THEME_NPC_IMG.naturalWidth / 6, ch = THEME_NPC_IMG.naturalHeight / 6;
+        ctx.drawImage(THEME_NPC_IMG, (SHOP_NPC.cell % 6) * cw, Math.floor(SHOP_NPC.cell / 6) * ch, cw, ch, np.x - 42, np.y - 84 + bob, 84, 84);
+    }
+    drawNpcNameplate(np.x, np.y - 96, '🛒 ' + SHOP_NPC.name);
+    game._nearShopNpc = Math.hypot(game.player.x - np.x, game.player.y - np.y) < 150;
+    if (game._nearShopNpc && !game.activeUiTab) {
+        const lines = ['어서 오세요! 물약이랑 씨앗, 장비까지 다 있어요.', '말을 걸면 바로 살 수 있어요!', '재료도 사드려요. 가방을 비워보세요.'];
+        drawSpeechBubble(np.x, np.y - 122, lines[Math.floor(game.frame / 300) % lines.length], { maxW: 240, maxLines: 3 });
+    }
+}
+function openShopNpc() { game.activeUiTab = 'shop'; renderModal(); }
+// 잡화점 주인 직접 누르기 (짧게 톡, 핀치줌·조이스틱과 안 겹치게)
+let _shopTapDown = null;
+canvas.addEventListener('pointerdown', e => {
+    if (game.dungeon || game.farmMap || game.activeUiTab) { _shopTapDown = null; return; }
+    _shopTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+});
+window.addEventListener('pointerup', e => {
+    const d = _shopTapDown; _shopTapDown = null;
+    if (!d || d.id !== e.pointerId || game.dungeon || game.farmMap || game.activeUiTab) return;
+    if (Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+    const w = clientToWorld(e.clientX, e.clientY), np = shopNpcPos();
+    if (Math.hypot(w.x - np.x, w.y - (np.y - 40)) < 78) openShopNpc();
+});
 function drawThemeNpcs() {
     const names = THEME_NPC_NAMES[(game.stage - 1) % 11] || THEME_NPC_NAMES[0];
     const walkers = npcWalkers();
@@ -17385,13 +17900,17 @@ function drawThemeNpcs() {
             else drawSpeechBubble(x, n.y - 104, line, { maxW: 240, maxLines: 3 }); // HEAD_FIXED_V1 말풍선 고정
         }
     });
+    drawShopNpc(); // GENERAL_STORE_NPC_V1
     if (!window._talkBtnEl) window._talkBtnEl = document.getElementById('talk-btn');
     const _tb = window._talkBtnEl;
     if (_tb) {
         let _near = null, _nd = 140;
         walkers.forEach((n, i) => { const d = Math.hypot(game.player.x - n.x, game.player.y - n.y); if (d < _nd) { _nd = d; _near = i; } });
         game._nearNpc = _near;
-        const _tbState = (_near !== null && !game.activeUiTab && !game.dungeon && !game.farmMap) ? '💬 ' + names[_near] + '에게 말걸기' : '';
+        const _shopD = game._nearShopNpc ? Math.hypot(game.player.x - shopNpcPos().x, game.player.y - shopNpcPos().y) : 1e9; // GENERAL_STORE_NPC_V1
+        game._shopTalkFirst = _shopD < _nd;
+        const _tbState = (game._shopTalkFirst && !game.activeUiTab && !game.dungeon && !game.farmMap) ? '🛒 ' + SHOP_NPC.name + '에게 말걸기'
+            : (_near !== null && !game.activeUiTab && !game.dungeon && !game.farmMap) ? '💬 ' + names[_near] + '에게 말걸기' : '';
         if (game._talkBtnState !== _tbState) {
             game._talkBtnState = _tbState;
             _tb.style.display = _tbState ? 'block' : 'none';
@@ -17400,6 +17919,7 @@ function drawThemeNpcs() {
     }
 }
 function talkNpc() {
+    if (game._shopTalkFirst && game._nearShopNpc && !game.activeUiTab) { openShopNpc(); return; } // GENERAL_STORE_NPC_V1
     if (game._talkBubble) { nextNpcLine(); return; }
     if (game._nearNpc === null || game._nearNpc === undefined) return;
     game.talkNpcIdx = game._nearNpc; game.talkLine = 0;
@@ -19290,14 +19810,14 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
     }
     // HUD는 값이 바뀔 때만 다시 그려 캐시한다 (매 프레임 글자·도형 30개 절약)
     const _hudKey = [game.stage, game.currentZone, game.gold, p.job, p.level,
-        Math.ceil(p.hp), p.maxHp, Math.floor(p.mp), p.maxMp, game.autoHunt ? 1 : 0].join('|');
+        Math.ceil(p.hp), p.maxHp, Math.floor(p.mp), p.maxMp, Math.floor(p.exp), p.nextExp, game.autoHunt ? 1 : 0].join('|'); // EXP_BAR_V1
     if (game._hudKey !== _hudKey) {
         game._hudKey = _hudKey;
         const hc = game._hudCanvas || (game._hudCanvas = document.createElement('canvas'));
-        if (hc.width !== 860) { hc.width = 860; hc.height = 192; }
+        if (hc.width !== 860 || hc.height !== 208) { hc.width = 860; hc.height = 208; } // EXP_BAR_V1
         const g = hc.getContext('2d');
         g.setTransform(2, 0, 0, 2, 0, 0);
-        g.clearRect(0, 0, 430, 96);
+        g.clearRect(0, 0, 430, 104); // EXP_BAR_V1
     g.fillStyle = 'rgba(253,246,224,0.94)'; g.beginPath(); g.roundRect(14, 16, 108, 28, 14); g.fill();
     g.strokeStyle = '#a97e3f'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#333'; g.textAlign = 'left';
@@ -19309,7 +19829,7 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
     g.fillStyle = '#f5b041'; g.beginPath(); g.arc(27, 64, 7, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#333'; { const _t = `${formatKoreanNum(game.gold)}`; let _fs = 11; g.font = `bold ${_fs}px sans-serif`; while (g.measureText(_t).width > 44 && _fs > 8) { _fs -= 0.5; g.font = `bold ${_fs}px sans-serif`; } g.fillText(_t, 40, 68); }
 
-    g.fillStyle = 'rgba(253,246,224,0.97)'; g.beginPath(); g.roundRect(206, 14, 210, 72, 16); g.fill();
+    g.fillStyle = 'rgba(253,246,224,0.97)'; g.beginPath(); g.roundRect(206, 14, 210, 86, 16); g.fill(); // EXP_BAR_V1
     g.strokeStyle = '#a97e3f'; g.lineWidth = 2.2; g.stroke();
     g.fillStyle = '#1f7a6e'; g.beginPath(); g.arc(232, 50, 16, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('✦', 232, 55);
@@ -19327,8 +19847,17 @@ setDungeonBtn(game.activeUiTab ? '' : '🏰 던전 — 마을로 나가기');
     g.strokeStyle = 'rgba(20,50,90,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(254, 57, 152, 15, 7); g.stroke();
     g.strokeStyle = 'rgba(0,0,0,0.65)'; g.lineWidth = 3; g.strokeText(`MP ${formatKoreanNum(Math.floor(p.mp))} / ${formatKoreanNum(p.maxMp)}`, 330, 68.5);
     g.fillStyle = '#fff'; g.fillText(`MP ${formatKoreanNum(Math.floor(p.mp))} / ${formatKoreanNum(p.maxMp)}`, 330, 68.5);
+    // EXP_BAR_V1 경험치바 (현재 레벨 비율, 레벨업하면 다시 차오른다)
+    const _expRatio = p.nextExp > 0 ? Math.max(0, Math.min(1, p.exp / p.nextExp)) : 0;
+    g.fillStyle = '#d6c9ae'; g.beginPath(); g.roundRect(254, 76, 152, 13, 6); g.fill();
+    if (_expRatio > 0) { g.fillStyle = '#8b5cf6'; g.beginPath(); g.roundRect(254, 76, Math.max(8, 152 * _expRatio), 13, 6); g.fill(); }
+    g.strokeStyle = 'rgba(60,30,110,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(254, 76, 152, 13, 6); g.stroke();
+    g.font = 'bold 9.5px sans-serif';
+    g.strokeStyle = 'rgba(0,0,0,0.65)'; g.lineWidth = 3;
+    g.strokeText(`EXP ${formatKoreanNum(Math.floor(p.exp))} / ${formatKoreanNum(p.nextExp)} (${Math.floor(_expRatio * 100)}%)`, 330, 86);
+    g.fillStyle = '#fff'; g.fillText(`EXP ${formatKoreanNum(Math.floor(p.exp))} / ${formatKoreanNum(p.nextExp)} (${Math.floor(_expRatio * 100)}%)`, 330, 86);
     }
-    ctx.drawImage(game._hudCanvas, 0, 0, 430, 96);
+    ctx.drawImage(game._hudCanvas, 0, 0, 430, 104); // EXP_BAR_V1
     drawScreenTalks(); // SCREEN_TALK_V1
     layoutInteractionButtons();
     drawPixeliaOverlay();

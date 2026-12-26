@@ -170,6 +170,75 @@ function cancelTradeSession(s, msg, exceptId) {
         sendToPlayer(pid, 'tradeCancel', { tradeId: s.id, msg });
 }
 
+
+// ===== MULTI_MERGE_V1 공유 월드 (같은 스테이지 = 같은 몬스터) =====
+// 몬스터 정의(이름·최대체력·자리)는 처음 들어온 클라이언트가 씨앗으로 주고,
+// 이후 체력·죽음·리스폰·드랍 소유권은 서버가 관리해 전원에게 방송한다.
+// 이동 AI는 스테이지 호스트(가장 먼저 들어온 사람) 한 명이 돌리고 위치를 동기화한다.
+const worlds = new Map(); // stage -> {monsters:Map, drops:Map, hostId, lastPlayerAt}
+let dropSeq = 0;
+function stagePlayers(stage) {
+    return [...players.values()].filter(p => p.state.stage === stage && (p.state.area || 'world') === 'world');
+}
+function sendToStage(stage, event, obj, exceptId) {
+    for (const p of stagePlayers(stage)) {
+        if (exceptId && p.state.id === exceptId) continue;
+        sendToPlayer(p.state.id, event, obj);
+    }
+}
+function ensureWorldHost(stage, world, preferId) {
+    const here = stagePlayers(stage).map(p => p.state.id);
+    if (world.hostId && here.includes(world.hostId)) return world.hostId;
+    const next = (preferId && here.includes(preferId)) ? preferId : (here[0] || preferId || null);
+    if (next !== world.hostId) {
+        world.hostId = next;
+        if (next) sendToStage(stage, 'worldHost', { stage, hostId: next });
+    }
+    return world.hostId;
+}
+function worldSnapshot(stage, world) {
+    return { stage, hostId: world.hostId,
+        monsters: [...world.monsters.values()].map(m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y),
+            sx: Math.round(m.sx), sy: Math.round(m.sy), hp: m.hp, maxHp: m.maxHp, dead: !!m.dead,
+            name: m.name, elite: !!m.elite, boss: !!m.boss, speciesIdx: m.speciesIdx, zone: m.zone, size: m.size })),
+        drops: [...world.drops.values()].map(d => ({ dropId: d.dropId, x: d.x, y: d.y, category: d.category,
+            rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item,
+            ownerId: d.ownerId, partyId: d.partyId, freeAt: d.freeAt })) };
+}
+function sanitizeMonsterSeed(m) {
+    if (!m || typeof m !== 'object') return null;
+    const id = Math.floor(+m.id);
+    if (!isFinite(id) || id < 0 || id > 500) return null;
+    const num = (v, cap) => Math.max(-2000, Math.min(cap, +v || 0));
+    const maxHp = Math.max(1, Math.min(1e15, +m.maxHp || 1));
+    return { id, x: num(m.x, 12000), y: num(m.y, 12000), sx: num(m.sx, 12000), sy: num(m.sy, 12000),
+        hp: Math.max(0, Math.min(maxHp, +m.hp != null ? +m.hp : maxHp)), maxHp,
+        name: String(m.name || '몬스터').slice(0, 32), elite: !!m.elite, boss: !!m.boss,
+        speciesIdx: Math.max(0, Math.min(200, Math.floor(+m.speciesIdx) || 0)),
+        zone: ['NORTH', 'EAST', 'SOUTH', 'WEST'].includes(m.zone) ? m.zone : 'EAST',
+        size: Math.max(0.3, Math.min(4, +m.size || 1)),
+        dead: false, respawnAt: 0, killerId: null, deathVer: 0, ver: 0 };
+}
+function worldTick() {
+    const now = Date.now();
+    for (const [stage, world] of [...worlds]) {
+        const here = stagePlayers(stage);
+        if (here.length) world.lastPlayerAt = now;
+        else if (now - (world.lastPlayerAt || 0) > 60000) { worlds.delete(stage); continue; }
+        if (here.length) ensureWorldHost(stage, world);
+        for (const m of world.monsters.values()) {
+            if (m.dead && m.respawnAt && now >= m.respawnAt) {
+                m.dead = false; m.hp = m.maxHp; m.x = m.sx; m.y = m.sy; m.killerId = null; m.respawnAt = 0; m.ver++;
+                sendToStage(stage, 'monsterRespawn', { stage, monsterId: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, maxHp: m.maxHp });
+            }
+        }
+        for (const [did, d] of [...world.drops]) if (now > d.expiresAt) {
+            world.drops.delete(did);
+            sendToStage(stage, 'lootTaken', { stage, dropId: did, byId: null });
+        }
+    }
+}
+
 let broadcastTick = 0;
 function broadcast() {
     const now = Date.now();
@@ -177,6 +246,7 @@ function broadcast() {
     for (const [tid, inv] of partyInvites) if (inv.expires < now) { partyInvites.delete(tid); const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
     for (const [tid, inv] of tradeInvites) if (inv.expires < now) tradeInvites.delete(tid); // TRADE_V1
     for (const s of [...tradeSessions.values()]) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
+    worldTick(); // MULTI_MERGE_V1
     const list = [...players.values()].map(p => ({ ...p.state, partyId: playerParty.get(p.state.id) || null }));
     sendToClients(`data: ${JSON.stringify(list)}\n\n`);
     if (++broadcastTick % 4 === 0) for (const party of parties.values()) broadcastParty(party);
@@ -210,7 +280,7 @@ const server = http.createServer((req, res) => {
                             x: Math.max(-1000, Math.min(11000, +s.x || 0)), y: Math.max(-1000, Math.min(11000, +s.y || 0)),
                             dir: ['up', 'down', 'left', 'right'].includes(s.dir) ? s.dir : 'down',
                             dir16: ['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft'].includes(s.dir16) ? s.dir16 : (['up','down','left','right'].includes(s.dir) ? s.dir : 'down'),
-                            moving: !!s.moving, attacking: !!s.attacking,
+                            moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
                             hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
                             mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0))
                         }
@@ -366,6 +436,127 @@ const server = http.createServer((req, res) => {
                     out = { ok: true };
                 } else if (id && ['offer', 'ready', 'confirm', 'cancel'].includes(m.action)) {
                     out = { ok: false, msg: '교환이 이미 끝났거나 취소됐어요' };
+                }
+            } catch (e) {}
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(out));
+        });
+    } else if (url === '/world' && req.method === 'POST') { // MULTI_MERGE_V1
+        readBody(req, res, 262144, (body) => {
+            let out = { ok: false };
+            try {
+                const m = JSON.parse(body || '{}');
+                const id = String(m.id || '').slice(0, 40);
+                const stage = Math.max(1, Math.min(30, Math.floor(+m.stage) || 1));
+                if (id && m.action === 'seed') {
+                    let world = worlds.get(stage);
+                    if (!world) {
+                        world = { monsters: new Map(), drops: new Map(), hostId: null, lastPlayerAt: Date.now() };
+                        for (const raw of (Array.isArray(m.monsters) ? m.monsters.slice(0, 130) : [])) {
+                            const mon = sanitizeMonsterSeed(raw);
+                            if (mon) world.monsters.set(mon.id, mon);
+                        }
+                        worlds.set(stage, world);
+                    }
+                    ensureWorldHost(stage, world, id);
+                    out = { ok: true, snapshot: worldSnapshot(stage, world) };
+                } else if (id && worlds.has(stage)) {
+                    const world = worlds.get(stage);
+                    ensureWorldHost(stage, world, id);
+                    if (m.action === 'hit') {
+                        const mon = world.monsters.get(Math.floor(+m.monsterId));
+                        const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
+                        if (mon && dmg > 0 && !mon.dead) {
+                            mon.hp = Math.max(0, mon.hp - dmg); mon.ver++;
+                            let died = false;
+                            if (mon.hp <= 0) {
+                                mon.dead = true; died = true; mon.killerId = id; mon.deathVer++;
+                                mon.respawnAt = Date.now() + (mon.boss ? 30000 : 3500); // BOSS_RESPAWN_30S_V1 보스 30초 리스폰
+                            }
+                            const msg = { stage, monsterId: mon.id, dmg, crit: !!m.crit, kind: String(m.kind || 'basic').slice(0, 12),
+                                byId: id, byName: String(m.name || '플레이어').slice(0, 16),
+                                hp: mon.hp, maxHp: mon.maxHp, dead: died, killerId: died ? id : null,
+                                deathVer: mon.deathVer, x: Math.round(mon.x), y: Math.round(mon.y) };
+                            sendToStage(stage, 'monsterHit', msg);
+                            out = { ok: true, hp: mon.hp, dead: died, deathVer: mon.deathVer };
+                        } else out = { ok: false, dead: !!(mon && mon.dead), killerId: mon ? mon.killerId : null };
+                    } else if (m.action === 'action') {
+                        // 기본공격·스킬 모션과 이펙트를 같은 스테이지 다른 사람들에게 보여준다
+                        sendToStage(stage, 'playerAction', { stage, id, at: Date.now(), name: String(m.name || '플레이어').slice(0, 16),
+                            job: String(m.job || '노비스').slice(0, 12), kind: ['skill', 'mskill'].includes(m.kind) ? m.kind : 'basic',
+                            combo: Math.max(0, Math.min(3, Math.floor(+m.combo) || 0)),
+                            skillId: String(m.skillId || '').slice(0, 48), skillName: String(m.skillName || '').slice(0, 32),
+                            color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#38bdf8',
+                            x: Math.max(-1000, Math.min(12000, +m.x || 0)), y: Math.max(-1000, Math.min(12000, +m.y || 0)),
+                            tx: Math.max(-1000, Math.min(12000, +m.tx || 0)), ty: Math.max(-1000, Math.min(12000, +m.ty || 0)),
+                            dir16: String(m.dir16 || 'down').slice(0, 20),
+                            monsterId: Math.floor(+m.monsterId) || 0,
+                            skill: (m.skill && typeof m.skill === 'object') ? {
+                                name: String(m.skill.name || '스킬').slice(0, 32),
+                                shape: ['circle','cone','line','ring','cross','target','multi'].includes(m.skill.shape) ? m.skill.shape : 'circle',
+                                r: Math.max(10, Math.min(500, +m.skill.r || 90)), len: Math.max(10, Math.min(600, +m.skill.len || 220)),
+                                width: Math.max(10, Math.min(300, +m.skill.width || 56)), inner: Math.max(0, Math.min(300, +m.skill.inner || 0)),
+                                mult: Math.max(0.1, Math.min(5, +m.skill.mult || 1.5)), cast: Math.max(20, Math.min(140, Math.floor(+m.skill.cast) || 50)),
+                                color: /^#[0-9a-fA-F]{6}$/.test(m.skill.color || '') ? m.skill.color : null,
+                                fx: String(m.skill.fx || '').slice(0, 24) || null } : null }, id);
+                        out = { ok: true };
+                    } else if (m.action === 'sync') {
+                        // 호스트만 몬스터 위치를 동기화한다
+                        if (world.hostId === id && Array.isArray(m.monsters)) {
+                            const rows = [];
+                            for (const r of m.monsters.slice(0, 130)) {
+                                if (!Array.isArray(r)) continue;
+                                const mon = world.monsters.get(Math.floor(+r[0]));
+                                if (!mon) continue;
+                                mon.x = Math.max(-1000, Math.min(12000, +r[1] || mon.x));
+                                mon.y = Math.max(-1000, Math.min(12000, +r[2] || mon.y));
+                                const hp = Math.max(0, Math.min(mon.maxHp, +r[3]));
+                                if (!mon.dead && hp < mon.hp) mon.hp = hp; // 호스트 도트 피해 등 반영, 체력 부활은 리스폰만
+                                rows.push([mon.id, Math.round(mon.x), Math.round(mon.y), mon.hp, r[4] ? 1 : 0, r[5] ? 1 : 0]);
+                            }
+                            if (rows.length) sendToStage(stage, 'monsterSync', { stage, monsters: rows }, id);
+                        }
+                        out = { ok: true, hostId: world.hostId };
+                    } else if (m.action === 'loot') {
+                        // 처치한 사람만 그 죽음의 드랍을 등록할 수 있다 (파티여도 드랍은 하나)
+                        const mon = world.monsters.get(Math.floor(+m.monsterId));
+                        if (mon && mon.dead && mon.killerId === id && mon.deathVer === Math.floor(+m.deathVer)) {
+                            const partyId = playerParty.get(id) || null;
+                            const made = [];
+                            for (const raw of (Array.isArray(m.drops) ? m.drops.slice(0, 4) : [])) {
+                                const item = sanitizeTradeItem(raw && raw.item);
+                                if (!item) continue;
+                                const drop = { dropId: 'd' + (++dropSeq),
+                                    x: Math.max(-1000, Math.min(12000, +raw.x || 0)), y: Math.max(-1000, Math.min(12000, +raw.y || 0)),
+                                    category: String(raw.category || 'equipment').slice(0, 20),
+                                    rarity: String(raw.rarity || 'common').slice(0, 16),
+                                    rarityLabel: String(raw.rarityLabel || '일반').slice(0, 16),
+                                    color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#cbd5e1',
+                                    beam: String(raw.beam || '').slice(0, 40), item,
+                                    ownerId: id, partyId, freeAt: Date.now() + 40000, expiresAt: Date.now() + 90000 };
+                                world.drops.set(drop.dropId, drop);
+                                made.push({ dropId: drop.dropId, x: drop.x, y: drop.y, category: drop.category,
+                                    rarity: drop.rarity, rarityLabel: drop.rarityLabel, color: drop.color, beam: drop.beam,
+                                    item: drop.item, ownerId: id, partyId, freeAt: drop.freeAt });
+                            }
+                            if (made.length) sendToStage(stage, 'lootSpawn', { stage, drops: made }, id);
+                            out = { ok: true, drops: made.map(d => ({ dropId: d.dropId, freeAt: d.freeAt })) };
+                        } else out = { ok: false, msg: 'not-killer' };
+                    } else if (m.action === 'pickup') {
+                        const drop = world.drops.get(String(m.dropId || ''));
+                        if (!drop) out = { ok: false, msg: 'gone' };
+                        else {
+                            const myParty = playerParty.get(id) || null;
+                            const allowed = Date.now() >= drop.freeAt || drop.ownerId === id
+                                || (drop.partyId && myParty && drop.partyId === myParty);
+                            if (!allowed) out = { ok: false, msg: 'locked', freeAt: drop.freeAt };
+                            else {
+                                world.drops.delete(drop.dropId);
+                                sendToStage(stage, 'lootTaken', { stage, dropId: drop.dropId, byId: id }, id);
+                                out = { ok: true };
+                            }
+                        }
+                    }
                 }
             } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
