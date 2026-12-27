@@ -1,0 +1,9 @@
+422개 스킬 이펙트 팩 교체 방법
+- 규격: 512x64px 가로 8프레임 투명 PNG (프레임당 64x64)
+- 위치: assets/effects/sprites_index.json + skills_config.json + 36개 직업 폴더
+- 교체: 같은 파일명으로 덮어쓰면 게임에 바로 반영돼요. 파일명과 폴더를 바꾸지 마세요.
+- 재생: EffectPlayer가 스킬 ID나 이름으로 찾아서 재생해요. preloadJob(직업), spawn(ID 또는 이름, x, y, {onHit}) 지원.
+- 설정: skills_config.json의 tier, archetype, scale, fps, hit_frame, offset_y, blend, cooldown_sec를 게임에 압축해 넣었어요. hit_frame이 실제 판정 순간에 맞춰져요.
+- 테스트: effect_test.html + effect_player.js + skills_config.json을 로컬 서버로 열면 422개를 골라 재생할 수 있어요.
+- GitHub 업로드: index.html, pack1.js~pack6.js, server.js와 함께 assets 폴더도 같은 저장소에 올려주세요.
+- 미리보기 파일만 열면 assets가 없어서 내장 이펙트로 대신 보여요. assets가 있으면 팩 그림이 본체를 대신하고 겹쳐 그리지 않아요.
