@@ -671,6 +671,7 @@ const server = http.createServer((req, res) => {
         const cleanup = () => { clients.delete(res); if (evId && clientsById.has(evId)) { clientsById.get(evId).delete(res); if (!clientsById.get(evId).size) clientsById.delete(evId); } };
         req.on('close', cleanup);
         res.on('error', cleanup);
+<<<<<<< HEAD
     } else if ((req.method === 'GET' || req.method === 'HEAD') && (/^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3)$/.test(url) || url.startsWith('/assets/')) && url !== '/server.js') {
         // 그림·음악 팩 파일(pack1.js 등)과 assets/effects 이펙트 팩 정적 서빙
         let rel = path.basename(url);
@@ -681,11 +682,20 @@ const server = http.createServer((req, res) => {
         const filePath = path.resolve(__dirname, rel);
         const rootDir = url.startsWith('/assets/') ? path.resolve(__dirname, 'assets') : path.resolve(__dirname);
         if (!filePath.startsWith(rootDir + path.sep)) { res.writeHead(403); return res.end(); }
+=======
+    } else if ((req.method === 'GET' || req.method === 'HEAD') && /^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3)$/.test(url) && url !== '/server.js') {
+        // 그림·음악 팩 파일(pack1.js 등) 정적 서빙 - index.html과 같은 폴더의 파일만
+        const filePath = path.join(__dirname, path.basename(url));
+>>>>>>> 8903ff6308de41c8e3c505ba4fb8deee34ba2798
         fs.stat(filePath, (err, st) => {
             if (err || !st.isFile()) { res.writeHead(404); return res.end(); }
             const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
             if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+<<<<<<< HEAD
             const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' }[path.extname(filePath)] || 'application/octet-stream';
+=======
+            const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' }[path.extname(url)] || 'application/octet-stream';
+>>>>>>> 8903ff6308de41c8e3c505ba4fb8deee34ba2798
             res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': 'no-cache' });
             if (req.method === 'HEAD') return res.end();
             fs.createReadStream(filePath).pipe(res);
