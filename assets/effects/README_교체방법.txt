@@ -1,5 +1,5 @@
 422개 스킬 이펙트 팩 교체 방법
-- 규격: 512x64px 가로 8프레임 투명 PNG (프레임당 64x64)
+- 규격: 672x84px 가로 8프레임 투명 PNG (프레임당 84x84, 여백 포함)
 - 위치: assets/effects/sprites_index.json + skills_config.json + 36개 직업 폴더
 - 교체: 같은 파일명으로 덮어쓰면 게임에 바로 반영돼요. 파일명과 폴더를 바꾸지 마세요.
 - 재생: EffectPlayer가 스킬 ID나 이름으로 찾아서 재생해요. preloadJob(직업), spawn(ID 또는 이름, x, y, {onHit}) 지원.

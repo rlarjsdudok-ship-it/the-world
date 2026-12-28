@@ -200,7 +200,7 @@ function worldSnapshot(stage, world) {
     return { stage, hostId: world.hostId,
         monsters: [...world.monsters.values()].map(m => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y),
             sx: Math.round(m.sx), sy: Math.round(m.sy), hp: m.hp, maxHp: m.maxHp, dead: !!m.dead,
-            name: m.name, elite: !!m.elite, boss: !!m.boss, speciesIdx: m.speciesIdx, zone: m.zone, size: m.size })),
+            name: m.name, elite: !!m.elite, named: !!m.named, boss: !!m.boss, speciesIdx: m.speciesIdx, zone: m.zone, size: m.size, atk: m.atk || 0, def: m.def || 0, exp: m.exp || 0 })),
         drops: [...world.drops.values()].map(d => ({ dropId: d.dropId, x: d.x, y: d.y, category: d.category,
             rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item,
             ownerId: d.ownerId, partyId: d.partyId, freeAt: d.freeAt })) };
@@ -208,12 +208,13 @@ function worldSnapshot(stage, world) {
 function sanitizeMonsterSeed(m) {
     if (!m || typeof m !== 'object') return null;
     const id = Math.floor(+m.id);
-    if (!isFinite(id) || id < 0 || id > 500) return null;
+    if (!isFinite(id) || id < 0 || id > 100000000) return null; // NAMED_V1 네임드 id 허용
     const num = (v, cap) => Math.max(-2000, Math.min(cap, +v || 0));
     const maxHp = Math.max(1, Math.min(1e15, +m.maxHp || 1));
     return { id, x: num(m.x, 12000), y: num(m.y, 12000), sx: num(m.sx, 12000), sy: num(m.sy, 12000),
         hp: Math.max(0, Math.min(maxHp, +m.hp != null ? +m.hp : maxHp)), maxHp,
-        name: String(m.name || '몬스터').slice(0, 32), elite: !!m.elite, boss: !!m.boss,
+        name: String(m.name || '몬스터').slice(0, 48), elite: !!m.elite, named: !!m.named, boss: !!m.boss,
+        atk: Math.max(0, Math.min(1e15, +m.atk || 0)), def: Math.max(0, Math.min(1e15, +m.def || 0)), exp: Math.max(0, Math.min(1e15, +m.exp || 0)),
         speciesIdx: Math.max(0, Math.min(200, Math.floor(+m.speciesIdx) || 0)),
         zone: ['NORTH', 'EAST', 'SOUTH', 'WEST'].includes(m.zone) ? m.zone : 'EAST',
         size: Math.max(0.3, Math.min(4, +m.size || 1)),
@@ -226,7 +227,8 @@ function worldTick() {
         if (here.length) world.lastPlayerAt = now;
         else if (now - (world.lastPlayerAt || 0) > 60000) { worlds.delete(stage); continue; }
         if (here.length) ensureWorldHost(stage, world);
-        for (const m of world.monsters.values()) {
+        for (const m of [...world.monsters.values()]) {
+            if (m.named && m.dead && m.respawnAt && now >= m.respawnAt) { world.monsters.delete(m.id); continue; } // NAMED_V1
             if (m.dead && m.respawnAt && now >= m.respawnAt) {
                 m.dead = false; m.hp = m.maxHp; m.x = m.sx; m.y = m.sy; m.killerId = null; m.respawnAt = 0; m.ver++;
                 sendToStage(stage, 'monsterRespawn', { stage, monsterId: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, maxHp: m.maxHp });
@@ -463,7 +465,16 @@ const server = http.createServer((req, res) => {
                 } else if (id && worlds.has(stage)) {
                     const world = worlds.get(stage);
                     ensureWorldHost(stage, world, id);
-                    if (m.action === 'hit') {
+                    if (m.action === 'named') { // NAMED_V1 일반 처치 5% 네임드 등록, 같은 id는 한 번만
+                        const mon = sanitizeMonsterSeed(m.monster);
+                        if (mon && mon.named && !world.monsters.has(mon.id)) {
+                            world.monsters.set(mon.id, mon);
+                            sendToStage(stage, 'namedSpawn', { stage, monster: { id: mon.id, x: Math.round(mon.x), y: Math.round(mon.y),
+                                hp: mon.hp, maxHp: mon.maxHp, name: mon.name, elite: true, named: true, speciesIdx: mon.speciesIdx,
+                                zone: mon.zone, size: mon.size, atk: mon.atk, def: mon.def, exp: mon.exp } }, id);
+                            out = { ok: true };
+                        } else out = { ok: false, msg: 'dup-or-bad' };
+                    } else if (m.action === 'hit') {
                         const mon = world.monsters.get(Math.floor(+m.monsterId));
                         const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
                         if (mon && dmg > 0 && !mon.dead) {
