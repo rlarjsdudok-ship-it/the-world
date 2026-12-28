@@ -586,8 +586,10 @@ const server = http.createServer((req, res) => {
                         heal: Math.max(0, Math.min(1e7, +m.heal || 0)),
                         mpRestore: Math.max(0, Math.min(1e5, +m.mpRestore || 0)),
                         invincible: Math.max(0, Math.min(600, +m.invincible || 0)),
+                        buff: (m.buff === 'priestBell' || m.buff === 'dawnSongHot') ? m.buff : '', /*PRIEST_PARTY_HEAL_V1*/
+                        hotPer: Math.max(0, Math.min(1e6, +m.hotPer || 0)),
                         color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#4ade80' };
-                    if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0)
+                    if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0 || msg.buff)
                         for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyEffect', msg);
                 }
             } catch (e) {}

@@ -372,9 +372,9 @@
  {
   "id": 38,
   "job": "사제",
-  "name": "성륜 회전",
-  "archetype": "slash",
-  "file": "사제/038_성륜_회전.png",
+  "name": "축복의 종소리",
+  "archetype": "aura",
+  "file": "사제/038_축복의_종소리.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -472,9 +472,9 @@
  {
   "id": 48,
   "job": "사제",
-  "name": "빛창 질주",
-  "archetype": "dash",
-  "file": "사제/048_빛창_질주.png",
+  "name": "빛의 화살",
+  "archetype": "projectile",
+  "file": "사제/048_빛의_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -602,9 +602,9 @@
  {
   "id": 61,
   "job": "궁수",
-  "name": "별빛 관통화살",
+  "name": "맹독 송곳니 화살",
   "archetype": "projectile",
-  "file": "궁수/061_별빛_관통화살.png",
+  "file": "궁수/061_맹독_송곳니_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -612,9 +612,9 @@
  {
   "id": 62,
   "job": "궁수",
-  "name": "폭풍깃털 화살 소나기",
-  "archetype": "vortex",
-  "file": "궁수/062_폭풍깃털_화살_소나기.png",
+  "name": "삼연 속사",
+  "archetype": "projectile",
+  "file": "궁수/062_삼연_속사.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -622,9 +622,9 @@
  {
   "id": 63,
   "job": "궁수",
-  "name": "매깃털 질풍화살",
-  "archetype": "projectile",
-  "file": "궁수/063_매깃털_질풍화살.png",
+  "name": "하늘 화살 장막",
+  "archetype": "rain",
+  "file": "궁수/063_하늘_화살_장막.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -632,9 +632,9 @@
  {
   "id": 64,
   "job": "궁수",
-  "name": "사슴뿔 화살비",
-  "archetype": "projectile",
-  "file": "궁수/064_사슴뿔_화살비.png",
+  "name": "청뢰 사슬화살",
+  "archetype": "lightning",
+  "file": "궁수/064_청뢰_사슬화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -642,9 +642,9 @@
  {
   "id": 65,
   "job": "궁수",
-  "name": "번개 추적화살",
-  "archetype": "projectile",
-  "file": "궁수/065_번개_추적화살.png",
+  "name": "은빛 매 습격",
+  "archetype": "dash",
+  "file": "궁수/065_은빛_매_습격.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -652,9 +652,9 @@
  {
   "id": 66,
   "job": "궁수",
-  "name": "올빼미 숲 질주",
-  "archetype": "dash",
-  "file": "궁수/066_올빼미_숲_질주.png",
+  "name": "바람 소용돌이 덫",
+  "archetype": "vortex",
+  "file": "궁수/066_바람_소용돌이_덫.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -662,9 +662,9 @@
  {
   "id": 67,
   "job": "궁수",
-  "name": "덩굴 관통화살",
+  "name": "폭발 씨앗 화살",
   "archetype": "projectile",
-  "file": "궁수/067_덩굴_관통화살.png",
+  "file": "궁수/067_폭발_씨앗_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -672,9 +672,9 @@
  {
   "id": 68,
   "job": "궁수",
-  "name": "청록바람 질풍파동",
+  "name": "돌풍 밀어내기",
   "archetype": "wave",
-  "file": "궁수/068_청록바람_질풍파동.png",
+  "file": "궁수/068_돌풍_밀어내기.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -682,9 +682,9 @@
  {
   "id": 69,
   "job": "궁수",
-  "name": "바람활 깃털비",
-  "archetype": "rain",
-  "file": "궁수/069_바람활_깃털비.png",
+  "name": "질풍 관통 질주",
+  "archetype": "dash",
+  "file": "궁수/069_질풍_관통_질주.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -692,9 +692,9 @@
  {
   "id": 70,
   "job": "궁수",
-  "name": "숲바람 질주",
-  "archetype": "dash",
-  "file": "궁수/070_숲바람_질주.png",
+  "name": "초승달 관통화살",
+  "archetype": "projectile",
+  "file": "궁수/070_초승달_관통화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -702,9 +702,9 @@
  {
   "id": 71,
   "job": "궁수",
-  "name": "매의눈 연발",
+  "name": "불꽃 연발탄",
   "archetype": "projectile",
-  "file": "궁수/071_매의눈_연발.png",
+  "file": "궁수/071_불꽃_연발탄.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -712,9 +712,9 @@
  {
   "id": 72,
   "job": "궁수",
-  "name": "꽃잎 심판화살",
-  "archetype": "projectile",
-  "file": "궁수/072_꽃잎_심판화살.png",
+  "name": "회전 화살 고리",
+  "archetype": "slash",
+  "file": "궁수/072_회전_화살_고리.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
