@@ -284,7 +284,8 @@ const server = http.createServer((req, res) => {
                             dir16: ['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft'].includes(s.dir16) ? s.dir16 : (['up','down','left','right'].includes(s.dir) ? s.dir : 'down'),
                             moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
                             hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
-                            mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0))
+                            mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
+                            buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
                         }
                     });
                 }

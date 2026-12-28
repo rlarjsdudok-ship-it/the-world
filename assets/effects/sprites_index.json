@@ -362,9 +362,9 @@
  {
   "id": 37,
   "job": "사제",
-  "name": "새벽종 축복",
+  "name": "여명의 성가",
   "archetype": "aura",
-  "file": "사제/037_새벽종_축복.png",
+  "file": "사제/037_여명의_성가.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -372,9 +372,9 @@
  {
   "id": 38,
   "job": "사제",
-  "name": "성배 천벌",
-  "archetype": "judgment",
-  "file": "사제/038_성배_천벌.png",
+  "name": "성륜 회전",
+  "archetype": "slash",
+  "file": "사제/038_성륜_회전.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -402,9 +402,9 @@
  {
   "id": 41,
   "job": "사제",
-  "name": "빛비둘기 회복의 빛",
+  "name": "자비 축복비",
   "archetype": "rain",
-  "file": "사제/041_빛비둘기_회복의_빛.png",
+  "file": "사제/041_자비_축복비.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -412,9 +412,9 @@
  {
   "id": 42,
   "job": "사제",
-  "name": "성수 빛의 파동",
-  "archetype": "wave",
-  "file": "사제/042_성수_빛의_파동.png",
+  "name": "성역 와류",
+  "archetype": "vortex",
+  "file": "사제/042_성역_와류.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -422,9 +422,9 @@
  {
   "id": 43,
   "job": "사제",
-  "name": "새벽태양 빛탄",
+  "name": "등불 성광탄",
   "archetype": "projectile",
-  "file": "사제/043_새벽태양_빛탄.png",
+  "file": "사제/043_등불_성광탄.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -432,9 +432,9 @@
  {
   "id": 44,
   "job": "사제",
-  "name": "여신 가호",
+  "name": "수호의 방벽",
   "archetype": "aura",
-  "file": "사제/044_여신_가호.png",
+  "file": "사제/044_수호의_방벽.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -442,9 +442,9 @@
  {
   "id": 45,
   "job": "사제",
-  "name": "축복 성역연쇄",
+  "name": "성뢰 연쇄",
   "archetype": "lightning",
-  "file": "사제/045_축복_성역연쇄.png",
+  "file": "사제/045_성뢰_연쇄.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -452,9 +452,9 @@
  {
   "id": 46,
   "job": "사제",
-  "name": "백합 빛의 질주",
+  "name": "백사자 돌격",
   "archetype": "dash",
-  "file": "사제/046_백합_빛의_질주.png",
+  "file": "사제/046_백사자_돌격.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -462,9 +462,9 @@
  {
   "id": 47,
   "job": "사제",
-  "name": "기도 축복파동",
+  "name": "성무 안개",
   "archetype": "wave",
-  "file": "사제/047_기도_축복파동.png",
+  "file": "사제/047_성무_안개.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -472,9 +472,9 @@
  {
   "id": 48,
   "job": "사제",
-  "name": "은십자가 성역 낙하",
-  "archetype": "rain",
-  "file": "사제/048_은십자가_성역_낙하.png",
+  "name": "빛창 질주",
+  "archetype": "dash",
+  "file": "사제/048_빛창_질주.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
