@@ -799,7 +799,7 @@
 .inv-icon-rarity { position: absolute; left: 5px; top: 4px; font-size: 11px; }
 .inv-cmp-badge { position:absolute; right:-5px; top:-7px; color:#fff; font-size:11px; font-weight:900; border-radius:999px; padding:1px 6px; box-shadow:0 2px 6px rgba(0,0,0,.25); z-index:2; }
 .inv-cmp-badge.up { background:#22c55e; } .inv-cmp-badge.dn { background:#9ca3af; } .inv-cmp-badge.eq { background:#f59e0b; }
-.inv-detail { border: 2.5px solid #c9a45c; border-radius: 16px; padding: 12px 14px; margin: 4px 0 12px;
+/*ITEM_POPUP_V1*/.item-popup-overlay{position:fixed;inset:0;z-index:29000;background:rgba(40,26,10,.55);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}.item-popup-card{position:relative;width:100%;max-width:400px;max-height:86vh;overflow-y:auto;background:#fffaf0;border:2px solid #e3c98f;border-radius:20px;padding:14px;box-sizing:border-box;box-shadow:0 12px 40px rgba(0,0,0,.35)}.item-popup-card .inv-detail{margin:0}.item-popup-card .inv-detail-head{padding-right:36px}.item-popup-close{position:absolute;top:8px;right:8px;z-index:2;width:34px;height:34px;border:none;border-radius:50%;background:#e9e2d4;color:#5b4a38;font-size:16px;font-weight:900;cursor:pointer}.inv-detail{ border: 2.5px solid #c9a45c; border-radius: 16px; padding: 12px 14px; margin: 4px 0 12px;
     background: linear-gradient(180deg, #fffaf0, #f7ead0); }
 .inv-detail-head { display: flex; align-items: center; gap: 12px; }
 .inv-detail-icon { font-size: 42px; width: 64px; height: 64px; border-radius: 14px; flex: none;
@@ -1102,7 +1102,7 @@ input,textarea{touch-action:manipulation}
             <button class="menu-btn" id="toolbar-toggle-btn" type="button" aria-expanded="false" aria-controls="toolbar-popover">메뉴 ▾</button>
             <div class="tool-popover" id="toolbar-popover" role="menu">
                 <button class="tool-popover-item" data-tab="codex" role="menuitem">도감</button>
-                <button class="tool-popover-item" data-tab="pet" role="menuitem">🐾 펫</button>
+                
                 <button class="tool-popover-item" data-tab="quest" role="menuitem">📜 퀘스트</button>
                 <button class="tool-popover-item" data-tab="settings" role="menuitem">⚙️ 설정</button>
                 <!-- SHOP_MENU_REMOVE_V1 상점은 마을 잡화점 로미에게서만 -->
@@ -1222,7 +1222,7 @@ window.__pixiReady = (async function () {
 <script>
 // __TW_PACK_GUARD_V1
 (function(){
-var lens=[351079,5375199,140443,153479,183615,162003,136407,236735,209915,180551,215483,174375,178299,141103,114143,245859,154087,170591,164547,142839,191555,164419,184035,190007,177375,199611,196423,200615,143087,161219,138147,142031,212019,239983,139727,173291,361583,184611,163975,180827,172831,174519,171603,247959,211879,191511,222191,173655,193235,175375,164539,277407,163971,187799,211907,194463,192679,179439,197975,193715,198031,193947,199055,193879,180059,187759,171351,180831,195175,282703,153239,177531,200799,202763,119,119,1752915,118267,4855,132643,146023,159191,163795,141463,268863,194431,164723,209007,196511,173599,154315,125887,301103,136047,179935,159511,161199,154423,158575,173319,180823,192267,207943,175111,174887,147267,168527,139351,173479,196527,316695,128463,176087,251603,203959,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,262623,277159,7526090,3816846,4276510,4279766,531094,4755026,47930,114,1165546,429014,165159,72323,6255,31023,240610,2099975,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,5895,7399,9163,9103,8687,8935,8123,6063,7415,9115,9151,8739,9015,7471,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,1924311,44407,141471,148615,145599,152883,152731,128159,268483,356959,47274,158006,168443,107251,131359,208455,130555,140435,239447,143767,169307,640734,80042,927431];
+var lens=[351079,5375199,140443,153479,183615,162003,136407,236735,209915,180551,215483,174375,178299,141103,114143,245859,154087,170591,164547,142839,191555,164419,184035,190007,177375,199611,196423,200615,143087,161219,138147,142031,212019,239983,139727,173291,361583,184611,163975,180827,172831,174519,171603,247959,211879,191511,222191,173655,193235,175375,164539,277407,163971,187799,211907,194463,192679,179439,197975,193715,198031,193947,199055,193879,180059,187759,171351,180831,195175,282703,153239,177531,200799,202763,119,119,1752915,118267,4855,132643,146023,159191,163795,141463,268863,194431,164723,209007,196511,173599,154315,125887,301103,136047,179935,159511,161199,154423,158575,173319,180823,192267,207943,175111,174887,147267,168527,139351,173479,196527,316695,128463,176087,251603,203959,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,287479,277159,7526090,3816846,4276510,4279766,531094,4755026,47930,114,1165546,429014,165159,72323,6255,31023,240610,2099975,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,5895,7399,9163,9103,8687,8935,8123,6063,7415,9115,9151,8739,9015,7471,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,1924311,44407,141471,148615,145599,152883,152731,128159,268483,356959,47274,158006,376667,421055,310023,450639,481703,424543,503047,493463,260743,24075,23735,40707,14127,29863,37807,32643,53351,21527,606918,80042,927431];
 var loaded=window.__TW_PACKS_LOADED||{};
 var missing=[];
 for(var p=1;p<=6;p++) if(!loaded[p]) missing.push("pack"+p+".js");
@@ -1755,20 +1755,6 @@ function castleWallItems() {
         return best;
     };
     const arcDist = (a, b) => { const v = Math.abs(a - b) % total; return Math.min(v, total - v); };
-    let samples = [];
-    for (let v = 64; v < total; v += 128) samples.push({ s: v, gate: false });
-    d.gates.forEach(g => {
-        const ga = arcOf(g);
-        samples = samples.filter(o => arcDist(o.s, ga) > 134);
-        samples.push({ s: ga - 142, gate: true }, { s: ga + 142, gate: true });
-    });
-    samples.sort((p, q) => ((p.s % total) + total) % total - ((q.s % total) + total) % total);
-    const kept = [];
-    samples.forEach(o => { if (!kept.some(k => arcDist(k.s, o.s) < 80)) kept.push(o); });
-    kept.forEach(o => {
-        const [x, y, ang] = atArc(o.s);
-        items.push(['theme', 8, Math.round(x), Math.round(y) + 78, 156, 156, ang]);
-    });
     // 탑: 모서리마다 (성문과 겹치는 꼭짓점은 건너뛰고, 부족하면 변 가운데에 세운다)
     const towers = [];
     pts.forEach((p, i) => {
@@ -1784,12 +1770,52 @@ function castleWallItems() {
             if (!d.gates.some(g => Math.hypot(mid[0] - g[0], mid[1] - g[1]) < 150)) towers.push(mid);
         }
     }
+    // WALL_CORNER_V1: 성벽 구간이 모서리를 넘어 겹치지 않게, 탑 양쪽에서 구간이 탑 뒤로 들어가게 맞춘다
+    const gateArcs = d.gates.map(g => arcOf(g));
+    const towerArcs = towers.map(p => arcOf(p));
+    let samples = [];
+    for (let v = 64; v < total; v += 128) samples.push({ s: v, gate: false });
+    gateArcs.forEach(ga => {
+        samples = samples.filter(o => arcDist(o.s, ga) > 134);
+        samples.push({ s: ga - 142, gate: true }, { s: ga + 142, gate: true });
+    });
+    // 모서리를 넘는 구간(중심이 탑에서 88 안쪽)은 빼고, 탑 양쪽 92 지점에 끝 구간을 붙인다
+    samples = samples.filter(o => !towerArcs.some(ta => arcDist(o.s, ta) < 88));
+    towerArcs.forEach(ta => {
+        [-92, 92].forEach(off => {
+            const s = ta + off;
+            if (gateArcs.some(ga => arcDist(s, ga) <= 134)) return;
+            if (towerArcs.some(other => other !== ta && arcDist(s, other) < 88)) return;
+            samples.push({ s, gate: true });
+        });
+    });
+    samples.sort((p, q) => ((p.s % total) + total) % total - ((q.s % total) + total) % total);
+    const kept = [];
+    samples.forEach(o => { if (!kept.some(k => arcDist(k.s, o.s) < 80)) kept.push(o); });
+    // 끝 구간 때문에 다음 구간이 밀려 생긴 틈은 가운데 구간으로 메운다 (성문·탑 자리에는 넣지 않는다)
+    kept.sort((p, q) => ((p.s % total) + total) % total - ((q.s % total) + total) % total);
+    const keptCount = kept.length;
+    for (let i = 0; i < keptCount; i++) {
+        const a = ((kept[i].s % total) + total) % total;
+        const b = ((kept[(i + 1) % kept.length].s % total) + total) % total;
+        const gap = ((b - a) % total + total) % total;
+        if (gap > 150 && gap < 320) {
+            const mid = a + gap / 2;
+            if (!gateArcs.some(ga => arcDist(mid, ga) <= 134) && !towerArcs.some(ta => arcDist(mid, ta) < 88)) {
+                kept.push({ s: mid, gate: false });
+            }
+        }
+    }
+    kept.forEach(o => {
+        const [x, y, ang] = atArc(o.s);
+        items.push(['theme', 8, Math.round(x), Math.round(y) + 78, 156, 156, ang]);
+    });
     towers.forEach(([x, y]) => items.push(['theme', 9, Math.round(x), Math.round(y) + 75, 150, 150, 0]));
     return items;
 }
-function drawCastleSprite(cell, x, yBottom, w, h, alpha) {
-    const col = cell === 2 ? 9 : 8;
-    const rot = (cell === 3 || cell === 4) ? Math.PI / 2 : 0;
+function drawCastleSprite(cell, x, yBottom, w, h, alpha, rotArg) {
+    const col = (cell === 2 || cell === 9) ? 9 : 8;
+    const rot = rotArg !== undefined ? rotArg : ((cell === 3 || cell === 4) ? Math.PI / 2 : 0);
     return drawVillageThemeCell(col, x, yBottom, Math.max(w, h), Math.max(w, h), alpha, rot, 1);
 }
 function villageSpritesReady() { return villageThemeReady(); }
@@ -1925,9 +1951,9 @@ function buildPixiVillage(app) {
         };
         const addSprite = (sheet, cell, dx, dy, w, h, anim, rot) => {
             const s = new PIXI.Sprite(texOf(sheet, cell));
-            if (s.anchor && s.anchor.set) s.anchor.set(0.5, 1);
+            if (s.anchor && s.anchor.set) s.anchor.set(0.5, rot ? 0.5 : 1); // WALL_VERT_V2 세로 성벽이 회전 중심 때문에 탑을 벗어나던 것 수정
             s.width = w; s.height = h; s.rotation = rot || 0;
-            s._sheet = sheet; s._cell = cell; s._dx = dx; s._dy = dy;
+            s._sheet = sheet; s._cell = cell; s._dx = dx; s._dy = rot ? dy - h / 2 : dy;
             s._size = w; s._h = h; s._anim = anim || ''; s._rot = rot || 0; s._yOff = 0;
             s.zIndex = dy;
             s.position.set(dx, dy);
@@ -1936,7 +1962,7 @@ function buildPixiVillage(app) {
             return s;
         };
         // 성벽: 사각 성벽 + 모서리 원형 탑 (참고 이미지 스프라이트, 성문 자리만 비움)
-        castleWallItems().forEach(([sheet, cell, dx, dy, w, h, rot]) => addSprite(sheet, cell, dx, dy, w, h, '', rot || 0));
+        castleWallItems().forEach(([sheet, cell, dx, dy, w, h, rot]) => { const sp = addSprite(sheet, cell, dx, dy, w, h, '', rot || 0); if (sheet === 'theme' && cell === 9) sp.zIndex += 10000; }); // WALL_CORNER_V1
         // 건물·시설·소품 (Props 레이어, y-sort)
         VILLAGE_LAYOUT.forEach(([sheet, cell, dx, dy, size, label, anim]) => {
             addSprite(sheet, cell, dx, dy, size, size, anim, 0);
@@ -2079,7 +2105,9 @@ function drawVillageCanvas() {
         items.sort((p, q) => p[3] - q[3]);
         window._villageItemsCache = { key: _vk, items };
     }
-    window._villageItemsCache.items.forEach(([sheet, cell, dx, dy, w, h, rot, anim]) => drawOne(sheet, cell, dx, dy, w, h, rot, anim));
+    // WALL_CORNER_V1: 탑은 성벽보다 나중에 그려 모서리를 덮는다
+    window._villageItemsCache.items.forEach(it => { if (!(it[0] === 'theme' && it[1] === 9)) drawOne(...it); });
+    window._villageItemsCache.items.forEach(it => { if (it[0] === 'theme' && it[1] === 9) drawOne(...it); });
     drawVillageLabels();
     return true;
 }
@@ -2224,6 +2252,7 @@ function noiseBuffer(dur) {
     return buf;
 }
 function playAttackSound(kind, opts = {}) {
+    if (window._sfxMuted) return; /*MUTE_SPLIT_V1*/
     const _pitch = opts.pitch || 1, _vol = opts.vol ?? 1;
     initAudio();
     if (!audioCtx) return;
@@ -2235,7 +2264,7 @@ function playAttackSound(kind, opts = {}) {
         const f = audioCtx.createBiquadFilter(); f.type = type || 'bandpass'; f.Q.value = 1.1;
         f.frequency.setValueAtTime(f0 * _pitch, t);
         f.frequency.exponentialRampToValueAtTime(Math.max(40, f1 * _pitch), t + dur);
-        const g = audioCtx.createGain(); g.gain.value = vol * _vol * (window._sfxVol ?? 1);
+        const g = audioCtx.createGain(); g.gain.value = vol * _vol * (window._sfxMuted?0:window._sfxVol??1);
         src.connect(f); f.connect(g); g.connect(audioCtx.destination); src.start(t);
     };
     const tone = (type, f0, f1, vol, dur, delay) => {
@@ -2244,8 +2273,8 @@ function playAttackSound(kind, opts = {}) {
         o.frequency.setValueAtTime(f0 * _pitch, t + (delay || 0));
         o.frequency.exponentialRampToValueAtTime(Math.max(30, f1 * _pitch), t + (delay || 0) + dur);
         g.gain.setValueAtTime(0.0, t + (delay || 0));
-        g.gain.linearRampToValueAtTime(vol * _vol * (window._sfxVol ?? 1), t + (delay || 0) + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.01, t + (delay || 0) + dur);
+        g.gain.linearRampToValueAtTime(vol * _vol * (window._sfxMuted?0:window._sfxVol??1), t + (delay || 0) + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (delay || 0) + dur);
         o.connect(g); g.connect(audioCtx.destination);
         o.start(t + (delay || 0)); o.stop(t + (delay || 0) + dur + 0.02);
     };
@@ -2289,19 +2318,20 @@ if(/잎|꽃|숲|정원|덩굴|자연|장미/.test(n))return"nature";
 if(/심연|그림자|공허|암야|망자|사신|사형|혼돈|차원|늑대|망령|저주/.test(n))return"dark";
 if(/빛|성역|성스러운|성전|여신|천사|천상|십자|축복|달빛|회복|종소리|은총|심판|저울|선고|판결|성광|성기사/.test(n))return"holy";
 return jobAttackKind()}function playSound(type,opts={}){ /*SKILL_OPAQUE_SFX_V1 상황별 효과음*/
+if(window._sfxMuted)return; /*MUTE_SPLIT_V1*/
 initAudio();if(!audioCtx)return;if(audioCtx.state==="suspended")audioCtx.resume();
 const _now=performance.now(),_th={ui:60,pickup:80,coin:70,hurt:140,kill:90,crit:90,portal:400,error:250,chat:150}[type]||0;
 window._sfxLast=window._sfxLast||{};if(_th&&_now-(window._sfxLast[type]||0)<_th)return;window._sfxLast[type]=_now;
 const t=audioCtx.currentTime+.01,master=audioCtx.createGain();
-master.gain.value=(window._sfxVol??1)*(opts.vol??1);master.connect(audioCtx.destination);
+master.gain.value=(window._sfxMuted?0:window._sfxVol??1)*(opts.vol??1);master.connect(audioCtx.destination);
 const tone=(ty,f0,f1,vol,dur,delay=0)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=ty;
 o.frequency.setValueAtTime(Math.max(30,f0),t+delay);o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+delay+dur);
 g.gain.setValueAtTime(0,t+delay);g.gain.linearRampToValueAtTime(vol,t+delay+.015);
-g.gain.exponentialRampToValueAtTime(.01,t+delay+dur);o.connect(g);g.connect(master);o.start(t+delay);o.stop(t+delay+dur+.03)};
+g.gain.exponentialRampToValueAtTime(.0001,t+delay+dur);o.connect(g);g.connect(master);o.start(t+delay);o.stop(t+delay+dur+.03)};
 const noise=(dur,f0,f1,vol,ty="bandpass",delay=0)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuffer(dur);
 const f=audioCtx.createBiquadFilter();f.type=ty;f.Q.value=1.1;f.frequency.setValueAtTime(f0,t+delay);
 f.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+delay+dur);const g=audioCtx.createGain();
-g.gain.setValueAtTime(vol,t+delay);g.gain.exponentialRampToValueAtTime(.01,t+delay+dur);
+g.gain.setValueAtTime(vol,t+delay);g.gain.exponentialRampToValueAtTime(.0001,t+delay+dur);
 src.connect(f);f.connect(g);g.connect(master);src.start(t+delay)};
 const seq=(notes,ty="triangle",vol=.17,step=.09,dur=.24)=>notes.forEach((f,i)=>tone(ty,f,f,vol,dur,i*step));
 switch(type){
@@ -2569,7 +2599,7 @@ function buildCharNormArr(jobName, kind) { // SIZE_UNIFORM_V1 대기·걷기·�
     for (let r = 0; r < 3; r++) for (const p of poses) bodyVals.push(raw[r * cols + p].body);
     bodyVals.sort((a, b) => a - b);
     const medBody = bodyVals[Math.floor(bodyVals.length / 2)] || 0.584;
-    const kMedian = Math.max(0.86, Math.min(1.18, 0.584 / medBody));
+    const kMedian = Math.max(0.62, Math.min(1.18, 0.584 / medBody)) * (jobName === '무명왕' ? 0.9 : 1); /*KING_SIZE_V1*/
     const strength = kind === 'walk' ? 0.85 : kind === 'run' ? 0.65 : 0.6;
     const cap = kind === 'walk' ? 0.07 : kind === 'run' ? 0.09 : 0.08;
     const kOf = cell => kMedian * Math.max(1 - cap, Math.min(1 + cap, Math.pow(medBody / cell.body, strength)));
@@ -4094,16 +4124,19 @@ function drawJobSheetSprite(targetCtx, jobName, cx, cy, scale = 1, frame = 0, an
             const atkDW = aDH * (aW / aH);
             targetCtx.drawImage(atkImg, (atkBeat - 1) * aW, dirRow * aH, aW, aH,
                 cx - atkDW * aNorm.anchorX, anchorY - aDH * aNorm.bottom, atkDW, aDH);
+            try{window.__hjWeaponDraw&&window.__hjWeaponDraw(targetCtx,jobName,'attack',atkBeat-1,dirRow,cx-atkDW*aNorm.anchorX,anchorY-aDH*aNorm.bottom,atkDW,aDH)}catch(e){}
         } else if (animState.running && animState.moving && JOB_RUN_CYCLE_IMAGES[jobName] && JOB_RUN_CYCLE_IMAGES[jobName].complete && JOB_RUN_CYCLE_IMAGES[jobName].naturalWidth) {
             const rImg = JOB_RUN_CYCLE_IMAGES[jobName];
             const rW = rImg.naturalWidth / 8, rH = rImg.naturalHeight / 3;
             const rNorm = charFrameNorm(jobName, 'run', row, pose);
             targetCtx.drawImage(rImg, pose * rW, row * rH, rW, rH,
                 cx - dW * rNorm.k * rNorm.anchorX, anchorY + dH * rNorm.headLine - dH * rNorm.k * rNorm.head, dW * rNorm.k, dH * rNorm.k); // HEAD_FIXED_V1 머리 고정
+            try{window.__hjWeaponDraw&&window.__hjWeaponDraw(targetCtx,jobName,'run',pose,row,cx-dW*rNorm.k*rNorm.anchorX,anchorY+dH*rNorm.headLine-dH*rNorm.k*rNorm.head,dW*rNorm.k,dH*rNorm.k)}catch(e){}
         } else {
             const wNorm = charFrameNorm(jobName, 'walk', row, pose);
             targetCtx.drawImage(src, pose * cW, row * cH, cW, cH,
                 cx - dW * wNorm.k * wNorm.anchorX, anchorY + dH * wNorm.headLine - dH * wNorm.k * wNorm.head, dW * wNorm.k, dH * wNorm.k); // HEAD_FIXED_V1 머리 고정
+            try{window.__hjWeaponDraw&&window.__hjWeaponDraw(targetCtx,jobName,'walk',pose,row,cx-dW*wNorm.k*wNorm.anchorX,anchorY+dH*wNorm.headLine-dH*wNorm.k*wNorm.head,dW*wNorm.k,dH*wNorm.k)}catch(e){}
         }
         targetCtx.restore();
         return true;
@@ -5150,7 +5183,7 @@ function drawMonsterSpecies(speciesId, body, rim, accent, frame = 0, seed = 0, e
 function defenseDamage(raw,def){const r=Math.max(1,Number(raw)||1);const d=Math.max(0,Number(def)||0);let out=Math.max(1,Math.round(r*r/(r+d*.3)));try{if(typeof game!=='undefined'&&game.dungeon&&typeof dungeonSpecialTotal==='function')out=Math.max(1,Math.round(out*(1-dungeonSpecialTotal('darkAdapt')/100)));}catch(e){}return out}
 /* BALANCE_V1 몬스터·아이템·경험치 통합 곡선: 스테이지마다 체력·공격·방어·장비 2배, 경험치 2.6배 */
 function balanceZone(zone){return{EAST:{hp:.72,atk:.7,def:.7,exp:.8},SOUTH:{hp:1,atk:1,def:1,exp:1},WEST:{hp:1.45,atk:1.35,def:1.3,exp:1.45},NORTH:{hp:2,atk:1.8,def:1.7,exp:2.1}}[zone]||{hp:1,atk:1,def:1,exp:1}}
-/*MON_HP_X2_V1 몬스터 체력 2배: 일반·네임드(일반x8)·보스·던전(일반x1.8/보스) 전부, 경험치·드랍 그대로, 스킬 상한은 maxHp 비율(보스5%·네임드10%)이라 유지*/function balanceMonsterStats(stage,zone){const st=Math.max(1,Math.min(30,Number(stage)||1));const z=balanceZone(zone);const g=Math.pow(2,st-1);return{hp:Math.round(240*(1.6+Math.min(2.35,(st-1)*0.59))/*MON_STRONG_T1 체력 ST1부터 강화*//*NOVICE_GATE_V1 초반 램프*/*z.hp*g)/*BALANCE_V2*/,atk:Math.round(16*(1.7+Math.min(1.15,(st-1)*0.29))/*MON_STRONG_T1 공격 ST1부터 강화*/*z.atk*g)/*MON_STRONG_V1 공격력 램프 ST1 1.35->ST5 1.83*//*BALANCE_V2*/,def:Math.round(12*(1.7+Math.min(1.65,(st-1)*0.41))/*MON_STRONG_T1 방어 ST1부터 강화*/*z.def*g)/*MON_STRONG_V1 방어력 램프 ST1 1.3->ST5 2.4*//*BALANCE_V2*/ /*MONSTER_DEFENSE_V1*/,exp:Math.round(30*z.exp*Math.pow(2.3,/*NOVICE_GATE_V1 경험치 2.6->2.3*/st-1)),gold:0}}
+/*MON_HP_X2_V1 몬스터 체력 2배: 일반·네임드(일반x8)·보스·던전(일반x1.8/보스) 전부, 경험치·드랍 그대로, 스킬 상한은 maxHp 비율(보스5%·네임드10%)이라 유지*/function balanceMonsterStats(stage,zone){const st=Math.max(1,Math.min(30,Number(stage)||1));const z=balanceZone(zone);const g=Math.pow(2,st-1);return{hp:Math.round(170*(1.6+Math.min(2.35,(st-1)*0.59))/*MON_STRONG_T1 체력 ST1부터 강화*//*NOVICE_GATE_V1 초반 램프*/*z.hp*g)/*BALANCE_V2*/,atk:Math.round(16*(1.7+Math.min(1.15,(st-1)*0.29))/*MON_STRONG_T1 공격 ST1부터 강화*/*z.atk*g)/*MON_STRONG_V1 공격력 램프 ST1 1.35->ST5 1.83*//*BALANCE_V2*/,def:Math.round(12*(1.7+Math.min(1.65,(st-1)*0.41))/*MON_STRONG_T1 방어 ST1부터 강화*/*z.def*g)/*MON_STRONG_V1 방어력 램프 ST1 1.3->ST5 2.4*//*BALANCE_V2*/ /*MONSTER_DEFENSE_V1*/,exp:Math.round(30*z.exp*Math.pow(2.3,/*NOVICE_GATE_V1 경험치 2.6->2.3*/st-1)),gold:0}}
 function balanceBossStats(stage){const st=Math.max(1,Math.min(30,Number(stage)||1));const g=Math.pow(2,st-1);return{hp:Math.round(24000*g*(1+Math.min(0.7,Math.max(0,st-1)*0.18))/*MON_STRONG_T1 보스 체력*/)/*NOVICE_GATE_V1 보스 체력 램프*/,atk:Math.round((42+Math.min(12,(st-1)*3))*g*(1+Math.min(0.45,Math.max(0,st-1)*0.12))/*MON_STRONG_T1 보스 공격*/)/*MON_STRONG_V1 보스 공격 32->42*//*NOVICE_GATE_V1 보스 공격 램프*/,def:Math.round((62+Math.min(54,(st-1)*13.5))*g/*MON_STRONG_T1 보스 방어*/)/*MON_STRONG_V1 보스 방어 45->85*//*BALANCE_V2*/,exp:Math.round(650*Math.pow(2.3,st-1))/*NOVICE_GATE_V1 보스 경험치 800->650*/,gold:0}}
 function expNeedFor(level){const lv=Math.max(1,Math.floor(Number(level)||1));let steps=lv-1,need=100;const seg=[[49,1.07],[100,1.035],[150,1.02],[300,1.012],[400,1.006],[Infinity,1.0015]];for(const[count,rate]of seg){const use=Math.min(steps,count);need*=Math.pow(rate,use);steps-=use;if(steps<=0)break}return Math.max(100,Math.floor(need))}
 const ZONE_PROFILE = {
@@ -5166,7 +5199,7 @@ function getStageConfig(stageNum = game.stage) {
 }
 
 function applyStageToMonsters() {
-    game.golems = (game.golems || []).filter(g => !g.namedSpawn); /*NAMED_V1 네임드는 스테이지 이동 시 사라짐*/
+    game.golems = (game.golems || []).filter(g => !g.namedSpawn && !g._splitChild); /*NAMED_V1/SPLIT_REGEN_V1 네임드·분열 자식은 스테이지 이동 시 사라짐*/
     const cfg = getStageConfig(game.stage);
     const theme = getStageMonsterTheme(game.stage);
     game.golems.forEach(g => {
@@ -5544,6 +5577,12 @@ const JOB_SKILLS = {
 };
 
 function syncJobSkills() {
+    // SKILL_LV_MAX_V1: 스킬 최대 Lv.10. 그 위로 찍은 포인트는 돌려준다.
+    try { let _lvRefund = 0; const _grantedIds = new Set((typeof GRANTED_SKILLS !== 'undefined' ? GRANTED_SKILLS : []).map(g => g.id));
+        Object.entries(game.skillState || {}).forEach(([id, st]) => { if (st && st.level > 10 && !_grantedIds.has(id) && id.indexOf('passive_') !== 0 && id.indexOf('trait_') !== 0) { _lvRefund += st.level - 10; st.level = 10; } });
+        (game.skills || []).forEach(sk => { if (sk && !sk.granted && sk.level > 10) sk.level = 10; });
+        if (_lvRefund > 0 && game.player) game.player.skillPoints = (game.player.skillPoints || 0) + _lvRefund;
+    } catch (e) {}
     // 현재 스킬 레벨/쿨다운을 보관함에 넣고, 현재 직업 스킬로 교체
     game.skills.forEach(sk => { game.skillState[sk.id] = { level: sk.level || 1, cd: sk.cd || 0 }; });
     const _chain = [];
@@ -5953,7 +5992,8 @@ function syncOperatorButton() {
     if (b) b.style.display = (game.devMode /*dev-hidden*/) ? '' : 'none';
 }
 
-function toggleDevMode(force) {
+function showDevPasswordPrompt(){/*DEV_PW_POPUP_V1 prompt()가 안 뜨는 환경 대비 게임 안 비밀번호 창*/var old=document.getElementById('dev-pw-overlay');if(old)old.remove();var ov=document.createElement('div');ov.id='dev-pw-overlay';ov.style.cssText='position:fixed;inset:0;z-index:31000;background:rgba(40,26,10,.55);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box';ov.innerHTML='<div style="background:#fffaf0;border:2px solid #e3c98f;border-radius:20px;max-width:360px;width:100%;padding:20px;box-sizing:border-box;box-shadow:0 12px 40px rgba(0,0,0,.35)"><div style="font-size:18px;font-weight:900;color:#2b1f14;margin-bottom:6px">🛠 개발자모드</div><div style="font-size:14px;color:#5b4a38;font-weight:600;margin-bottom:12px">주인만 사용할 수 있어요. 비밀번호를 입력하세요.</div><input id="dev-pw-input" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:2px solid #e3c98f;border-radius:12px;background:#fff;color:#2b1f14"><div id="dev-pw-err" style="display:none;color:#dc2626;font-size:13px;font-weight:800;margin-top:8px">비밀번호가 틀렸어요</div><div style="display:flex;gap:8px;margin-top:14px"><button id="dev-pw-ok" style="flex:1;padding:12px;font-size:15px;font-weight:900;border:none;border-radius:12px;background:#f59e0b;color:#fff;cursor:pointer">확인</button><button id="dev-pw-cancel" style="flex:1;padding:12px;font-size:15px;font-weight:900;border:none;border-radius:12px;background:#e9e2d4;color:#5b4a38;cursor:pointer">취소</button></div></div>';document.body.appendChild(ov);var inp=document.getElementById('dev-pw-input');function ok(){if(inp.value==='은주1130'){try{localStorage.setItem('the_world_dev_owner','1')}catch(e){}ov.remove();toggleDevMode(true);}else{document.getElementById('dev-pw-err').style.display='block';inp.value='';inp.focus();}}document.getElementById('dev-pw-ok').onclick=ok;document.getElementById('dev-pw-cancel').onclick=function(){ov.remove();};ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ok();}e.stopPropagation();});setTimeout(function(){inp.focus();},50);}
+function toggleDevMode(force){
     const wantOn = force === true ? true : force === false ? false : !game.devMode;
     if (wantOn && game.devMode) {
         toolbarPopover?.classList.add('open');
@@ -5965,11 +6005,7 @@ function toggleDevMode(force) {
         return;
     }
     if (!wantOn && !game.devMode) return;
-    if (!game.devMode && localStorage.getItem('the_world_dev_owner') !== '1') {
-        const pw = prompt('개발자모드는 주인만 사용할 수 있어요. 비밀번호를 입력하세요');
-        if (pw !== '은주1130') { addText(game.player.x, game.player.y - 74, '비밀번호가 틀렸어요', '#f87171'); return; }
-        localStorage.setItem('the_world_dev_owner', '1');
-    }
+    if(!game.devMode&&localStorage.getItem('the_world_dev_owner')!=='1'){showDevPasswordPrompt();return;}
     game.devMode = wantOn;
     if (game.devMode) {
         // 툴바를 열어둔 채 개발자 메뉴 항목들을 보여준다
@@ -6281,7 +6317,8 @@ function devTool(action) {
     }
     else if (action === 'points') { p.statPoints += 100; p.skillPoints += 100; msg = '스탯·스킬 포인트 +100'; }
     else if (action === 'exp') { gainExp(Math.max(1, (p.nextExp || 100) - (p.exp || 0)), true) /*EXP_RATE_V1 개발자 도구 제외*/; msg = '경험치 가득 (레벨업)'; }
-    else if (action === 'item') { for (let i = 0; i < 10; i++) spawnGroundLoot(p.x + 40 + i * 8, p.y + (i % 3) * 18, 1, true); msg = '보스 장비 10개 생성'; }
+    else if(action==='skillunlock'){/*DEV_SKILL_UNLOCK_V1*/if(!game.skillState)game.skillState={};let n=0;(game.skills||[]).forEach(sk=>{if(!sk||!sk.id)return;game.skillState[sk.id]=game.skillState[sk.id]||{};if(!game.skillState[sk.id].unlocked)n++;game.skillState[sk.id].unlocked=1;game.skillState[sk.id].condDone=1;game.skillState[sk.id].levelUnlocked=1;});try{playerPassives().forEach(ps=>{game.skillState[ps.id]=game.skillState[ps.id]||{};game.skillState[ps.id].unlocked=1;});}catch(e){}if(typeof ensureQuickSlotLimit==='function')ensureQuickSlotLimit();msg='스킬 전부 해금 ('+n+'개 새로 해금)';}
+    else if(action==='item') { for (let i = 0; i < 10; i++) spawnGroundLoot(p.x + 40 + i * 8, p.y + (i % 3) * 18, 1, true); msg = '보스 장비 10개 생성'; }
     else if (action === 'potion') {
         ['hp', 'mp'].forEach(k => { const it = stagePotion(k); it.count = 99; addItemToBag(it); });
         msg = '체력·마나 물약 99개씩 지급';
@@ -6347,7 +6384,7 @@ function devTool(action) {
 }
 function devToolCommand(cmd, arg, num, say) {
     const map = { '회복': 'heal', '무적': 'invincible', '쿨타임': 'cooldown', '쿨초기화': 'cooldown',
-        '포인트': 'points', '경험치': 'exp', '물약': 'potion', '재료': 'material', '펫': 'pet',
+        '포인트':'points','스킬해금':'skillunlock', '경험치': 'exp', '물약': 'potion', '재료': 'material', '펫': 'pet',
         '칭호': 'title', '퀘스트완료': 'quest', '리스폰': 'respawn', '전부처치': 'killall',
         '농장': 'farm', '보스방': 'bossroom', '마을': 'village', '시간이동': 'time',
         '날씨': 'weather', '저장': 'save', '좌표': 'pos' };
@@ -6366,7 +6403,7 @@ function renderDevToolsSection() {
         + '<div class="ref-sec">전투·성장</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('heal', '💚 전부 회복') + btn('invincible', '🛡 무적 토글') + btn('cooldown', '⏱ 쿨타임 초기화')
-        + btn('points', '⭐ 포인트 +100') + btn('exp', '📈 경험치 가득') + btn('killall', '💀 몬스터 체력 1')
+        + btn('points', '⭐ 포인트 +100') + btn('exp', '📈 경험치 가득') + btn('killall','💀 몬스터 체력 1')+btn('skillunlock','🔓 스킬 전부 해금')
         + '</div><div class="ref-sec">지급</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('item', '🎁 보스 장비 10개') + btn('potion', '🧪 물약 99개') + btn('material', '🌿 재료 전부')
@@ -7639,11 +7676,12 @@ const STAGE_BGM_THEMES = [
     { rate: 1.18, vol: 0.48 }, { rate: 1.25, vol: 0.52 },
 ];
 function playStageBgm() {
+    if (window._bgmMuted) { try { if (window._stageBgm) window._stageBgm.pause(); } catch (e) {} return; } /*MUTE_SPLIT_V1*/
     try {
         if (!window._stageBgm) { window._stageBgm = new Audio(STAGE_BGM_SRC); window._stageBgm.loop = true; }
         const t = STAGE_BGM_THEMES[((game.stage - 1) % 11 + 11) % 11];
         window._stageBgm.playbackRate = t.rate;
-        window._stageBgm.volume = Math.min(1, t.vol * (window._bgmVol ?? 1));
+        window._stageBgm.volume = Math.min(1, t.vol * (window._bgmMuted?0:window._bgmVol??1));
         if (window._stageBgm.paused) window._stageBgm.play().catch(() => {});
     } catch (e) {}
 }
@@ -7675,9 +7713,9 @@ function showIntro() {
         const _ac = window._introAudio;
         if (_ac.state === 'suspended') _ac.resume();
         window._introBgmOn = false; if (window._introBgmTimer) clearTimeout(window._introBgmTimer); if (window._introBgmAudio) window._introBgmAudio.pause();
-        if (!window._introBgmAudio) { window._introBgmAudio = new Audio(INTRO_BGM_SRC); window._introBgmAudio.loop = true; window._introBgmAudio.volume = Math.min(1, window._bgmVol ?? 1); }
+        if (!window._introBgmAudio) { window._introBgmAudio = new Audio(INTRO_BGM_SRC); window._introBgmAudio.loop = true; window._introBgmAudio.volume = Math.min(1, window._bgmMuted?0:window._bgmVol??1); }
         window._introBgmAudio.currentTime = 0;
-        window._introBgmAudio.play().catch(() => {});
+        if (!window._bgmMuted) window._introBgmAudio.play().catch(() => {}); /*MUTE_SPLIT_V1*/
     } catch (e) {}
     document.getElementById('intro-screen').style.display = 'flex';
     renderIntro();
@@ -7699,7 +7737,7 @@ function renderIntro() {
             for (let _i = 0; _i < _d.length; _i++) { const _w = Math.random() * 2 - 1; _last = (_last + 0.02 * _w) / 1.02; _d[_i] = _last * 3.2; }
             const _src = _ac.createBufferSource(); _src.buffer = _buf; _src.loop = true;
             const _f = _ac.createBiquadFilter(); _f.type = 'lowpass'; _f.frequency.value = 110;
-            const _g = _ac.createGain(); _g.gain.value = 0.9;
+            const _g = _ac.createGain(); _g.gain.value = window._sfxMuted ? 0 : 0.9; /*MUTE_V1*/
             _src.connect(_f); _f.connect(_g); _g.connect(_ac.destination);
             _src.start(); window._quakeSrc = _src;
         } catch (e) {}
@@ -7725,12 +7763,12 @@ function renderIntro() {
                 for (let _i = 0; _i < _data.length; _i++) _data[_i] = (Math.random() * 2 - 1) * Math.pow(1 - _i / _data.length, 2.2);
                 const _src = _ac.createBufferSource(); _src.buffer = _buf;
                 const _f = _ac.createBiquadFilter(); _f.type = 'lowpass'; _f.frequency.value = 1900 + Math.random() * 500; _f.Q.value = 0.5;
-                const _g = _ac.createGain(); _g.gain.value = 1.4;
+                const _g = _ac.createGain(); _g.gain.value = window._sfxMuted ? 0 : 1.4;
                 _src.connect(_f); _f.connect(_g); _g.connect(_ac.destination);
                 _src.start();
                 const _o = _ac.createOscillator(), _og = _ac.createGain();
                 _o.type = 'square'; _o.frequency.value = 180 + Math.random() * 60;
-                _og.gain.setValueAtTime(0.12, _ac.currentTime);
+                _og.gain.setValueAtTime(window._sfxMuted ? 0 : 0.12, _ac.currentTime);
                 _og.gain.exponentialRampToValueAtTime(0.0001, _ac.currentTime + 0.03);
                 _o.connect(_og); _og.connect(_ac.destination);
                 _o.start(); _o.stop(_ac.currentTime + 0.035);
@@ -7977,16 +8015,18 @@ window.addEventListener('load', () => { window._accIllustSrc = __TW_ASSETS[142];
 function getVolumeSetting(k, def) { const v = parseFloat(localStorage.getItem(k)); return isNaN(v) ? def : v; }
 window._bgmVol = getVolumeSetting('the_world_bgm_vol', 1);
 window._sfxVol = getVolumeSetting('the_world_sfx_vol', 1);
+/*MUTE_SPLIT_V1 배경음·효과음 음소거 분리. 옛 통합 음소거가 켜져 있었으면 둘 다 켠 상태로 이어받는다.*/ window._bgmMuted = false; window._sfxMuted = false; try { const _oldMute = localStorage.getItem('the_world_muted') === '1'; const _bm = localStorage.getItem('the_world_bgm_muted'); const _sm = localStorage.getItem('the_world_sfx_muted'); window._bgmMuted = _bm === null ? _oldMute : _bm === '1'; window._sfxMuted = _sm === null ? _oldMute : _sm === '1'; } catch (e) {} window._muted = window._bgmMuted && window._sfxMuted; function _syncMutedFlag() { window._muted = window._bgmMuted && window._sfxMuted; } function setBgmMuted(v) { window._bgmMuted = !!v; _syncMutedFlag(); try { localStorage.setItem('the_world_bgm_muted', v ? '1' : '0'); } catch (e) {} if (v) { try { if (window._stageBgm) window._stageBgm.pause(); if (window._introBgmAudio) window._introBgmAudio.pause(); } catch (e) {} } else { setBgmVolume(window._bgmVol ?? 1); try { const _introEl = document.getElementById('intro-screen'); if (_introEl && _introEl.style.display === 'flex' && window._introBgmAudio) window._introBgmAudio.play().catch(() => {}); else if (typeof gameStarted !== 'undefined' && gameStarted && typeof playStageBgm === 'function') playStageBgm(); } catch (e) {} } } function setSfxMuted(v) { window._sfxMuted = !!v; _syncMutedFlag(); try { localStorage.setItem('the_world_sfx_muted', v ? '1' : '0'); } catch (e) {} if (v) { try { if (window._quakeSrc) { window._quakeSrc.stop(); window._quakeSrc = null; } } catch (e) {} } } function setMuted(v) { setBgmMuted(v); setSfxMuted(v); }
 function setBgmVolume(v) {
     window._bgmVol = v; localStorage.setItem('the_world_bgm_vol', String(v));
-    if (window._stageBgm) { const t = STAGE_BGM_THEMES[((game.stage - 1) % 11 + 11) % 11]; window._stageBgm.volume = Math.min(1, t.vol * v); }
-    if (window._introBgmAudio) window._introBgmAudio.volume = Math.min(1, v);
+    if (window._stageBgm) { const t = STAGE_BGM_THEMES[((game.stage - 1) % 11 + 11) % 11]; window._stageBgm.volume = Math.min(1, t.vol * (window._bgmMuted ? 0 : v)); }
+    if (window._introBgmAudio) window._introBgmAudio.volume = Math.min(1, window._bgmMuted ? 0 : v);
 }
 function setSfxVolume(v) { window._sfxVol = v; localStorage.setItem('the_world_sfx_vol', String(v)); }
 function renderSettingsHtml() {
     const acc = accountInfo();
     return `<div class="ref-card" style="display:block;padding:16px">
         <div class="ref-name">⚙️ 설정</div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="action-btn skill" style="flex:1" onclick="setBgmMuted(!window._bgmMuted);renderModal()">${window._bgmMuted ? '🔇 배경음 음소거 켜짐' : '🎵 배경음 음소거'}</button><button class="action-btn skill" style="flex:1" onclick="setSfxMuted(!window._sfxMuted);renderModal()">${window._sfxMuted ? '🔇 효과음 음소거 켜짐' : '🔊 효과음 음소거'}</button></div>
         <div class="ref-desc" style="margin:12px 0 4px">🎵 배경음 ${Math.round(window._bgmVol * 100)}%</div>
         <input type="range" min="0" max="1" step="0.05" value="${window._bgmVol}" oninput="setBgmVolume(parseFloat(this.value))" style="width:100%">
         <div class="ref-desc" style="margin:12px 0 4px">🔊 효과음 ${Math.round(window._sfxVol * 100)}%</div>
@@ -8241,8 +8281,8 @@ function _computeCombatStats() {
     const bDex = eqList.reduce((a, it) => a + (it?.bonus?.dex || 0), 0);
     const bInt = eqList.reduce((a, it) => a + (it?.bonus?.int || 0), 0);
     const bVit = eqList.reduce((a, it) => a + (it?.bonus?.vit || 0), 0);
-    const physAtk = Math.round((12 + p.str * 0.6 + bStr * 0.6 + p.level + otherAtk + physWeaponAtk) * (1 + (atkPct + Math.min(25, 0.5 * Math.sqrt(Math.max(0, p.str)))) / 100)); /*STAT_BALANCE_V2*/
-    const magAtk = Math.round((12 + p.intStat * 0.6 + bInt * 0.6 + p.level + otherAtk + magWeaponAtk) * (1 + (atkPct + Math.min(25, 0.5 * Math.sqrt(Math.max(0, p.intStat)))) / 100)); /*STAT_BALANCE_V2*/
+    const physAtk = Math.round((18+p.str*0.6 + bStr * 0.6 + p.level + otherAtk + physWeaponAtk) * (1 + (atkPct + Math.min(25, 0.5 * Math.sqrt(Math.max(0, p.str)))) / 100)); /*STAT_BALANCE_V2*/
+    const magAtk = Math.round((18+p.intStat*0.6 + bInt * 0.6 + p.level + otherAtk + magWeaponAtk) * (1 + (atkPct + Math.min(25, 0.5 * Math.sqrt(Math.max(0, p.intStat)))) / 100)); /*STAT_BALANCE_V2*/
     const MAGIC_JOBS = ['마법사', '아크메이지', '소서러', '사제', '비숍', '인퀴지터', '대현자', '엘레멘탈로드', '보이드로드', '카오스메이지', '대주교', '세라핌', '빛의집행자', '화형집행자'];
     const atk = MAGIC_JOBS.includes(p.job) ? magAtk : physAtk;
     const def = Math.round((3 + p.vit * 0.7 + bVit * 0.72 + wDef) * (1 + (defPct + Math.min(25, 0.5 * Math.sqrt(Math.max(0, p.vit)))) / 100)); /*STAT_BALANCE_V2*/
@@ -8445,6 +8485,7 @@ function enterDungeon() { if (game.dungeon && typeof dungeonChestNear === "funct
     closeToolbarPopover();
 }
 function exitDungeon() {
+    game.golems = (game.golems || []).filter(g => !g._splitChild); // SPLIT_REGEN_V1 던전 분열 자식은 밖에 남지 않음
     const _bh = game.dungeon && game.dungeon.bossHome; if (_bh && game.northBoss) { game.northBoss.x = _bh.x; game.northBoss.y = _bh.y; game.northBoss.sx = _bh.sx; game.northBoss.sy = _bh.sy; if (_bh.hp !== undefined) { game.northBoss.hp = _bh.hp; game.northBoss.active = _bh.active; game.northBoss.defeated = _bh.defeated; } }
     game.golems.slice(0, 30).forEach(g => { if (g._home) { g.sx = g._home.x; g.sy = g._home.y; g.atk = g._home.atk; if (g._home.def !== undefined) g.def = g._home.def; if (g._home.maxHp) g.maxHp = g._home.maxHp; g.x = g.sx; g.y = g.sy; g.hp = g.maxHp; g._home = null; } });
     game.dungeon = null; game.player.x = CENTER_X; game.player.y = CENTER_Y + 120; game.camX = Math.max(0, CENTER_X - VIEW_W / 2); game.camY = Math.max(0, CENTER_Y + 120 - VIEW_H / 2);
@@ -9307,7 +9348,7 @@ function createNamedMonster(base, data) {
     return named;
 }
 function maybeSpawnNamed(base) { // 일반 몬스터 처치 시 5%
-    if (!base || base.elite || base.namedSpawn || game.dungeon || game.farmMap) return null;
+    if (!base || base.elite || base.namedSpawn || base._splitChild || game.dungeon || game.farmMap) return null;
     if (Math.random() >= 0.05) return null;
     const info = randomNamedName(base);
     const data = {
@@ -9358,7 +9399,7 @@ function handleMonsterDeath(g) { playSound(g.elite ? "eliteKill" : "kill");
     multiRegisterLoot(g, game.groundDrops.slice(_lootBefore)); // MULTI_MERGE_V1
     mainQuestDrop(g); webQuestDrop(g);
 
-    if (g.namedSpawn) { // NAMED_V1 네임드는 죽으면 리스폰 없이 사라진다
+    if (g.namedSpawn || g._splitChild) { // NAMED_V1/SPLIT_REGEN_V1 네임드·분열 자식은 죽으면 리스폰 없이 사라진다
         setTimeout(() => { game.golems = (game.golems || []).filter(x => x !== g); }, 1200);
     } else {
         setTimeout(() => {
@@ -9376,7 +9417,9 @@ function faceTarget(tx, ty, snap) {
     applyFacing(p, tx - p.x, ty - p.y); // 뼈대: 8방향 동시 갱신
 }
 function attack(g, mult = 1, instant = false, hitOpts = {}) {
-    if (!g) return; // 대상이 사라진 뒤 예약 타격이 와도 죽지 않게
+    if (!g) return;
+    if (!Number.isFinite(mult) || mult <= 0) mult = 1; /*DMG_NAN_GUARD_V1 피해 NaN이면 체력이 NaN이 돼 안 죽는다*/
+    if (!Number.isFinite(g.hp)) { g.hp = 0; if (g === game.northBoss) handleNorthBossDeath(); else handleMonsterDeath(g); return; } // 대상이 사라진 뒤 예약 타격이 와도 죽지 않게
     const p = game.player;
     // MOVE_ATTACK_V1 이동 중에도 공격한다 (모션·판정은 그대로, 위치만 움직인다)
     if (g === game.northBoss && !inBossRoom(p.x, p.y)) return;
@@ -9401,7 +9444,7 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
         const monDef = g.def || 0;
         const executeMult = (st.executeBonus && g.maxHp && g.hp <= g.maxHp * 0.4) ? 1 + st.executeBonus / 100 : 1;
         const bossMult = g === game.northBoss ? 1 + ((st.bossDmg || 0) + (game.dungeon ? (st.dungeonBossDmg || 0) : 0)) / 100 : 1; const dungeonMult = game.dungeon ? 1 + (st.dungeonDmg || 0) / 100 : 1;
-        const _monDefFactor = st.atk / (st.atk + monDef * (0.42 + Math.min(0.2, Math.max(0, (game.stage || 1) - 1) * 0.05))/*MON_STRONG_T1 방어 경감 ST1 0.42->ST5 0.62*/)/*MON_STRONG_V1 방어 경감 계수 ST1 0.3->ST5 0.5*/; const raw = Math.max(1, (st.atk * (0.85 + Math.random() * 0.3)) * mult * executeMult * bossMult * dungeonMult * _monDefFactor);
+        const _monDefFactor = st.atk / (st.atk + monDef * (0.32+Math.min(0.2, Math.max(0, (game.stage || 1) - 1) * 0.05))/*MON_STRONG_T1 방어 경감 ST1 0.42->ST5 0.62*/)/*MON_STRONG_V1 방어 경감 계수 ST1 0.3->ST5 0.5*/; const raw = Math.max(1, (st.atk * (0.85 + Math.random() * 0.3)) * mult * executeMult * bossMult * dungeonMult * _monDefFactor);
         let dmg = Math.max(1, Math.round(raw * (isCrit ? (st.critDmg || 190) / 100 : 1)));
         if (hitOpts._skillHit && g.maxHp) { /*SKILL_CAST_CAP_V1 스킬 1회 총피해 상한: 보스 5%(최소 20회)·네임드 10%(최소 10회), 다단히트 합산*/
             const _castCap = g === game.northBoss ? g.maxHp * 0.05 : (g.elite ? g.maxHp * 0.10 : 0);
@@ -12708,7 +12751,7 @@ if (/hammer|cross|scale|scroll|chain|pillar|angel/.test(motif)) {
             // 베기 원본 초승달은 볼록한 쪽이 캐릭터 쪽이라 거울로 뒤집어 몬스터를 향하게 한다
             // (angle+PI & flipY = 좌우 거울 후 회전). 그림자 원본은 볼록 동쪽이라 그대로.
                         const _origSlash = _isSlash && SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId); // SKILL_TRAJECTORY_ALL_V1
-            angle = _dir + _off + (_origSlash ? Math.PI : 0);
+            angle = _dir + _off + (_origSlash ? Math.PI : 0) + ((e.hitIndex===2 && /^hidden_(hero|king|god)_1$/.test(e.skillId||'')) ? Math.PI/2 : 0); /*HIDDEN_SKILL_MATCH_V1 십자참 2타 가로 궤적*/
             flipY = _origSlash;
             size *= _origSlash ? 0.62 : 1.55 /*SKILL009_CROSS_BIG*/; /*SKILL_NATURAL3_V2*/ /*SKILL_POLISH_ALL_V1*/_wrapMainFront=Math.sin(_dir+_off)>0;aspectX=_isSlash?1.18:1.10;aspectY=_isSlash?.82:.88; /*SKILL_NATURAL3_V2*/ /*SKILL_APPLY_V2_V1*/_arcGhosts=null; // SKILLS_MATCH_DESC_V1 궤적 하나만, 잔상 복사 없음
         } else if (_pilotForm === 'spin') {
@@ -12789,7 +12832,7 @@ ctx.globalAlpha=Math.min(1,_embU*1.05);drawCodeMotifGlyph(motif,_ex,_ey,52+10*pr
     }
     ctx.restore();
     // SKILL_FX_DETAIL_V1: 형태별 예비·피크·마무리 파편 디테일 (스프라이트 파편, 상한 있음)
-    {const _detailPass=(typeof _wrapOrbit!=="undefined"&&_wrapOrbit)?!SKILL_WRAP_FRONT:_drawMain;if(_detailPass&&fxIdx!==void 0&&t>=hitT*0.30&&_pilotForm!=='spin'&&_form!=='vortex')drawSkillFxDetail( /*LEARN_GIF_APPLY2_V1*/ /*SKILL_POLISH_ALL_V1*/e,x,y,size,angle,t,hitT,post,mode,motif,fxIdx,color,seed,_pilotForm||_form,_design?_design.family:void 0,profile.tier,_areaR,_baseAlpha,progress)}if(mode==="rain"&&motif!=="lightning"&&_areaR>0&&(!_pilot||!SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId))){ctx.save();for(let i=0;i<5;i++){const h1 = Math.sin(seed * 12.9898 + i * 78.233) /*SKILL_POLISH_ALL_V1*/* 43758.5453, r1 = h1 - Math.floor(h1);
+    {const _detailPass=(typeof _wrapOrbit!=="undefined"&&_wrapOrbit)?!SKILL_WRAP_FRONT:_drawMain;if(_detailPass&&fxIdx!==void 0&&t>=hitT*0.30&&_pilotForm!=='spin'&&_form!=='vortex')drawSkillFxDetail( /*LEARN_GIF_APPLY2_V1*/ /*SKILL_POLISH_ALL_V1*/e,x,y,size,angle,t,hitT,post,mode,motif,fxIdx,color,seed,_pilotForm||_form,_design?_design.family:void 0,profile.tier,_areaR,_baseAlpha,progress)}if(mode==="rain"&&motif!=="lightning"&&_areaR>0&&!(fxIdx>=422) /*HIDDEN_SKILL_MATCH_V1 개수가 곱해지지 않게*/&&(!_pilot||!SKILL_TRAJECTORY_PILOT_ORIGINAL.has(e.skillId))){ctx.save();for(let i=0;i<5;i++){const h1 = Math.sin(seed * 12.9898 + i * 78.233) /*SKILL_POLISH_ALL_V1*/* 43758.5453, r1 = h1 - Math.floor(h1);
             const h2 = Math.sin(seed * 26.651 + i * 39.425) * 28001.8384, r2 = h2 - Math.floor(h2);
             const ang=r1*Math.PI*2,d=(.15+r2*.7)*_areaR;if(_pilot&&(Math.sin(ang)>0)!==SKILL_WRAP_FRONT)continue;const cyc=(t/(Math.max(1,hitT)*1.9)+i*.11)%1;const cx = e.x + Math.cos(ang) * d;
             const _gy = e.y + Math.sin(ang) * d * 0.55 + 18; // EFFECT_GROUND_V1 착지점
@@ -14517,7 +14560,7 @@ function skillPatternOf(sk, kind) {
         case 'bladeDance': return P('orbitSweep2', '두 바퀴 회전 다단', '두 바퀴 회전하며 부채꼴 판정이 6번 방향을 바꿔 사방을 베어냅니다', { active: 36, hits: 6, interval: 6, frac: 0.18 });
         case 'chainSlash': return P('doubleLink', '연계 이연참', '1타는 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어집니다. 궤적은 하나씩 나오고 합쳐져 십자처럼 보입니다', { linkActive: 2, hits: 2, frac: 0.72 }); /*DOUBLE_SLASH_TWO_V1*/
         case 'shadowStrike': return P('retargetCross', '교차 2연참 추적', '교차하는 두 번의 일격 중 첫 타에 대상이 죽으면 다음 적의 등 뒤로 파고들어 남은 일격을 잇습니다', { active: 12, hits: 2, frac: 0.52 });
-        case 'dashThrust': return (sk && sk.delivery === 'dashHit')
+        case 'dashThrust': return (sk && /^hidden_(hero|king)_8$/.test(sk.id)) ? P('executeDash', '처형 돌진', '돌진해 적 한 명을 강하게 찌릅니다', { hits: 1 }) /*HIDDEN_SKILL_MATCH_V1 설명대로 한 명만*/ : (sk && sk.delivery === 'dashHit')
             ? P('retargetExecute', '처형 돌진 추적', '돌진해 찌른 적이 죽으면 다음 적에게 곧바로 돌진해 남은 일격을 잇습니다', { hits: 2 })
             : P('pierceReturn', '관통 돌진+복귀 베기', '적들을 관통하며 베고 지나간 뒤, 뒤쪽을 한 번 더 베어냅니다', { hits: 2, frac: 0.40 });
         case 'singleProjectile': return (sk && sk.id === 'skill300_018') ? P('straightBlade', '관통 직선 검기', '큰 검기 하나가 방향을 바꾸지 않고 멀리 직선으로 날아가며, 나가는 방향에 있는 몬스터를 전부 관통해 공격합니다', { hits: 1, interval: 7, frac: 1.0 }) /*STEEL_BLADE_PIERCE_V1*/ /*STEEL_BLADE_STRAIGHT_V1*/ : P('retargetVolley', '추적 투사체', '투사체가 날아가는 동안 대상이 죽으면 가까운 다음 적에게 방향을 바꿔 맞춥니다', { hits: Math.max(1, (sk && sk.targets) || 1), interval: 7, frac: 1.0 }); // SKILL_POLISH2_V1
@@ -14533,6 +14576,7 @@ function skillPatternOf(sk, kind) {
         case 'guardCounter': return P('counterWave', '반격+파동', '맞으면 전방을 베어 반격하고, 이어서 주변 파동이 한 번 더 칩니다', { active: 12, hits: 2, frac: 0.45 });
         case 'healWave': if(sk&&sk.id==='priest_heal')return P('dawnSongHot','여명의 성가 지속회복','여명의 성가가 울리며 자신과 파티원 전원에게 지속회복이 걸려 10초 동안 초마다 44 HP씩, 총 440 HP를 회복합니다. 회복량은 공격력의 10%만큼 추가로 오릅니다',{active:18,hits:3});/*DAWN_SONG_HOT_V1*/ if(sk&&sk.id==='priest_hammer')return P('priestBell','축복의 종소리','축복의 종이 머리 위에서 울리며 빛이 아래로 내려와 자신과 파티원 전원의 공격력과 방어력이 15초 동안 25%씩 오릅니다',{active:18,hits:3}); return (sk&&sk.id==='skill300_019')?P('shoutTaunt','함성 어그로+방어','함성 파동이 퍼지며 반경 260 안의 적들의 어그로를 끌고 방어력이 40% 상승합니다',{active:18,hits:3}):P('healPulses','회복 맥동 3회','회복이 세 번의 맥동으로 나눠 들어갑니다',{active:18,hits:3});
         case 'wavePulse': case 'holyPulse': case 'frostNova': {
+            if (sk && /^hidden_(hero|king|god)_6$/.test(sk.id)) return P('coneWave', '사방 파동 2중', '몸에서 파동이 두 번 퍼져 나가며 닿는 적을 차례로 타격합니다', { active: 18, hits: 2, interval: 6, frac: 0.42 }); /*HIDDEN_SKILL_MATCH_V1 설명대로 2번*/
             if (/해일|파도|물결|파랑|해류/.test(n)) return P('forwardWave', '전방 해일', '파도가 전방으로 밀려가며 3번에 나눠 적을 덮칩니다', { active: 18, hits: 3, interval: 6, frac: 0.42 });
             if (/독|안개|늪|포자|연기|독무/.test(n)) return P('lingeringField', '잔류 장판', '시전한 자리에 장판이 남아 일정 간격으로 계속 타격합니다', { active: 30, hits: 5, interval: 6, frac: 0.28 });
             if (/회오리|소용돌이|폭풍|태풍|회전/.test(n)) return P('orbitField', '회전 부채꼴 장판', '부채꼴 판정이 방향을 바꿔가며 4번 사방을 휩씁니다', { active: 24, hits: 4, interval: 6, frac: 0.30 });
@@ -14596,7 +14640,7 @@ function diverseWaveHit(state, waveIndex) {
     }
     // SKILLS_MATCH_DESC_V1 coneWave도 설명(주변 반경 안 모든 적)대로 사방 파동으로 퍼진다.
     // omniWaves: 확장 링이 닿을 때마다 타격 (중심에 가까울수록 여러 번 맞는다)
-    const r = state.radius * (0.40 + waveIndex * 0.30); // SKILL_RANGE_AUTO_V1 마지막 파도=반경
+    const r = state.radius * ((pat.hits || 3) <= 2 ? (0.55 + waveIndex * 0.45) : (0.40 + waveIndex * 0.30)); /*HIDDEN_SKILL_MATCH_V1 2번 파동도 끝까지 닿음*/ // SKILL_RANGE_AUTO_V1 마지막 파도=반경
     spawnEffect({ kind: 'shockwave', skillId: state.skillId, x: p.x, y: p.y + 14, color: state.color, radius: r, maxLife: 16, followPlayer: true });
     spawnEffect({ kind: 'ring', skillId: state.skillId, x: p.x, y: p.y + 14, color: state.color, radius: r, maxLife: 14, followPlayer: true });
     return diverseCircleHit(state, p.x, p.y, r, frac);
@@ -14758,7 +14802,7 @@ function skillLevelTotal(sk) { return skillDamageTotal(sk) + (Math.min(sk.level 
 // 대상이 바뀌는 연발/연쇄/소환은 전체 순서로, 범위 다단은 대상별 순서로 센다.
 const SKILL_POLISH_GLOBAL_PATTERNS = new Set(['retargetVolley','retargetVolleySeq','retargetVolleyFan','dynamicChain','pursuitPack','retargetDrop','retargetCross','retargetExecute']);
 function skillPolishHitInfo(state, t) {
-    const prof = state._polishProfile || (state._polishProfile = skillPolishProfile(state.skillDef));
+    const prof = state._polishProfile || (state._polishProfile = skillPolishProfile(state.skillDef)); if (!Number.isFinite(prof.finisher)) prof.finisher = 1.2; if (!Number.isFinite(prof.pitchMul)) prof.pitchMul = 1; if (!Number.isFinite(prof.knockMul)) prof.knockMul = 1; if (!Number.isFinite(prof.hitStopBonus)) prof.hitStopBonus = 0; /*DMG_NAN_GUARD_V1*/
     const pat = state.pattern || {};
     const total = Math.max(1, pat.hits || 1);
     let seq;
@@ -14789,7 +14833,7 @@ function diverseVolley(state,count,interval,frac){/*PROJECTILE_SYSTEM_V1*/
   if(t)state.shotReservedSet.add(t);
   if(i===0&&t){state.angle=Math.atan2(t.y-p.y,t.x-p.x);faceTarget(t.x,t.y,true)}
   const _ang=t?Math.atan2((t.y-30)-(p.y-42),t.x-p.x):state.angle;
-  const _isStone=state.skillId==="stone_throw";
+  const _isStone=state.skillId==="stone_throw" || /조약돌|돌멩이/.test(state.skillName || "");
   const _isArrow=/화살|속사|저격/.test(state.skillName||"");
   const _speed=_isStone?640:_isArrow?920:(state.skillId==='skill300_018'?460:780) /*STEEL_BLADE_PIERCE_V1*/;/*STEEL_BLADE_WAVE_V1 검기 천천히*/
   projectiles.fire({x:p.x+Math.cos(_ang)*(_steel?64:42),y:p.y-42+Math.sin(_ang)*(_steel?40:30),/*STEEL_BLADE_STRAIGHT_V1 무기 앞에서 발사*/
@@ -14827,7 +14871,7 @@ function skillTargetDesc(sk, kind) {
         case 'spin': return `대상: 주변 반경 ${r} 안의 모든 적 | 방식: 몸을 한 바퀴 회전하며 부채꼴 판정이 방향을 바꿔가며 4번 사방을 베어냅니다`;
         case 'bladeDance': return `대상: 주변 반경 ${r} 안의 모든 적 | 방식: 두 바퀴 회전하며 부채꼴 판정이 정확히 6번 방향을 바꿔 사방을 베어냅니다`;
         case 'dashThrust': return n === 1 && sk.delivery === 'dashHit'
-            ? '대상: 돌진 경로에서 처음 만나는 적 1명 | 방식: 적에게 파고들어 무기 끝으로 강하게 찌르고, 그 적이 죽으면 다음 적에게 곧바로 돌진해 남은 일격을 잇습니다'
+            ? (/^hidden_(hero|king)_8$/.test(sk.id) ? '대상: 돌진 경로에서 처음 만나는 적 1명 | 방식: 적에게 파고들어 무기 끝으로 강하게 한 번 찌릅니다' : '대상: 돌진 경로에서 처음 만나는 적 1명 | 방식: 적에게 파고들어 무기 끝으로 강하게 찌르고, 그 적이 죽으면 다음 적에게 곧바로 돌진해 남은 일격을 잇습니다')
             : '대상: 돌진 경로상의 모든 적과 뒤쪽 범위 안의 적 | 방식: 앞으로 질주하며 지나치는 적을 전부 베고 지나간 뒤, 뒤쪽을 한 번 더 베어냅니다';
         case 'shadowStrike':
             if (sk.targets === 1) return sk.behind
@@ -15251,7 +15295,7 @@ function startSkillTimeline(sk, kind, lvScale) {
         centers: [], chainTargets: [], summonTargets: [], chainIndex: 0, def,
         pierce: delivery === 'dash', destX: p.x, destY: p.y, stepX: 0, stepY: 0,
         pattern: skillPatternOf(sk, kind), waveIndex: 0, peakIndex: 0, // SKILL_DIVERSE_V1
-        remainingStrikes: delivery === 'dashHit' ? 1 : 0, lastDashHit: null
+        remainingStrikes: delivery === 'dashHit' && !/^hidden_(hero|king)_8$/.test(sk.id) ? 1 : 0 /*HIDDEN_SKILL_MATCH_V1*/, lastDashHit: null
     };
     if (kind === 'dashThrust') {
         if (near && near.d <= (delivery === 'dashHit' ? (sk.radius || 300) : 340)) {
@@ -15780,7 +15824,9 @@ function toggleQuickSkill(skillId) {
 function upgradeSkill(skillId) {
     const p = game.player;
     const sk = game.skills.find(s => s.id === skillId);
-    if (!sk || sk.granted || p.skillPoints <= 0) return;
+    if (!sk || sk.granted) return;
+    if ((sk.level || 1) >= 10) { addText(p.x, p.y - 62, '스킬 최대 레벨이에요 (Lv.10)', '#fbbf24'); playSound('error'); return; } /*SKILL_LV_MAX_V1*/
+    if (p.skillPoints <= 0) return;
     p.skillPoints--; sk.level++;
     game.skillState[sk.id] = { level: sk.level, cd: sk.cd };
     renderQuickSlots(); renderModal(); saveGame(false);
@@ -16371,7 +16417,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             const hasItem = Boolean(it && it.id);
             const bestBag = bestBagItemForSlot(m.key);
             const bagBetter = bestBag && autoEquipScore(bestBag.it, eq) > (hasItem ? autoEquipScore(it, eq) : -1);
-            return `<button class="eqdoll-slot ${hasItem ? 'rarity-'+(it.rarity||'common') : 'empty'} ${game.equipSelected===m.key?'selected':''}" onclick="game.equipSelected='${m.key}';renderModal();">${bagBetter ? '<span class="cmp-badge">▲</span>' : ''}<span class="ic">${hasItem ? itemIconByName(it, 40) : slotIcon[m.key]}</span><span class="lb">${m.label}</span></button>`;
+            return `<button class="eqdoll-slot ${hasItem ? 'rarity-'+(it.rarity||'common') : 'empty'} ${game.equipSelected===m.key?'selected':''}" onclick="game.equipSelected='${m.key}';game.equipDetailOpen=true;renderModal();">${bagBetter ? '<span class="cmp-badge">▲</span>' : ''}<span class="ic">${hasItem ? itemIconByName(it, 40) : slotIcon[m.key]}</span><span class="lb">${m.label}</span></button>`;
         };
         const leftCol = slotMeta.slice(0,5).map(slotBtn).join('');
         const rightCol = slotMeta.slice(5).map(slotBtn).join('');
@@ -16383,7 +16429,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         const sel = eq[game.equipSelected];
         const selHas = Boolean(sel && sel.id);
         const detail = selHas
-            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · 방어력 +${formatKoreanNum(sel.def||0)} · 체력 +${formatKoreanNum(sel.hp||0)}${sel.mp ? ' · 마나 +' + formatKoreanNum(sel.mp) : ''}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).filter(sp=>specialLabel(sp)).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${specialLabel(sp)}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${formatKoreanNum(sel.price||0)}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="unequipSlot('${game.equipSelected}')">해제</button></div></div>`
+            ? `<div class="inv-detail"><div class="eq-title ${getRarityMeta(sel.rarity).cls}" style="font-size:16px">★ ${sel.name} <span style="font-size:11px;opacity:.85">[${getRarityMeta(sel.rarity).label}]</span></div><div class="eq-sub" style="margin-top:5px">${selMeta.label} · ${weaponAtkLabel(sel)} · 방어력 +${formatKoreanNum(sel.def||0)} · 체력 +${formatKoreanNum(sel.hp||0)}${sel.mp ? ' · 마나 +' + formatKoreanNum(sel.mp) : ''}</div>${bonusStatLabel(sel) ? `<div class="eq-sub" style="margin-top:5px;color:#2563eb;font-weight:900">${bonusStatLabel(sel)}</div>` : ''}${setLineHtml(sel)}${(sel.specials||[]).filter(sp=>specialLabel(sp)).map(sp=>`<div class="eq-sub" style="margin-top:5px;color:#b56812;font-weight:800">${specialLabel(sp)}</div>`).join('')}<div class="eq-sub" style="margin-top:5px">판매가 ${formatKoreanNum(sel.price||0)}g</div><div class="eq-actions" style="margin-top:10px"><button class="eq-btn primary" onclick="game.equipDetailOpen=false;unequipSlot('${game.equipSelected}')">해제</button></div></div>`
             : `<div class="inv-detail"><div class="eq-title" style="font-size:15px">${selMeta.label} (비어 있음)</div><div class="eq-sub" style="margin-top:5px">인벤토리에서 ${selMeta.label} 장비를 장착하세요.</div></div>`;
         const cmpBest = bestBagItemForSlot(game.equipSelected);
         let cmpHtml = '';
@@ -16393,11 +16439,11 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             const dA = (bi.atk||0) - (cur.atk||0), dD = (bi.def||0) - (cur.def||0), dH = (bi.hp||0) - (cur.hp||0);
             const diff = (v) => v > 0 ? `<span style="color:#16a34a;font-weight:900">▲${formatKoreanNum(v)}</span>` : v < 0 ? `<span style="color:#dc2626;font-weight:900">▼${formatKoreanNum(Math.abs(v))}</span>` : '<span style="opacity:.6">-</span>';
             const verdict = !selHas ? '착용한 장비가 없어요. 이걸 끼는 게 좋아요!' : autoEquipScore(bi, eq) > autoEquipScore(cur, eq) ? '🟢 인벤토리 아이템이 더 좋아요!' : autoEquipScore(bi, eq) < autoEquipScore(cur, eq) ? '🔵 지금 착용한 게 더 좋아요' : '⚪ 비슷해요';
-            cmpHtml = `<div class="inv-detail" style="margin-top:10px"><div class="eq-sub" style="font-weight:900;color:#b23a1e">🎒 인벤토리 최고 ${selMeta.label}와 비교</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px">${itemIconByName(bi, 40)}<div><div class="eq-title ${getRarityMeta(bi.rarity).cls}" style="font-size:15px">${bi.name} <span style="font-size:11px">[${getRarityMeta(bi.rarity).label}]</span></div><div class="eq-sub">공격력 +${formatKoreanNum(bi.atk||0)} ${diff(dA)} · 방어력 +${formatKoreanNum(bi.def||0)} ${diff(dD)} · 체력 +${formatKoreanNum(bi.hp||0)} ${diff(dH)}</div></div></div><div class="eq-sub" style="margin-top:6px;font-weight:900">${verdict}</div><div class="eq-actions" style="margin-top:8px"><button class="eq-btn primary" onclick="equipFromEquipWindow(${cmpBest.idx}, '${game.equipSelected}')">이걸로 교체</button></div></div>`;
+            cmpHtml = `<div class="inv-detail" style="margin-top:10px"><div class="eq-sub" style="font-weight:900;color:#b23a1e">🎒 인벤토리 최고 ${selMeta.label}와 비교</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px">${itemIconByName(bi, 40)}<div><div class="eq-title ${getRarityMeta(bi.rarity).cls}" style="font-size:15px">${bi.name} <span style="font-size:11px">[${getRarityMeta(bi.rarity).label}]</span></div><div class="eq-sub">공격력 +${formatKoreanNum(bi.atk||0)} ${diff(dA)} · 방어력 +${formatKoreanNum(bi.def||0)} ${diff(dD)} · 체력 +${formatKoreanNum(bi.hp||0)} ${diff(dH)}</div></div></div><div class="eq-sub" style="margin-top:6px;font-weight:900">${verdict}</div><div class="eq-actions" style="margin-top:8px"><button class="eq-btn primary" onclick="game.equipDetailOpen=false;equipFromEquipWindow(${cmpBest.idx}, '${game.equipSelected}')">이걸로 교체</button></div></div>`;
         } else {
             cmpHtml = `<div class="inv-detail" style="margin-top:10px"><div class="eq-sub">🎒 인벤토리에 ${selMeta.label} 장비가 없어요.</div></div>`;
         }
-        return tabsHtml + titleSlotHtml + autoEquipHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${escHtml(p.name || '모험가')}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${formatKoreanNum(totAtk)}</span><span class="eqdoll-stat">🛡 방어 +${formatKoreanNum(totDef)}</span><span class="eqdoll-stat">❤ 체력 +${formatKoreanNum(totHp)}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>` + detail;
+        return tabsHtml + titleSlotHtml + autoEquipHtml + `<div class="eqdoll"><div class="eqdoll-col">${leftCol}</div><div class="eqdoll-center"><canvas class="job-preview-canvas" width="128" height="164" data-job="${p.job}"></canvas><div class="eqdoll-name">${escHtml(p.name || '모험가')}</div><div class="eqdoll-job">Lv.${p.level} ${p.job}</div><div class="eqdoll-stats"><span class="eqdoll-stat">⚔ 공격 +${formatKoreanNum(totAtk)}</span><span class="eqdoll-stat">🛡 방어 +${formatKoreanNum(totDef)}</span><span class="eqdoll-stat">❤ 체력 +${formatKoreanNum(totHp)}</span></div></div><div class="eqdoll-col">${rightCol}</div></div>`+(game.equipDetailOpen?`<div class="item-popup-overlay" onclick="if(event.target===this){game.equipDetailOpen=false;renderModal();}"><div class="item-popup-card"><button class="item-popup-close" onclick="game.equipDetailOpen=false;renderModal();">✕</button>`+detail+cmpHtml+`</div></div>`:"");
     }
 
     const bagCategory = (it) => {
@@ -16439,14 +16485,13 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
     const gridHtml = filtered.length
         ? `<div class="inv-icon-grid">${filtered.map(({ it, idx }) => `
             <button class="inv-icon-tile rarity-${it.rarity || 'common'} ${selected && selected.idx === idx ? 'selected' : ''}"
-                title="${it.name}" onclick="game.bagSelectedIdx=${idx};renderModal();">
+                title="${it.name}" onclick="game.bagSelectedIdx=${idx};game.bagDetailOpen=true;renderModal();">
                 <span class="inv-icon-rarity">★</span>${bagCompareBadge(it)}${itemIcon(it)}
                 ${(it.count || 1) > 1 ? `<span class="inv-icon-count">${formatKoreanNum(it.count)}</span>` : ''}${it.locked?'<span style="position:absolute;top:2px;right:4px;font-size:13px">🔒</span>':''}
             </button>`).join('')}</div>`
         : `<div class="ref-sub">${categoryDefs.find(c => c.k === filter).label} 카테고리에 아이템이 없습니다.</div>`;
 
-    let detailHtml = '';
-    if (selected) {
+    let detailHtml='';if(selected&&game.bagDetailOpen){
         const { it, idx } = selected;
         const cmpKey = getCompareSlotKey(it.slot);
         const cur = eq[cmpKey] || { atk: 0, def: 0, hp: 0, name: '없음' };
@@ -16481,7 +16526,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         (it.specials || []).forEach(sp => { const _sl = specialLabel(sp); if (_sl) descLines.push(`<span style="color:#b56812;font-weight:800">${_sl}</span>`); });
         descLines.push((it.type==="title"||it.type==="pet")?`수량 ${formatKoreanNum(it.count||1)}개 · 판매 불가`:`수량 ${formatKoreanNum(it.count||1)}개 · 판매가 ${formatKoreanNum((it.price||25)*(it.count||1))}g`); /*PET_BAG_V1*/
         const actionLabel = it.type === 'equip' ? '착용' : it.type === 'petEgg' ? '부화하기' : it.type === 'pet' ? (game.pet && game.pet.id === it.petId ? '동행 중' : '동행하기') : (bagCategory(it) === 'consumable' ? '사용' : (bagCategory(it) === 'appearance' ? '적용' : (bagCategory(it) === 'title' ? '장착' : '확인'))); /*PET_BAG_V1*/
-        detailHtml = `<div class="inv-detail">
+        detailHtml=`<div class="item-popup-overlay" onclick="if(event.target===this){game.bagDetailOpen=false;renderModal();}"><div class="item-popup-card"><button class="item-popup-close" onclick="game.bagDetailOpen=false;renderModal();">✕</button><div class="inv-detail">
             <div class="inv-detail-head">
                 <div class="inv-detail-icon">${itemIcon(it)}</div>
                 <div>
@@ -16491,16 +16536,16 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             </div>
             ${descLines.map(line => `<div class="eq-sub" style="margin-top:7px;font-size:12.5px">${line}</div>`).join('')}
             <div class="eq-actions" style="margin-top:10px">
-                <button class="eq-btn primary" onclick="useBagItem(${idx})">${actionLabel}</button>
-                <button class="eq-btn ghost" onclick="toggleItemLock(${idx})">${it.locked?'🔓 잠금 해제':'🔒 잠금'}</button>${(it.type==="title"||it.type==="pet")?"":it.locked?`<button class="eq-btn ghost" disabled>🔒 잠겨서 못 팔아요</button>`:`<button class="eq-btn ghost" onclick="sellBagItem(${idx})">${formatKoreanNum((it.price||25)*(it.count||1))}g에 팔기</button>`}${(it.type==="title"||it.type==="pet")?"":`<button class="eq-btn ghost" onclick="discardBagItem(${idx})" ${it.locked?'disabled':''}>버리기</button>`}
+                <button class="eq-btn primary" onclick="game.bagDetailOpen=false;useBagItem(${idx})">${actionLabel}</button>
+                <button class="eq-btn ghost" onclick="toggleItemLock(${idx})">${it.locked?'🔓 잠금 해제':'🔒 잠금'}</button>${(it.type==="title"||it.type==="pet")?"":it.locked?`<button class="eq-btn ghost" disabled>🔒 잠겨서 못 팔아요</button>`:`<button class="eq-btn ghost" onclick="game.bagDetailOpen=false;sellBagItem(${idx})">${formatKoreanNum((it.price||25)*(it.count||1))}g에 팔기</button>`}${(it.type==="title"||it.type==="pet")?"":`<button class="eq-btn ghost" onclick="game.bagDetailOpen=false;discardBagItem(${idx})" ${it.locked?'disabled':''}>버리기</button>`}
             </div>
-        </div>`;
+        </div></div></div>`;
     }
     const cards = gridHtml + detailHtml;
 
     return tabsHtml + `
-        <div class="ref-sub">아이콘을 누르면 설명이 보여요.</div>${autoEquipHtml}
-        <div class="inv-filters">${chips.map(c => `<button class="inv-chip ${filter===c.k?'active':''}" onclick="game.invFilter='${c.k}';renderModal();">${c.label} ${c.count}</button>`).join('')}</div>
+        <div class="ref-sub">아이콘을 누르면 설명 팝업이 떠요.</div>${autoEquipHtml}
+        <div class="inv-filters">${chips.map(c => `<button class="inv-chip ${filter===c.k?'active':''}" onclick="game.invFilter='${c.k}';game.bagDetailOpen=false;renderModal();">${c.label} ${c.count}</button>`).join('')}</div>
         ${cards}
         ${autoSellHtml()}
         <div class="inv-footer-note">보유 골드 ${formatKoreanNum(game.gold)}g · 체력 ${formatKoreanNum(p.hp)}/${formatKoreanNum(p.maxHp)}</div>
@@ -16787,7 +16832,7 @@ const modalPanel = document.getElementById('modal-panel');
         }, true);
         document.addEventListener('contextmenu', (e) => { if (holdBtn) e.preventDefault(); }, true);
     })();
-    /*MODAL_SWIPE_DOWN_V2 위쪽을 잡고 내리면 창이 따라 내려가며 닫힌다(스크롤이 가로채지 않게)*/modalPanel.addEventListener("touchstart",e=>{const rect=modalPanel.getBoundingClientRect();const y0=e.touches[0].clientY;modalSwipeY=(y0-rect.top<=110&&modalPanel.scrollTop<=2)?y0:null;modalSwipeDy=0;if(modalSwipeY!==null){modalPanel.style.transition="none";modalPanel.style.overflowY="hidden"}},{passive:true});modalPanel.addEventListener("touchmove",e=>{if(modalSwipeY===null||!game.activeUiTab)return;modalSwipeDy=e.touches[0].clientY-modalSwipeY;if(modalSwipeDy>6){e.preventDefault();modalPanel.style.transform=`translateY(${modalSwipeDy}px)`}else if(modalSwipeDy<=-6){modalSwipeY=null;modalPanel.style.transform="";modalPanel.style.overflowY=""}else{modalPanel.style.transform=""}},{passive:false});const _modalSwipeEnd=()=>{const close=modalSwipeY!==null&&game.activeUiTab&&modalSwipeDy>130;modalPanel.style.transition="transform .25s ease";modalPanel.style.transform="";modalPanel.style.overflowY="";modalSwipeY=null;modalSwipeDy=0;if(close){game.activeUiTab=null;renderModal();if(typeof syncMenuActiveStates==="function")syncMenuActiveStates()}};modalPanel.addEventListener("touchend",_modalSwipeEnd,{passive:true});modalPanel.addEventListener("touchcancel",_modalSwipeEnd,{passive:true});
+    /*MODAL_SWIPE_DOWN_V2 위쪽을 잡고 내리면 창이 따라 내려가며 닫힌다(스크롤이 가로채지 않게)*/modalPanel.addEventListener("touchstart",e=>{const rect=modalPanel.getBoundingClientRect();const y0=e.touches[0].clientY;modalSwipeY=(y0-rect.top<=110)?y0:null /*MODAL_SWIPE_DOWN_V3 스크롤 위치와 상관없이 위에서 내리면 닫힘*/;modalSwipeDy=0;if(modalSwipeY!==null){modalPanel.style.transition="none";modalPanel.style.overflowY="hidden"}},{passive:true});modalPanel.addEventListener("touchmove",e=>{if(modalSwipeY===null||!game.activeUiTab)return;modalSwipeDy=e.touches[0].clientY-modalSwipeY;if(modalSwipeDy>6){e.preventDefault();modalPanel.style.transform=`translateY(${modalSwipeDy}px)`}else if(modalSwipeDy<=-6){modalSwipeY=null;modalPanel.style.transform="";modalPanel.style.overflowY=""}else{modalPanel.style.transform=""}},{passive:false});const _modalSwipeEnd=()=>{const close=modalSwipeY!==null&&game.activeUiTab&&modalSwipeDy>130;modalPanel.style.transition="transform .25s ease";modalPanel.style.transform="";modalPanel.style.overflowY="";modalSwipeY=null;modalSwipeDy=0;if(close){game.activeUiTab=null;renderModal();if(typeof syncMenuActiveStates==="function")syncMenuActiveStates()}};modalPanel.addEventListener("touchend",_modalSwipeEnd,{passive:true});modalPanel.addEventListener("touchcancel",_modalSwipeEnd,{passive:true});
     modalPanel.addEventListener('touchmove', (e) => {
         if (modalSwipeY === null || !game.activeUiTab) return;
         modalSwipeDy = e.touches[0].clientY - modalSwipeY;
@@ -16981,7 +17026,7 @@ function renderModal() {/*ERROR_CHECK_20261227*/try{const _mp=document.getElemen
             const equipped = !(game.quickOff && game.quickOff[sk.id]);
             const lvScale = 1 + (Math.min(sk.level, 10) - 1) * 0.10/*SKILL_LV_CAP_V1*/; // 힐 +10%/레벨, 피해는 종류별 합연산
             const effText = (sk.type === 'heal' || sk.type === 'buff') ? `${sk.id==='priest_heal'?`지속회복 10초 · 현재 초당 ${window.dawnSongPer?dawnSongPer(lvScale):Math.round(44*lvScale)} HP (기본 ${Math.round(44*lvScale)} + 공격력의 10%) · 총 ${(window.dawnSongPer?dawnSongPer(lvScale):Math.round(44*lvScale))*10} HP · 레벨당 기본 회복 +10% · 자신과 파티원 전원`:sk.id==='priest_hammer'?'공격력·방어력 +25% (15초)':sk.id==='skill300_019'?'방어력 +40% (10초) · 반경 260 어그로':`회복량 ${formatKoreanNum(Math.round((sk.heal || 0) * lvScale))} HP · 레벨당 회복 +10% · 자신과 파티원 전원`}${sk.mult ? ` · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}%` : ''}${sk.invincible ? ` · 무적 ${(sk.invincible * lvScale / 60).toFixed(1)}초` : ''}${sk.mpRestore ? ` · 마나 +${formatKoreanNum(Math.round(sk.mpRestore * lvScale))}` : ''}` : `총 위력 ${formatKoreanNum(Math.round(skillLevelTotal(sk) * 100))}%${sk.executeBonus ? ` · 처형 시 +${Math.round(sk.executeBonus * 100)}%` : ''}${sk.heal ? ` · 회복 +${formatKoreanNum(Math.round(sk.heal * lvScale))} HP (자신과 파티원 전원)` : ''} · 레벨당 피해 +${Math.round(skillLevelRate(sk) * 100)}% · 범위 ${sk.radius}px`; // SKILL_DAMAGE_V1
-            return `<div class="slot-row" style="margin-top:8px"><div style="flex:1;padding-right:8px"><b style="font-size:17px">${skillIconHtml(sk, 26)} ${sk.name}</b> <span style="font-size:11px;color:#b56812;font-weight:800">Lv.${sk.level}</span> <span style="font-size:10.5px;color:#6e5b47">(마나 ${formatKoreanNum(skillMpCost(sk, (typeof getCombatStats==="function" ? (getCombatStats().mpReduce||0) : 0)))} · 쿨 ${(sk.cdMax/60).toFixed(1)}s${sk.cd > 0 ? ` · 남은 쿨 ${(sk.cd/60).toFixed(1)}s` : ''})</span><div class="ref-sub" style="margin:3px 0 2px;color:#3a2a1b">${sk.desc}${sk.granted ? ' 몬스터가 있으면 쿨타임이 끝날 때마다 자동으로 발동해요.' : ''}</div><div style="font-size:10.5px;font-weight:800;color:#3b7f7c">${effText}</div></div><div class="ref-btns">${sk.granted ? '<button class="action-btn skill" disabled>✦ 자동 발동</button>' : `<button class="action-btn skill" onclick="toggleQuickSkill('${sk.id}')">${equipped ? '퀵슬롯 빼기' : '퀵슬롯 넣기'}</button><button class="inc-btn" onclick="upgradeSkill('${sk.id}')" ${p.skillPoints<=0?'disabled':''}>강화</button>`}</div></div>`; // ITEM_SKILL_AUTO_V1
+            return `<div class="slot-row" style="margin-top:8px"><div style="flex:1;padding-right:8px"><b style="font-size:17px">${skillIconHtml(sk, 26)} ${sk.name}</b> <span style="font-size:11px;color:#b56812;font-weight:800">Lv.${sk.level}</span> <span style="font-size:10.5px;color:#6e5b47">(마나 ${formatKoreanNum(skillMpCost(sk, (typeof getCombatStats==="function" ? (getCombatStats().mpReduce||0) : 0)))} · 쿨 ${(sk.cdMax/60).toFixed(1)}s${sk.cd > 0 ? ` · 남은 쿨 ${(sk.cd/60).toFixed(1)}s` : ''})</span><div class="ref-sub" style="margin:3px 0 2px;color:#3a2a1b">${sk.desc}${sk.granted ? ' 몬스터가 있으면 쿨타임이 끝날 때마다 자동으로 발동해요.' : ''}</div><div style="font-size:10.5px;font-weight:800;color:#3b7f7c">${effText}</div></div><div class="ref-btns">${sk.granted ? '<button class="action-btn skill" disabled>✦ 자동 발동</button>' : `<button class="action-btn skill" onclick="toggleQuickSkill('${sk.id}')">${equipped ? '퀵슬롯 빼기' : '퀵슬롯 넣기'}</button><button class="inc-btn" onclick="upgradeSkill('${sk.id}')" ${p.skillPoints<=0||sk.level>=10?'disabled':''}>${sk.level>=10?'최대 Lv.10':'강화'}</button>`}</div></div>`; // ITEM_SKILL_AUTO_V1
         })();
     }
 
@@ -17722,7 +17767,7 @@ function runDevCommand(text) { // DEV_RESET_V1
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = parts[0], arg = parts[1], num = parseInt(parts[2] || parts[1], 10);
     const say = (t) => addChatMsg('🛠 개발자', t, 'dev'); // SCREEN_TALK_V1
-    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 · /무적 · /쿨타임 · /포인트 · /경험치 · /물약 · /재료 · /펫 · /칭호 · /퀘스트완료 · /리스폰 · /전부처치 · /농장 · /보스방 · /마을 · /시간이동 · /날씨 · /저장 · /좌표 · /스탯초기화 · /스킬초기화 · /초기화'); /*DEV_TOOLS_ALL_V1*/return true; }
+    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 · /무적 · /쿨타임 · /포인트 · /스킬해금 · /경험치 · /물약 · /재료 · /펫 · /칭호 · /퀘스트완료 · /리스폰 · /전부처치 · /농장 · /보스방 · /마을 · /시간이동 · /날씨 · /저장 · /좌표 · /스탯초기화 · /스킬초기화 · /초기화'); /*DEV_TOOLS_ALL_V1*/return true; }
     if (cmd === '스탯초기화' || (cmd === '스탯' && arg === '초기화')) { devResetStats(); say(game._devResetMsg); return true; }
     if (cmd === '스킬초기화' || (cmd === '스킬' && arg === '초기화')) { devResetSkills(); say(game._devResetMsg); return true; }
     if (cmd === '초기화') { const _a = devResetStats(); const _b = devResetSkills(); say(`스탯·스킬 초기화 완료 · 스탯 포인트 ${_a} · 스킬 포인트 ${_b} 반환`); return true; }
@@ -17766,7 +17811,7 @@ function sendChat() {
     const text = (input.value || '').trim().slice(0, 80);
     if (!text) return;
     input.value = '';
-    if (text.startsWith('/')) { const _cmd = text.replace(/\s+/g, '').toLowerCase(); if (_cmd === '/개발자모드') { toggleDevMode(true); if (game.devMode && chatOpen) toggleChat(); } else if (_cmd === '/개발자모드off' || _cmd === '/off') toggleDevMode(false); else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); return; }
+    if (text.startsWith('/')) { const _cmd = text.replace(/\s+/g, '').toLowerCase(); if (_cmd==='/123'||_cmd==='/개발자모드') { toggleDevMode(true); if (game.devMode && chatOpen) toggleChat(); } else if (_cmd === '/개발자모드off' || _cmd === '/off') toggleDevMode(false); else if (game.devMode) runDevCommand(text); else addChatMsg('🛠 개발자', '개발자모드를 먼저 켜세요', 'dev'); return; }
     const name = game.player.name || '플레이어';
     addChatMsg(name, text, MULTI_ID);
     if (location.protocol.startsWith('http')) {
@@ -20942,11 +20987,11 @@ function drawCastleWallSprites() {
     if (villageSpritesReady()) return; // 성벽은 새 마을 표시가 함께 그린다
     if (!nmVisible(CENTER_X, CENTER_Y, 980)) return;
     const items = castleWallItems()
-        .map(([sheet, cell, dx, dy, w, h]) => ({ cell, x: CENTER_X + dx, y: CENTER_Y + dy, w, h }))
+        .map(([sheet, cell, dx, dy, w, h, rot]) => ({ cell, x: CENTER_X + dx, y: CENTER_Y + dy, w, h, rot }))
         .filter(o => nmVisible(o.x, o.y, 340))
-        .sort((a, b) => a.y - b.y);
+        .sort((a, b) => ((a.cell === 9) - (b.cell === 9)) || a.y - b.y); // WALL_CORNER_V1
     items.forEach(o => {
-        const fn = () => drawCastleSprite(o.cell, o.x, o.y, o.w, o.h, 1);
+        const fn = () => drawCastleSprite(o.cell, o.x, o.y, o.w, o.h, 1, o.rot || 0);
         fn(); queueMapForeground(o.y, fn, o.x);
     });
 }
@@ -21364,13 +21409,13 @@ function draw() {
 setDungeonBtn(game.activeUiTab ? '' : (typeof dungeonChestNear==='function'&&dungeonChestNear()?'🎁 보물상자 — 열기':'🏰 던전 — 마을로 나가기'));
         const DMAP = ['....................................',
 '....................................',
-'....................................',
-'..........#####...#####.............',
-'..####....#############.....BBBBB...',
-'..#############...#####.....BBBBB...',
-'..####....#####...#####.....BBBBB...',
-'...#...#####........#.........#.....',
-'...#...#####........#.........#.....',
+'.........................BBBBBBBBBB.',
+'..........#####...#####..BBBBBBBBBB.',
+'..####....#############..BBBBBBBBBB.',
+'..#############...#####..BBBBBBBBBB.',
+'..####....#####...#####..BBBBBBBBBB.',
+'...#...#####........#....BBBBBBBBBB.',
+'...#...#####........#....BBBBBBBBBB.',
 '...#...#####........#.........#.....',
 '...#.....#........#####.....####....',
 '...#.....#..###########.....####....',
@@ -22711,20 +22756,20 @@ function drawDungeonMapV2(DMAP,DT,DX,DY){
   drawMapObj('dungeon',3,0,cxOf(2)-24,DY+22*DT+DT-8,58,58,false);
   drawMapObj('dungeon',3,0,cxOf(4)+24,DY+22*DT+DT-8,58,58,true);
   // 보스방: 왕좌·제단·보물·수정·해골·횃불
-  glow(cxOf(30),cyOf(5),260,'rgba(168,85,247,0.55)',0.45);
+  glow(cxOf(30),cyOf(5),440,'rgba(168,85,247,0.55)',0.45);
   drawMapObj('dungeon',3,3,cxOf(30),DY+5*DT+DT+16,176,176,false);
-  drawMapObj('dungeon',3,2,cxOf(28),DY+6*DT+DT,96,96,false);
-  drawMapObj('dungeon',3,2,cxOf(32),DY+6*DT+DT,96,96,true);
-  drawMapObj('dungeon',3,1,cxOf(28),DY+8*DT+DT,84,84,false);
-  drawMapObj('dungeon',3,1,cxOf(32),DY+8*DT+DT,84,84,true);
-  drawMapObj('dungeon',2,1,cxOf(28),DY+4*DT+DT,80,80,false);
-  drawMapObj('dungeon',2,1,cxOf(32),DY+4*DT+DT,80,80,true);
+  drawMapObj('dungeon',3,2,cxOf(26),DY+7*DT+DT,96,96,false);
+  drawMapObj('dungeon',3,2,cxOf(33),DY+7*DT+DT,96,96,true);
+  drawMapObj('dungeon',3,1,cxOf(26),DY+4*DT+DT,84,84,false);
+  drawMapObj('dungeon',3,1,cxOf(33),DY+4*DT+DT,84,84,true);
+  drawMapObj('dungeon',2,1,cxOf(26),DY+2*DT+DT,80,80,false);
+  drawMapObj('dungeon',2,1,cxOf(33),DY+2*DT+DT,80,80,true);
   drawMapObj('dungeon',1,1,cxOf(29),DY+9*DT+DT-4,70,70,false);
   drawMapObj('dungeon',1,1,cxOf(31),DY+9*DT+DT-4,70,70,true);
-  glow(cxOf(28),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
-  glow(cxOf(32),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
-  drawMapObj('dungeon',3,0,cxOf(28)-20,DY+7*DT+DT-6,60,60,false);
-  drawMapObj('dungeon',3,0,cxOf(32)+20,DY+7*DT+DT-6,60,60,true);
+  glow(cxOf(26),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
+  glow(cxOf(33),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
+  drawMapObj('dungeon',3,0,cxOf(26)-20,DY+7*DT+DT-6,60,60,false);
+  drawMapObj('dungeon',3,0,cxOf(33)+20,DY+7*DT+DT-6,60,60,true);
   // 보스방 입구 철문 느낌 (통로 위쪽 벽에 붙여 길을 막아 보이지 않게)
   ctx.save();ctx.globalAlpha=0.92;
   drawMapCell('dungeon',1,2,cxOf(30)-62,DY+10*DT-104,124,124,false);
@@ -22732,8 +22777,8 @@ function drawDungeonMapV2(DMAP,DT,DX,DY){
   // 이름표
   ctx.textAlign='center';
   ctx.font='bold 32px sans-serif';
-  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('☠ 던전 보스방',cxOf(30)+2,DY+3.55*DT+2);
-  ctx.fillStyle='#fda4af';ctx.fillText('☠ 던전 보스방',cxOf(30),DY+3.55*DT);
+  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('☠ 던전 보스방',cxOf(30)+2,DY+2.55*DT+2);
+  ctx.fillStyle='#fda4af';ctx.fillText('☠ 던전 보스방',cxOf(30),DY+2.55*DT);
   ctx.font='bold 28px sans-serif';
   ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('🏰 던전 '+(game.dungeon.floor||1)+'층 · 처치 '+game.dungeon.kills+'/20',cxOf(3)+2,DY+19.4*DT+2);
   ctx.fillStyle='#e9d5ff';ctx.fillText('🏰 던전 '+(game.dungeon.floor||1)+'층 · 처치 '+game.dungeon.kills+'/20',cxOf(3),DY+19.4*DT);
@@ -22931,9 +22976,9 @@ const PET_GRADES=[
 const PET_ROLE_LABEL={attack:'⚔ 공격펫',defense:'🛡 방어펫',buff:'✨ 버프펫'};
 const PET_BUFF_LABEL={atkPct:'공격력',crit:'치명타',exp:'경험치',hpPct:'최대 HP',regenHp:'HP 재생',moveSpeed:'이동 속도',defPct:'방어력'};
 const PET_NEW_DEFS=[
- ['아기 오리',0,'buff',[['exp',2],['regenHp',1]],'🦆',800],['아기 여우',0,'attack',[['atkPct',0.6],['crit',0.2]],'🦊',1200],
- ['아기 거북이',0,'defense',[['defPct',0.7],['hpPct',0.5]],'🐢',1500],['깡충 토끼',0,'buff',[['moveSpeed',0.8],['exp',1]],'🐰',1800],
- ['볼빵 햄스터',0,'defense',[['hpPct',0.8],['regenHp',1]],'🐹',2200],
+ ['아기 강아지',0,'buff',[['exp',2],['regenHp',1]],'🐶',80000],['아기 여우',0,'attack',[['atkPct',0.6],['crit',0.2]],'🦊',120000],
+ ['아기 거북이',0,'defense',[['defPct',0.7],['hpPct',0.5]],'🐢',150000],['깡충 토끼',0,'buff',[['moveSpeed',0.8],['exp',1]],'🐰',180000],
+ ['볼빵 햄스터',0,'defense',[['hpPct',0.8],['regenHp',1]],'🐹',220000],
  ['번개 정령',1,'attack',[['crit',0.5],['atkPct',0.4]],'⚡',0],['얼음 골렘',1,'defense',[['defPct',1.0],['hpPct',0.7]],'🧊',0],
  ['물방울 정령',1,'buff',[['regenHp',2],['exp',2]],'🫧',0],['그림자 요정',1,'attack',[['atkPct',0.9],['crit',0.3]],'🌑',0],
  ['해골 기사령',1,'attack',[['atkPct',0.9],['crit',0.4]],'💀',0],['나무 골렘',1,'defense',[['hpPct',1.2],['defPct',0.6]],'🌳',0],
@@ -23018,9 +23063,9 @@ function grantDungeonPet(def){
     if(fromBoss&&game.dungeon&&!game.dungeon._bossLootDone){
       game.dungeon._bossLootDone=true;forced=true;chance=1;
       spawnDungeonMaterial(x+34,y+16,2);
-      if(Math.random()<0.40)spawnDungeonPetEgg(x-34,y+18,true);
-      if(Math.random()<0.30)spawnDungeonTitleScroll(x,y+42);
-    }else if(Math.random()<(fromBoss?0.25:(fromElite?0.04:0.015))){
+      if(Math.random()<0.01)spawnDungeonPetEgg(x-34,y+18,true);
+      if(Math.random()<0.01)spawnDungeonTitleScroll(x,y+42);
+    }else if(Math.random()<(fromBoss?0.01:(fromElite?0.04:0.015))){
       spawnDungeonPetEgg(x-26,y+14,!!fromBoss);
     }
     const roll=Math.random();
@@ -23119,7 +23164,7 @@ function grantDungeonPet(def){
     const gradeIdx=Math.min(6,Math.max(0,game.codexItemGrade??0));
     const rarityInfo=LOOT_RARITY_TABLE[gradeIdx];
     const slotLabels={weapon:'무기',helm:'투구',armor:'갑옷',gloves:'장갑',boots:'부츠',necklace:'목걸이',ring:'반지',bracelet:'팔찌'};
-    let out='<div class="codex-banner">🏰 <b>던전 전용 아이템</b>은 던전 몬스터와 던전 보스에게서만 나와요. 필드에서는 나오지 않아요. 던전 장비는 같은 등급·티어 일반 장비보다 능력치가 15% 높아요. 던전 보스는 전용 장비 1개와 전용 재료 2개를 확정으로 떨어뜨리고, 펫 알 40%·스테이지 칭호 두루마리 30% 확률로 떨어뜨려요.</div>';
+    let out='<div class="codex-banner">🏰 <b>던전 전용 아이템</b>은 던전 몬스터와 던전 보스에게서만 나와요. 필드에서는 나오지 않아요. 던전 장비는 같은 등급·티어 일반 장비보다 능력치가 15% 높아요. 던전 보스는 전용 장비 1개와 전용 재료 2개를 확정으로 떨어뜨리고, 펫 알 1%·스테이지 칭호 두루마리 1% 확률로 떨어뜨려요.</div>';
     out+='<div class="codex-card"><div class="codex-sec-title">🏰 던전 전용 장비 ('+DUNGEON_EQUIP_DEFS.length+'개) · '+rarityInfo.label+' [T'+stage+'] 기준</div>';
     out+=DUNGEON_EQUIP_DEFS.map(def=>{
       const it=makeDungeonEquip(def,rarityInfo,stage);
@@ -23130,7 +23175,7 @@ function grantDungeonPet(def){
     out+=DUNGEON_MATERIAL_DEFS.map(def=>'<div class="codex-kv-row"><div style="display:flex;gap:9px;align-items:center">'+dungeonIconHtml(def.iconIdx,36)+'<div><div style="font-weight:900">'+def.name+' <span style="color:#9333ea">던전 전용</span></div><div class="codex-kv-sub">던전 몬스터 처치 시 재료 드랍이 이 재료들로 바뀌어요 · 판매가 '+formatKoreanNum(Math.round(90*Math.pow(2,stage-1)))+'g</div></div></div></div>').join('')+'</div>';
     out+='<div class="codex-card"><div class="codex-sec-title">🏅 던전 전용 칭호 ('+(DUNGEON_TITLE_DEFS.length+30)+'개)</div>';
     out+=DUNGEON_TITLE_DEFS.map(([id,name,cond])=>'<div class="codex-kv-row"><div style="font-weight:900">🏰 '+name.replace(/^[^ ]+ /,'')+'</div><div class="codex-kv-sub">'+cond+'</div></div>').join('');
-    out+='<div class="codex-kv-row"><div style="font-weight:900">🏰 ST.1~30 스테이지 던전 정복자 칭호 30개</div><div class="codex-kv-sub">각 스테이지 던전 보스가 30% 확률로 떨어뜨리는 칭호 두루마리를 주우면 획득해요</div></div></div>';
+    out+='<div class="codex-kv-row"><div style="font-weight:900">🏰 ST.1~30 스테이지 던전 정복자 칭호 30개</div><div class="codex-kv-sub">각 스테이지 던전 보스가 1% 확률로 떨어뜨리는 칭호 두루마리를 주우면 획득해요</div></div></div>';
     out+='<div class="codex-card"><div class="codex-sec-title">🐾 펫 등급·역할 (30마리 · 골드 5마리 / 던전 전용 25마리)</div>';
     out+=PET_DEFS.map(d=>'<div class="codex-kv-row"><div style="display:flex;gap:9px;align-items:center">'+petIconHtml(d,36)+'<div><div style="font-weight:900"><span style="color:'+d.gradeColor+'">['+d.gradeLabel+']</span> '+d.name+'</div><div class="codex-kv-sub">'+d.roleLabel+' · '+(d.source==='gold'?'골드 입양 '+formatKoreanNum(petPriceOf(d))+'G':'던전 전용')+' · '+d.buffs.map(([k,v])=>PET_BUFF_LABEL[k]+' 레벨당 +'+v+'%').join(' · ')+'</div></div></div></div>').join('')+'</div>';
     return html+out;
@@ -23480,27 +23525,27 @@ function drawDungeonMapV3(DMAP,DT,DX,DY){
   ctx.save();ctx.globalAlpha=0.85;
   drawMapCell('landmark',(st-1)%3,Math.floor((st-1)/3),cxOf(30)-118,DY+3*DT+DT-190,236,189,false);
   ctx.restore();
-  glow(cxOf(30),cyOf(5),260,dungeonHexA(theme.core,0.55),0.45);
+  glow(cxOf(30),cyOf(5),440,dungeonHexA(theme.core,0.55),0.45);
   drawMapObj('dungeon',3,3,cxOf(30),DY+5*DT+DT+16,176,176,false);
-  drawMapObj('dungeon',3,2,cxOf(28),DY+6*DT+DT,96,96,false);
-  drawMapObj('dungeon',3,2,cxOf(32),DY+6*DT+DT,96,96,true);
-  drawMapObj('dungeon',3,1,cxOf(28),DY+8*DT+DT,84,84,false);
-  drawMapObj('dungeon',3,1,cxOf(32),DY+8*DT+DT,84,84,true);
+  drawMapObj('dungeon',3,2,cxOf(26),DY+7*DT+DT,96,96,false);
+  drawMapObj('dungeon',3,2,cxOf(33),DY+7*DT+DT,96,96,true);
+  drawMapObj('dungeon',3,1,cxOf(26),DY+4*DT+DT,84,84,false);
+  drawMapObj('dungeon',3,1,cxOf(33),DY+4*DT+DT,84,84,true);
   drawMapObj('theme',(st*3)%8,st-1,cxOf(28),DY+4*DT+DT,82,82,false);
   drawMapObj('theme',(st*5+2)%8,st-1,cxOf(32),DY+4*DT+DT,82,82,true);
   drawMapObj('dungeon',1,1,cxOf(29),DY+9*DT+DT-4,70,70,false);
   drawMapObj('dungeon',1,1,cxOf(31),DY+9*DT+DT-4,70,70,true);
-  glow(cxOf(28),cyOf(7),140,dungeonHexA(vis2.accent,0.6),0.45);
-  glow(cxOf(32),cyOf(7),140,dungeonHexA(vis2.accent,0.6),0.45);
-  drawMapObj('dungeon',3,0,cxOf(28)-20,DY+7*DT+DT-6,60,60,false);
-  drawMapObj('dungeon',3,0,cxOf(32)+20,DY+7*DT+DT-6,60,60,true);
+  glow(cxOf(26),cyOf(7),140,dungeonHexA(vis2.accent,0.6),0.45);
+  glow(cxOf(33),cyOf(7),140,dungeonHexA(vis2.accent,0.6),0.45);
+  drawMapObj('dungeon',3,0,cxOf(26)-20,DY+7*DT+DT-6,60,60,false);
+  drawMapObj('dungeon',3,0,cxOf(33)+20,DY+7*DT+DT-6,60,60,true);
   ctx.save();ctx.globalAlpha=0.92;
   drawMapCell('dungeon',1,2,cxOf(30)-62,DY+10*DT-104,124,124,false);
   ctx.restore();
   ctx.textAlign='center';
   ctx.font='bold 32px sans-serif';
-  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('☠ '+cfg.name+' 던전 보스방',cxOf(30)+2,DY+3.55*DT+2);
-  ctx.fillStyle='#fda4af';ctx.fillText('☠ '+cfg.name+' 던전 보스방',cxOf(30),DY+3.55*DT);
+  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('☠ '+cfg.name+' 던전 보스방',cxOf(30)+2,DY+2.55*DT+2);
+  ctx.fillStyle='#fda4af';ctx.fillText('☠ '+cfg.name+' 던전 보스방',cxOf(30),DY+2.55*DT);
   /*DUNGEON_CHEST_TRAP_V1 상자 그리기*/(typeof DUNGEON_CHEST_SPOTS!=='undefined'?DUNGEON_CHEST_SPOTS:[]).forEach(([tx,ty])=>{if(!vis(tx,ty,220))return;const _op=typeof dungeonChestOpened==='function'&&dungeonChestOpened(tx,ty);if(!_op)glow(cxOf(tx),cyOf(ty)-24,92,'rgba(251,191,36,0.55)',0.42+Math.sin((game.frame||0)*0.08+tx)*0.10);drawContactShadow(cxOf(tx),DY+ty*DT+DT-4,40,10,0.35);ctx.save();if(_op)ctx.globalAlpha=0.45;drawMapObj('dungeon',0,1,cxOf(tx),DY+ty*DT+DT-2,84,84,false);ctx.restore();if(!_op){ctx.textAlign='center';ctx.font='bold 19px sans-serif';ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('🎁 보물상자',cxOf(tx)+1,DY+ty*DT+14);ctx.fillStyle='#fde68a';ctx.fillText('🎁 보물상자',cxOf(tx),DY+ty*DT+13);}});
   const label='🏰 ST.'+st+' '+cfg.name+' 던전 '+(game.dungeon.floor||1)+'층 · 처치 '+game.dungeon.kills+'/20';
   ctx.font='bold '+(label.length>24?21:label.length>19?24:28)+'px sans-serif';
@@ -23653,6 +23698,12 @@ function skillCountSummary() {
 (function(){
  const _sync=syncJobSkills;
  syncJobSkills=function(){
+   // SKILL_LV_MAX_V1: 최대 Lv.10, 초과 포인트 반환
+   try { let _lvRefund2 = 0; const _grantedIds2 = new Set((typeof GRANTED_SKILLS !== 'undefined' ? GRANTED_SKILLS : []).map(g => g.id));
+     Object.entries(game.skillState || {}).forEach(([id, st]) => { if (st && st.level > 10 && !_grantedIds2.has(id) && id.indexOf('passive_') !== 0 && id.indexOf('trait_') !== 0) { _lvRefund2 += st.level - 10; st.level = 10; } });
+     (game.skills || []).forEach(sk => { if (sk && !sk.granted && sk.level > 10) sk.level = 10; });
+     if (_lvRefund2 > 0 && game.player) game.player.skillPoints = (game.player.skillPoints || 0) + _lvRefund2;
+   } catch (e) {}
    game.skills.forEach(sk=>{if(!sk.granted)game.skillState[sk.id]={...(game.skillState[sk.id]||{}),level:sk.level||1,cd:sk.cd||0}});
    const defs=playerJobChain().flatMap(j=>JOB_SKILLS[j]||[]);
    game.skills=defs.map(def=>({...def,level:(game.skillState[def.id]&&game.skillState[def.id].level)||1,cd:(game.skillState[def.id]&&game.skillState[def.id].cd)||0}));
@@ -24891,13 +24942,16 @@ ep=1;setTimeout(function(){ep=0;sendChat();},60);},true);
 "use strict";
 var HJ_JOBS=["무명 영웅","무명왕","무명신"];
 var HJ_TIER={"무명 영웅":1,"무명왕":2,"무명신":3};
-var HJ_COLOR={"무명 영웅":"#7d94a8","무명왕":"#c9a227","무명신":"#f5d76e"};
+var HJ_COLOR={"무명 영웅":"#2dd4bf","무명왕":"#c9a227","무명신":"#f5d76e"};
 function hjIsHidden(j){return HJ_JOBS.indexOf(j)>=0}
 window.__hiddenJob={jobs:HJ_JOBS.slice(),isHidden:hjIsHidden,
   unlocked:function(){try{return !!(game.quests&&game.quests._hiddenJob&&game.quests._hiddenJob.unlocked)}catch(e){return false}}};
 
 /* --- 외형 시트 등록 --- */
 var HJ_SHEETS={"무명 영웅": {"walk": __TW_ASSETS[247], "run": __TW_ASSETS[248], "attack": __TW_ASSETS[249]}, "무명왕": {"walk": __TW_ASSETS[250], "run": __TW_ASSETS[251], "attack": __TW_ASSETS[252]}, "무명신": {"walk": __TW_ASSETS[253], "run": __TW_ASSETS[254], "attack": __TW_ASSETS[255]}};
+var HJ_WEAPON_SHEETS={"무명 영웅": {"walk": __TW_ASSETS[256], "run": __TW_ASSETS[257], "attack": __TW_ASSETS[258]}, "무명왕": {"walk": __TW_ASSETS[259], "run": __TW_ASSETS[260], "attack": __TW_ASSETS[261]}, "무명신": {"walk": __TW_ASSETS[262], "run": __TW_ASSETS[263], "attack": __TW_ASSETS[264]}};
+window.JOB_WEAPON_LAYER_IMAGES={};
+window.__hjWeaponDraw=function(ctx,job,kind,col,row,dx,dy,dw,dh){try{var im=window.JOB_WEAPON_LAYER_IMAGES[job]&&window.JOB_WEAPON_LAYER_IMAGES[job][kind];if(!im||!im.complete||!im.naturalWidth)return;var cols=kind==="attack"?6:kind==="run"?8:9;var cw=im.naturalWidth/cols,ch=im.naturalHeight/3;ctx.drawImage(im,col*cw,row*ch,cw,ch,dx,dy,dw,dh)}catch(e){}};
 try{
   HJ_JOBS.forEach(function(job){
     var s=HJ_SHEETS[job]; if(!s)return;
@@ -24910,16 +24964,17 @@ try{
     });
   });
 }catch(e){}
+try{HJ_JOBS.forEach(function(job){window.JOB_WEAPON_LAYER_IMAGES[job]={};["walk","run","attack"].forEach(function(k){var im=new Image();im.src=HJ_WEAPON_SHEETS[job][k];window.JOB_WEAPON_LAYER_IMAGES[job][k]=im})})}catch(e){}
 try{
-  JOB_APPEARANCE["무명 영웅"]={tier:"1차 히든",aura:"rgba(125,148,168,0.35)",weapon:"짧은 검과 둥근 방패",desc:"이름을 버린 여행자 영웅"};
-  JOB_APPEARANCE["무명왕"]={tier:"2차 히든",aura:"rgba(201,162,39,0.40)",weapon:"길어진 검과 문양 없는 방패",desc:"이름 없는 왕"};
-  JOB_APPEARANCE["무명신"]={tier:"3차 히든",aura:"rgba(245,215,110,0.50)",weapon:"빛나는 긴 검",desc:"이름 없는 신"};
+  JOB_APPEARANCE["무명 영웅"]={tier:"1차 히든",robe:"#111827",trim:"#2dd4bf",aura:"rgba(45,212,191,0.35)",weapon:"긴 검과 수정 방패",desc:"청록 포니테일과 검은 갑옷, 흰 스카프와 청록 수정 방패의 이름 없는 기사 영웅"};
+  JOB_APPEARANCE["무명왕"]={tier:"2차 히든",robe:"#1e3a5f",trim:"#c9a227",aura:"rgba(201,162,39,0.40)",weapon:"긴 검과 왕실 방패",desc:"큰 금색 왕관과 남색 왕실 망토의 젊고 잘생긴 이름 없는 왕"};
+  JOB_APPEARANCE["무명신"]={tier:"3차 히든",robe:"#fef9e7",trim:"#f5d76e",aura:"rgba(245,215,110,0.50)",weapon:"빛나는 긴 금빛 검",desc:"금빛 후광과 흰 날개의 이름 없는 신"};
 }catch(e){}
 
 /* --- 스킬 등록 --- */
-var HJ_SKILLS={"무명 영웅": [{"id": "hidden_hero_0", "fx": "hiddenFx", "name": "조약돌 연투", "icon": "🪨", "type": "focused", "mp": 16, "cdMax": 300, "radius": 300, "color": "#7d94a8", "desc": "조약돌 3개를 차례로 던져 적 한 명씩 찾아가 맞힙니다. 대상이 죽으면 남은 돌은 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "multiShot", "_total": 2.55, "targets": 3}, {"id": "hidden_hero_1", "fx": "hiddenFx", "name": "십자 이연참", "icon": "✖️", "type": "focused", "mp": 18, "cdMax": 360, "radius": 140, "color": "#7d94a8", "desc": "전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어져 십자 궤적이 됩니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 2.7, "targets": 1}, {"id": "hidden_hero_2", "fx": "hiddenFx", "name": "길잃은 돌풍참", "icon": "🌀", "type": "knockback", "mp": 20, "cdMax": 420, "radius": 135, "color": "#7d94a8", "desc": "몸을 한 바퀴 돌며 주변 적을 4번에 나눠 베고 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "spin", "_total": 2.6, "targets": 99}, {"id": "hidden_hero_3", "fx": "hiddenFx", "name": "주머니 폭탄돌", "icon": "🎒", "type": "aoe", "mp": 22, "cdMax": 480, "radius": 120, "color": "#7d94a8", "desc": "조약돌 주머니를 적 머리 위에 떨어뜨려 터뜨리고, 흙 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 2.85, "targets": 99}, {"id": "hidden_hero_4", "fx": "hiddenFx", "name": "무명 도약참", "icon": "💨", "type": "dash", "mp": 18, "cdMax": 360, "radius": 260, "color": "#7d94a8", "desc": "앞으로 뛰어들어 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 20, "_kind": "dashThrust", "_total": 2.65, "targets": 99}, {"id": "hidden_hero_5", "fx": "hiddenFx", "name": "돌멩이 소나기", "icon": "🌧️", "type": "aoe", "mp": 24, "cdMax": 540, "radius": 170, "color": "#7d94a8", "desc": "작은 돌멩이들이 비처럼 떨어져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 25, "_kind": "rainField", "_total": 2.75, "targets": 99}, {"id": "hidden_hero_6", "fx": "hiddenFx", "name": "방패 밀쳐내기", "icon": "🛡️", "type": "knockback", "mp": 20, "cdMax": 480, "radius": 150, "color": "#7d94a8", "desc": "둥근 방패로 충격 파동을 일으켜 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 30, "_kind": "wavePulse", "_total": 2.5, "targets": 99}, {"id": "hidden_hero_7", "fx": "hiddenFx", "name": "조약돌 연쇄", "icon": "⛓️", "type": "focused", "mp": 24, "cdMax": 540, "radius": 320, "color": "#7d94a8", "desc": "조약돌이 가장 가까운 적부터 최대 4명에게 차례로 튀며 맞힙니다.", "delivery": "chain", "unlockLevel": 35, "_kind": "chainStrike", "_total": 2.8, "targets": 4}, {"id": "hidden_hero_8", "fx": "hiddenFx", "name": "이름 없는 일격", "icon": "🗡️", "type": "execute", "mp": 26, "cdMax": 600, "radius": 300, "color": "#7d94a8", "desc": "이름을 버린 일격으로 돌진해 적 한 명을 찌릅니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "dashHit", "unlockLevel": 40, "_kind": "dashThrust", "_total": 3.05, "targets": 1, "executeBonus": 1.5}, {"id": "hidden_hero_9", "fx": "hiddenFx", "name": "여행자 발걸음", "icon": "👣", "type": "buff", "mp": 24, "cdMax": 720, "radius": 0, "color": "#7d94a8", "desc": "여행자의 발걸음에 따뜻한 빛이 맺혀 체력을 회복하고 잠시 무적이 됩니다.", "delivery": "self", "unlockLevel": 43, "_kind": "healWave", "_total": 0, "heal": 260, "invincible": 90}, {"id": "hidden_hero_10", "fx": "hiddenFx", "name": "십자 검기", "icon": "✚", "type": "focused", "mp": 24, "cdMax": 540, "radius": 320, "color": "#7d94a8", "desc": "십자 검기 2줄기를 차례로 날려 적 한 명씩 맞힙니다. 대상이 죽으면 남은 검기는 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 46, "_kind": "arcaneBolt", "_total": 2.9, "targets": 2}, {"id": "hidden_hero_11", "fx": "hiddenFx", "name": "영웅의 조약돌", "icon": "🪨", "type": "aoe", "mp": 30, "cdMax": 720, "radius": 160, "color": "#7d94a8", "desc": "거대한 조약돌을 떨어뜨려 범위 안 적을 짓누르고, 흙 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 50, "_kind": "dropSingle", "_total": 3.15, "targets": 99}], "무명왕": [{"id": "hidden_king_0", "fx": "hiddenFx", "name": "왕의 조약돌", "icon": "👑", "type": "focused", "mp": 24, "cdMax": 360, "radius": 340, "color": "#c9a227", "desc": "금테 두른 큰 조약돌 하나를 던져 적 한 명을 맞춥니다. 대상이 죽으면 다음 적에게 방향을 바꿉니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "singleProjectile", "_total": 3.45, "targets": 1}, {"id": "hidden_king_1", "fx": "hiddenFx", "name": "왕좌 이연참", "icon": "✖️", "type": "focused", "mp": 26, "cdMax": 420, "radius": 150, "color": "#c9a227", "desc": "금빛 검으로 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어집니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 3.6, "targets": 1}, {"id": "hidden_king_2", "fx": "hiddenFx", "name": "무명왕 선풍참", "icon": "🌀", "type": "knockback", "mp": 28, "cdMax": 480, "radius": 150, "color": "#c9a227", "desc": "남색 망토를 휘날리며 한 바퀴 돌아 주변 적을 4번에 나눠 베고 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "spin", "_total": 3.55, "targets": 99}, {"id": "hidden_king_3", "fx": "hiddenFx", "name": "왕관 낙하", "icon": "👑", "type": "aoe", "mp": 30, "cdMax": 540, "radius": 140, "color": "#c9a227", "desc": "깨진 금색 왕관이 적 머리 위에 떨어져 부서지고, 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 3.85, "targets": 99}, {"id": "hidden_king_4", "fx": "hiddenFx", "name": "무명왕 돌진참", "icon": "💨", "type": "dash", "mp": 26, "cdMax": 420, "radius": 280, "color": "#c9a227", "desc": "금빛 검기를 앞세워 돌진해 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 30, "_kind": "dashThrust", "_total": 3.65, "targets": 99}, {"id": "hidden_king_5", "fx": "hiddenFx", "name": "조약돌 왕비", "icon": "🌧️", "type": "aoe", "mp": 32, "cdMax": 600, "radius": 190, "color": "#c9a227", "desc": "금빛 조약돌이 비처럼 떨어져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 55, "_kind": "rainField", "_total": 3.75, "targets": 99}, {"id": "hidden_king_6", "fx": "hiddenFx", "name": "왕의 파동", "icon": "〰️", "type": "knockback", "mp": 28, "cdMax": 540, "radius": 170, "color": "#c9a227", "desc": "왕관 문양의 금빛 파동이 퍼져 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 80, "_kind": "wavePulse", "_total": 3.4, "targets": 99}, {"id": "hidden_king_7", "fx": "hiddenFx", "name": "왕좌 연쇄", "icon": "⛓️", "type": "focused", "mp": 32, "cdMax": 600, "radius": 340, "color": "#c9a227", "desc": "금빛 궤적이 가장 가까운 적부터 최대 5명에게 차례로 이어지며 맞힙니다.", "delivery": "chain", "unlockLevel": 105, "_kind": "chainStrike", "_total": 3.9, "targets": 5}, {"id": "hidden_king_8", "fx": "hiddenFx", "name": "처형의 왕검", "icon": "⚔️", "type": "execute", "mp": 34, "cdMax": 660, "radius": 320, "color": "#c9a227", "desc": "왕검을 들고 돌진해 적 한 명을 처형하듯 찌릅니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "dashHit", "unlockLevel": 130, "_kind": "dashThrust", "_total": 4.2, "targets": 1, "executeBonus": 1.7}, {"id": "hidden_king_9", "fx": "hiddenFx", "name": "왕의 가호", "icon": "👑", "type": "buff", "mp": 32, "cdMax": 780, "radius": 0, "color": "#c9a227", "desc": "왕관의 빛이 몸을 감싸 체력을 회복하고 잠시 무적이 됩니다.", "delivery": "self", "unlockLevel": 160, "_kind": "healWave", "_total": 0, "heal": 380, "invincible": 110}, {"id": "hidden_king_10", "fx": "hiddenFx", "name": "왕검 검기", "icon": "⚔️", "type": "focused", "mp": 32, "cdMax": 600, "radius": 340, "color": "#c9a227", "desc": "금빛 검기 3줄기를 차례로 날려 적 한 명씩 맞힙니다. 대상이 죽으면 남은 검기는 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 190, "_kind": "arcaneBolt", "_total": 3.95, "targets": 3}, {"id": "hidden_king_11", "fx": "hiddenFx", "name": "대지 왕석", "icon": "🪨", "type": "aoe", "mp": 36, "cdMax": 720, "radius": 180, "color": "#c9a227", "desc": "금빛 균열이 간 거대한 왕석을 떨어뜨려 범위 안 적을 짓누르고, 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 220, "_kind": "dropSingle", "_total": 4.1, "targets": 99}, {"id": "hidden_king_12", "fx": "hiddenFx", "name": "그림자 왕좌", "icon": "🌑", "type": "dash", "mp": 34, "cdMax": 660, "radius": 300, "color": "#c9a227", "desc": "적의 등 뒤로 파고들어 교차하는 두 번의 일격을 넣습니다. 첫 타에 대상이 죽으면 다음 적의 등 뒤로 이어집니다.", "delivery": "dash", "unlockLevel": 250, "_kind": "shadowStrike", "_total": 4.0, "targets": 1, "behind": 1}, {"id": "hidden_king_13", "fx": "hiddenFx", "name": "왕의 소용돌이", "icon": "🌀", "type": "aoe", "mp": 36, "cdMax": 780, "radius": 190, "color": "#c9a227", "desc": "남색 소용돌이가 일어나 범위 안 적을 6번에 나눠 휘감아 때립니다.", "delivery": "around", "unlockLevel": 270, "_kind": "vortexField", "_total": 4.05, "targets": 99}, {"id": "hidden_king_14", "fx": "hiddenFx", "name": "무명왕 강림", "icon": "👑", "type": "aoe", "mp": 42, "cdMax": 900, "radius": 220, "color": "#c9a227", "desc": "왕관과 빛기둥이 강림하며 금빛 돌이 쏟아져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 281, "_kind": "rainField", "_total": 4.35, "targets": 99}], "무명신": [{"id": "hidden_god_0", "fx": "hiddenFx", "name": "신의 조약돌", "icon": "✨", "type": "focused", "mp": 34, "cdMax": 420, "radius": 380, "color": "#f5d76e", "desc": "빛나는 흰 조약돌 하나를 던져 적 한 명을 맞춥니다. 대상이 죽으면 다음 적에게 방향을 바꿉니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "singleProjectile", "_total": 4.85, "targets": 1}, {"id": "hidden_god_1", "fx": "hiddenFx", "name": "창세 이연참", "icon": "✖️", "type": "focused", "mp": 36, "cdMax": 480, "radius": 170, "color": "#f5d76e", "desc": "흰빛 검으로 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어집니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 5.05, "targets": 1}, {"id": "hidden_god_2", "fx": "hiddenFx", "name": "무명신 선풍무", "icon": "🌀", "type": "knockback", "mp": 40, "cdMax": 600, "radius": 180, "color": "#f5d76e", "desc": "두 바퀴 회전하며 주변 적을 6번에 나눠 베고 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "bladeDance", "_total": 5.15, "targets": 99}, {"id": "hidden_god_3", "fx": "hiddenFx", "name": "후광 낙하", "icon": "⭕", "type": "aoe", "mp": 42, "cdMax": 660, "radius": 170, "color": "#f5d76e", "desc": "깨진 금색 후광이 적 머리 위에 떨어져 부서지고, 빛 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 5.35, "targets": 99}, {"id": "hidden_god_4", "fx": "hiddenFx", "name": "신의 질주", "icon": "💨", "type": "dash", "mp": 36, "cdMax": 480, "radius": 320, "color": "#f5d76e", "desc": "흰빛 검기를 앞세워 질주해 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 60, "_kind": "dashThrust", "_total": 5.0, "targets": 99}, {"id": "hidden_god_5", "fx": "hiddenFx", "name": "조약돌 성우", "icon": "🌧️", "type": "aoe", "mp": 46, "cdMax": 720, "radius": 230, "color": "#f5d76e", "desc": "빛나는 조약돌이 성우처럼 쏟아져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 120, "_kind": "rainField", "_total": 5.45, "targets": 99}, {"id": "hidden_god_6", "fx": "hiddenFx", "name": "창세 파동", "icon": "〰️", "type": "knockback", "mp": 42, "cdMax": 660, "radius": 210, "color": "#f5d76e", "desc": "흰빛 파동이 금빛 테두리를 두르고 퍼져 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 190, "_kind": "holyPulse", "_total": 5.25, "targets": 99}, {"id": "hidden_god_7", "fx": "hiddenFx", "name": "신석 연쇄", "icon": "⛓️", "type": "focused", "mp": 46, "cdMax": 720, "radius": 380, "color": "#f5d76e", "desc": "빛줄기가 가장 가까운 적부터 최대 6명에게 차례로 이어지며 신석이 맞힙니다.", "delivery": "chain", "unlockLevel": 260, "_kind": "chainStrike", "_total": 5.55, "targets": 6}, {"id": "hidden_god_8", "fx": "hiddenFx", "name": "이름 없는 심판", "icon": "⚖️", "type": "execute", "mp": 50, "cdMax": 840, "radius": 340, "color": "#f5d76e", "desc": "하늘에서 빛의 대검이 적 한 명에게 떨어져 심판하고, 빛 파편이 한 번 더 튑니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "drop", "unlockLevel": 320, "_kind": "dropSingle", "_total": 5.95, "targets": 1, "executeBonus": 1.9}, {"id": "hidden_god_9", "fx": "hiddenFx", "name": "무명신 강림", "icon": "✨", "type": "aoe", "mp": 56, "cdMax": 960, "radius": 250, "color": "#f5d76e", "desc": "후광과 빛기둥이 강림하고 떠다니는 조약돌이 소용돌이쳐 범위 안 적을 6번에 나눠 때립니다.", "delivery": "around", "unlockLevel": 361, "_kind": "vortexField", "_total": 6.2, "targets": 99}]};
-var HJ_FX_SRC=__TW_ASSETS[256];
-var HJ_ICON_SRC=__TW_ASSETS[257];
+var HJ_SKILLS={"무명 영웅": [{"id": "hidden_hero_0", "fx": "hiddenFx", "name": "영웅 조약돌 삼연투", "icon": "🪨", "type": "focused", "mp": 16, "cdMax": 270, "radius": 330, "color": "#2dd4bf", "desc": "영웅의 손에서 조약돌 3개를 차례로 던져 적 한 명씩 찾아가 맞힙니다. 대상이 죽으면 남은 돌은 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "multiShot", "_total": 3.0, "targets": 3}, {"id": "hidden_hero_1", "fx": "hiddenFx", "name": "청록 십자참", "icon": "✖️", "type": "focused", "mp": 18, "cdMax": 330, "radius": 155, "color": "#2dd4bf", "desc": "청록 코트자락을 휘날리며 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어져 십자 궤적이 됩니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 3.2, "targets": 1}, {"id": "hidden_hero_2", "fx": "hiddenFx", "name": "길잃은 코트 선풍", "icon": "🌀", "type": "knockback", "mp": 20, "cdMax": 390, "radius": 150, "color": "#2dd4bf", "desc": "청록 코트자락과 함께 한 바퀴 돌며 주변 적을 4번에 나눠 베고 멀리 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "spin", "_total": 3.1, "targets": 99}, {"id": "hidden_hero_3", "fx": "hiddenFx", "name": "주머니 바위 낙하", "icon": "🎒", "type": "aoe", "mp": 22, "cdMax": 450, "radius": 135, "color": "#2dd4bf", "desc": "조약돌 주머니를 통째로 적 머리 위에 떨어뜨려 터뜨리고, 흙 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 3.4, "targets": 99}, {"id": "hidden_hero_4", "fx": "hiddenFx", "name": "영웅 질주참", "icon": "💨", "type": "dash", "mp": 18, "cdMax": 330, "radius": 290, "color": "#2dd4bf", "desc": "그림자처럼 앞으로 뛰어들어 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 20, "_kind": "dashThrust", "_total": 3.15, "targets": 99}, {"id": "hidden_hero_5", "fx": "hiddenFx", "name": "조약돌 소나기", "icon": "🌧️", "type": "aoe", "mp": 24, "cdMax": 510, "radius": 190, "color": "#2dd4bf", "desc": "작은 조약돌들이 비처럼 떨어져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 25, "_kind": "rainField", "_total": 3.3, "targets": 99}, {"id": "hidden_hero_6", "fx": "hiddenFx", "name": "방패 충격파", "icon": "🛡️", "type": "knockback", "mp": 20, "cdMax": 450, "radius": 170, "color": "#2dd4bf", "desc": "수정 방패를 땅에 찍어 충격 파동을 일으켜 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 30, "_kind": "wavePulse", "_total": 3.0, "targets": 99}, {"id": "hidden_hero_7", "fx": "hiddenFx", "name": "튕기는 조약돌", "icon": "⛓️", "type": "focused", "mp": 24, "cdMax": 510, "radius": 350, "color": "#2dd4bf", "desc": "조약돌이 가장 가까운 적부터 최대 5명에게 차례로 튀며 맞힙니다.", "delivery": "chain", "unlockLevel": 35, "_kind": "chainStrike", "_total": 3.35, "targets": 5}, {"id": "hidden_hero_8", "fx": "hiddenFx", "name": "이름 없는 처형", "icon": "🗡️", "type": "execute", "mp": 26, "cdMax": 570, "radius": 330, "color": "#2dd4bf", "desc": "이름을 버린 일격으로 돌진해 적 한 명을 찌릅니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "dashHit", "unlockLevel": 40, "_kind": "dashThrust", "_total": 3.7, "targets": 1, "executeBonus": 1.6}, {"id": "hidden_hero_9", "fx": "hiddenFx", "name": "여행자의 숨결", "icon": "👣", "type": "buff", "mp": 24, "cdMax": 660, "radius": 0, "color": "#2dd4bf", "desc": "여행자의 숨결에 따뜻한 빛이 맺혀 체력을 크게 회복하고 잠시 무적이 됩니다.", "delivery": "self", "unlockLevel": 43, "_kind": "healWave", "_total": 0, "heal": 420, "invincible": 110}, {"id": "hidden_hero_10", "fx": "hiddenFx", "name": "삼십자 검기", "icon": "✚", "type": "focused", "mp": 24, "cdMax": 510, "radius": 350, "color": "#2dd4bf", "desc": "십자 검기 3줄기를 차례로 날려 적 한 명씩 맞힙니다. 대상이 죽으면 남은 검기는 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 46, "_kind": "arcaneBolt", "_total": 3.45, "targets": 3}, {"id": "hidden_hero_11", "fx": "hiddenFx", "name": "거대 조약돌 강림", "icon": "🪨", "type": "aoe", "mp": 30, "cdMax": 660, "radius": 185, "color": "#2dd4bf", "desc": "거대한 조약돌을 떨어뜨려 범위 안 적을 짓누르고, 흙 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 50, "_kind": "dropSingle", "_total": 3.85, "targets": 99}], "무명왕": [{"id": "hidden_king_0", "fx": "hiddenFx", "name": "왕의 명령: 처형석", "icon": "👑", "type": "focused", "mp": 24, "cdMax": 330, "radius": 370, "color": "#c9a227", "desc": "왕의 명령으로 금테 두른 처형석 하나를 던져 적 한 명을 맞춥니다. 대상이 죽으면 다음 적에게 방향을 바꿉니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "singleProjectile", "_total": 4.3, "targets": 1}, {"id": "hidden_king_1", "fx": "hiddenFx", "name": "왕좌 십자참", "icon": "✖️", "type": "focused", "mp": 26, "cdMax": 390, "radius": 170, "color": "#c9a227", "desc": "금빛 왕검으로 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어집니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 4.5, "targets": 1}, {"id": "hidden_king_2", "fx": "hiddenFx", "name": "왕의 망토 선풍", "icon": "🌀", "type": "knockback", "mp": 28, "cdMax": 450, "radius": 175, "color": "#c9a227", "desc": "남색 왕의 망토를 휘날리며 한 바퀴 돌아 주변 적을 4번에 나눠 베고 멀리 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "spin", "_total": 4.4, "targets": 99}, {"id": "hidden_king_3", "fx": "hiddenFx", "name": "깨진 왕관 낙하", "icon": "👑", "type": "aoe", "mp": 30, "cdMax": 510, "radius": 165, "color": "#c9a227", "desc": "깨진 금색 왕관이 적 머리 위에 떨어져 부서지고, 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 4.8, "targets": 99}, {"id": "hidden_king_4", "fx": "hiddenFx", "name": "왕검 돌진참", "icon": "⚔️", "type": "dash", "mp": 26, "cdMax": 390, "radius": 320, "color": "#c9a227", "desc": "금빛 검기를 앞세워 돌진해 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 30, "_kind": "dashThrust", "_total": 4.55, "targets": 99}, {"id": "hidden_king_5", "fx": "hiddenFx", "name": "황금 조약돌 비", "icon": "🌧️", "type": "aoe", "mp": 32, "cdMax": 570, "radius": 220, "color": "#c9a227", "desc": "황금 조약돌이 비처럼 떨어져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 55, "_kind": "rainField", "_total": 4.7, "targets": 99}, {"id": "hidden_king_6", "fx": "hiddenFx", "name": "왕의 포효 파동", "icon": "〰️", "type": "knockback", "mp": 28, "cdMax": 510, "radius": 200, "color": "#c9a227", "desc": "왕관 문양의 금빛 포효 파동이 퍼져 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 80, "_kind": "wavePulse", "_total": 4.25, "targets": 99}, {"id": "hidden_king_7", "fx": "hiddenFx", "name": "왕좌의 연쇄 명령", "icon": "⛓️", "type": "focused", "mp": 32, "cdMax": 570, "radius": 380, "color": "#c9a227", "desc": "금빛 명령 궤적이 가장 가까운 적부터 최대 6명에게 차례로 이어지며 맞힙니다.", "delivery": "chain", "unlockLevel": 105, "_kind": "chainStrike", "_total": 4.9, "targets": 6}, {"id": "hidden_king_8", "fx": "hiddenFx", "name": "처형의 왕검", "icon": "⚔️", "type": "execute", "mp": 34, "cdMax": 630, "radius": 360, "color": "#c9a227", "desc": "왕검을 들고 돌진해 적 한 명을 처형하듯 찌릅니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "dashHit", "unlockLevel": 130, "_kind": "dashThrust", "_total": 5.3, "targets": 1, "executeBonus": 1.9}, {"id": "hidden_king_9", "fx": "hiddenFx", "name": "왕의 가호", "icon": "👑", "type": "buff", "mp": 32, "cdMax": 720, "radius": 0, "color": "#c9a227", "desc": "왕관의 빛이 몸을 감싸 체력을 크게 회복하고 잠시 무적이 됩니다.", "delivery": "self", "unlockLevel": 160, "_kind": "healWave", "_total": 0, "heal": 650, "invincible": 140}, {"id": "hidden_king_10", "fx": "hiddenFx", "name": "왕검 사연 검기", "icon": "⚔️", "type": "focused", "mp": 32, "cdMax": 570, "radius": 380, "color": "#c9a227", "desc": "금빛 검기 4줄기를 차례로 날려 적 한 명씩 맞힙니다. 대상이 죽으면 남은 검기는 다음 적에게 날아갑니다.", "delivery": "projectile", "unlockLevel": 190, "_kind": "arcaneBolt", "_total": 4.95, "targets": 4}, {"id": "hidden_king_11", "fx": "hiddenFx", "name": "대지 왕석 붕괴", "icon": "🪨", "type": "aoe", "mp": 36, "cdMax": 690, "radius": 210, "color": "#c9a227", "desc": "금빛 균열이 간 거대한 왕석을 떨어뜨려 범위 안 적을 짓누르고, 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 220, "_kind": "dropSingle", "_total": 5.15, "targets": 99}, {"id": "hidden_king_12", "fx": "hiddenFx", "name": "그림자 왕좌 암습", "icon": "🌑", "type": "dash", "mp": 34, "cdMax": 630, "radius": 340, "color": "#c9a227", "desc": "적의 등 뒤로 파고들어 교차하는 두 번의 일격을 넣습니다. 첫 타에 대상이 죽으면 다음 적의 등 뒤로 이어집니다.", "delivery": "dash", "unlockLevel": 250, "_kind": "shadowStrike", "_total": 5.0, "targets": 1, "behind": 1}, {"id": "hidden_king_13", "fx": "hiddenFx", "name": "왕좌 소용돌이", "icon": "🌀", "type": "aoe", "mp": 36, "cdMax": 750, "radius": 225, "color": "#c9a227", "desc": "남색 왕좌 소용돌이가 일어나 범위 안 적을 6번에 나눠 휘감아 때립니다.", "delivery": "around", "unlockLevel": 270, "_kind": "vortexField", "_total": 5.1, "targets": 99}, {"id": "hidden_king_14", "fx": "hiddenFx", "name": "무명왕 강림", "icon": "👑", "type": "aoe", "mp": 42, "cdMax": 870, "radius": 260, "color": "#c9a227", "desc": "왕관과 빛기둥이 강림하며 금빛 돌이 쏟아져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 281, "_kind": "rainField", "_total": 5.5, "targets": 99}], "무명신": [{"id": "hidden_god_0", "fx": "hiddenFx", "name": "신석 일격", "icon": "✨", "type": "focused", "mp": 34, "cdMax": 390, "radius": 420, "color": "#f5d76e", "desc": "빛나는 신석 하나를 던져 적 한 명을 맞춥니다. 대상이 죽으면 다음 적에게 방향을 바꿉니다.", "delivery": "projectile", "unlockLevel": 1, "_kind": "singleProjectile", "_total": 6.0, "targets": 1}, {"id": "hidden_god_1", "fx": "hiddenFx", "name": "창세 십자참", "icon": "✖️", "type": "focused", "mp": 36, "cdMax": 450, "radius": 200, "color": "#f5d76e", "desc": "흰빛 신검으로 전방을 세로로 베고, 약 1.5초 안에 다시 누르면 가로로 베는 2타로 이어집니다.", "delivery": "melee", "unlockLevel": 5, "_kind": "chainSlash", "_total": 6.3, "targets": 1}, {"id": "hidden_god_2", "fx": "hiddenFx", "name": "날개 선풍무", "icon": "🌀", "type": "knockback", "mp": 40, "cdMax": 570, "radius": 220, "color": "#f5d76e", "desc": "흰 날개를 펼치고 두 바퀴 회전하며 주변 적을 6번에 나눠 베고 멀리 밀쳐냅니다.", "delivery": "around", "unlockLevel": 10, "_kind": "bladeDance", "_total": 6.5, "targets": 99}, {"id": "hidden_god_3", "fx": "hiddenFx", "name": "후광 붕괴", "icon": "⭕", "type": "aoe", "mp": 42, "cdMax": 630, "radius": 205, "color": "#f5d76e", "desc": "깨진 금색 후광이 적 머리 위에 떨어져 부서지고, 빛 파편이 한 번 더 튑니다.", "delivery": "drop", "unlockLevel": 15, "_kind": "dropSingle", "_total": 6.8, "targets": 99}, {"id": "hidden_god_4", "fx": "hiddenFx", "name": "신의 질주", "icon": "💨", "type": "dash", "mp": 36, "cdMax": 450, "radius": 380, "color": "#f5d76e", "desc": "흰빛 검기를 앞세워 질주해 적들을 관통하며 베고, 뒤쪽을 한 번 더 베어냅니다.", "delivery": "dash", "unlockLevel": 60, "_kind": "dashThrust", "_total": 6.25, "targets": 99}, {"id": "hidden_god_5", "fx": "hiddenFx", "name": "신석 성우", "icon": "🌧️", "type": "aoe", "mp": 46, "cdMax": 690, "radius": 280, "color": "#f5d76e", "desc": "빛나는 신석이 성우처럼 쏟아져 범위 안 적을 4번에 나눠 때립니다.", "delivery": "rain", "unlockLevel": 120, "_kind": "rainField", "_total": 6.9, "targets": 99}, {"id": "hidden_god_6", "fx": "hiddenFx", "name": "창세의 파동", "icon": "〰️", "type": "knockback", "mp": 42, "cdMax": 630, "radius": 260, "color": "#f5d76e", "desc": "흰빛 파동이 금빛 테두리를 두르고 퍼져 주변 적을 2번 밀쳐냅니다.", "delivery": "around", "unlockLevel": 190, "_kind": "holyPulse", "_total": 6.6, "targets": 99}, {"id": "hidden_god_7", "fx": "hiddenFx", "name": "신석 연쇄 심판", "icon": "⛓️", "type": "focused", "mp": 46, "cdMax": 690, "radius": 430, "color": "#f5d76e", "desc": "빛줄기가 가장 가까운 적부터 최대 7명에게 차례로 이어지며 신석이 맞힙니다.", "delivery": "chain", "unlockLevel": 260, "_kind": "chainStrike", "_total": 7.0, "targets": 7}, {"id": "hidden_god_8", "fx": "hiddenFx", "name": "이름 없는 최종 심판", "icon": "⚖️", "type": "execute", "mp": 50, "cdMax": 810, "radius": 400, "color": "#f5d76e", "desc": "하늘에서 빛의 대검이 적 한 명에게 떨어져 심판하고, 빛 파편이 한 번 더 튑니다. 체력이 낮은 적에게 피해가 크게 늘어납니다.", "delivery": "drop", "unlockLevel": 320, "_kind": "dropSingle", "_total": 7.6, "targets": 1, "executeBonus": 2.2}, {"id": "hidden_god_9", "fx": "hiddenFx", "name": "무명신 강림", "icon": "✨", "type": "aoe", "mp": 56, "cdMax": 930, "radius": 310, "color": "#f5d76e", "desc": "후광과 빛기둥이 강림하고 떠다니는 신석이 소용돌이쳐 범위 안 적을 6번에 나눠 때립니다.", "delivery": "around", "unlockLevel": 361, "_kind": "vortexField", "_total": 8.0, "targets": 99}]};
+var HJ_FX_SRC=__TW_ASSETS[265];
+var HJ_ICON_SRC=__TW_ASSETS[266];
 var hjFxImg=new Image(); hjFxImg.src=HJ_FX_SRC;
 var hjIconImg=new Image(); hjIconImg.src=HJ_ICON_SRC;
 var hjRow=422;
@@ -24929,10 +24984,14 @@ HJ_JOBS.forEach(function(job){
   list.forEach(function(sk,i){
     sk.job=job; sk.level=1; sk.cd=0;
     if(i<4)sk.freeStart=1;
-    SKILL_DESIGN[sk.id]=[sk._kind,6,12,10,hjRow];
+    var HJ_TIMING={multiShot:[9,5,15],chainSlash:[10,4,18],spin:[12,2,20],dropSingle:[16,8,18],dashThrust:[10,4,16],rainField:[16,14,18],wavePulse:[12,4,18],chainStrike:[12,10,18],healWave:[10,3,16],arcaneBolt:[10,3,16],singleProjectile:[10,3,16],shadowStrike:[8,6,16],vortexField:[14,30,20],bladeDance:[7,18,16],holyPulse:[13,5,18]};
+    var _ht=HJ_TIMING[sk._kind]||[10,4,16];
+    SKILL_DESIGN[sk.id]=[sk._kind,_ht[0],_ht[1],_ht[2],hjRow];
     try{SKILL_TIER_BY_ID[sk.id]=HJ_TIER[job]}catch(e){}
     try{SKILL_DEF_BY_ID[sk.id]=sk}catch(e){}
     try{SKILL_FX_JOB_BY_ID[sk.id]=job}catch(e){}
+    try{SKILL_FAMILY_OF_JOB[job]="warrior"}catch(e){}
+    try{HAND_AUDIT_V1[job]=["SSSSSS","SSSSSS","SSSSSS"]}catch(e){}
     hjRow++;
   });
 });
@@ -24951,24 +25010,23 @@ HJ_JOBS.forEach(function(job){
 /* 패시브 2개 + 특성 1개 (기존 JOB_GROWTH_THEME 공식과 같은 형태) */
 try{
   var HJ_GROWTH={
-    "무명 영웅":{theme:"이름 없는 여행",stats:["atkPct","crit"],trait:["무명의 발걸음","공격 속도가 15% 빠르고, 던전에서 주는 피해가 10%, 던전 보스에게 주는 피해가 15% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]},
-    "무명왕":{theme:"이름 없는 왕좌",stats:["atkPct","bossDmg"],trait:["무명왕의 위엄","공격 속도가 15% 빠르고, 던전에서 주는 피해가 18%, 던전 보스에게 주는 피해가 25% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]},
-    "무명신":{theme:"이름 없는 창세",stats:["atkPct","critDmg"],trait:["무명신의 권능","공격 속도가 15% 빠르고, 던전에서 주는 피해가 28%, 던전 보스에게 주는 피해가 40% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]}
+    "무명 영웅":{theme:"이름 없는 여행",icon:"🪨",passives:[["atkPct",14],["crit",7]],trait:["atkPct",12,"무명의 발걸음","공격력 +12%. 공격 속도가 15% 빠르고, 던전에서 주는 피해가 10%, 던전 보스에게 주는 피해가 15% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]},
+    "무명왕":{theme:"이름 없는 왕좌",icon:"👑",passives:[["atkPct",26],["bossDmg",30]],trait:["atkPct",20,"무명왕의 위엄","공격력 +20%. 공격 속도가 15% 빠르고, 던전에서 주는 피해가 18%, 던전 보스에게 주는 피해가 25% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]},
+    "무명신":{theme:"이름 없는 창세",icon:"✨",passives:[["atkPct",42],["critDmg",70]],trait:["atkPct",32,"무명신의 권능","공격력 +32%. 공격 속도가 15% 빠르고, 던전에서 주는 피해가 28%, 던전 보스에게 주는 피해가 40% 늘어요. 근접·원거리 무기를 모두 쓸 수 있어요."]}
   };
   var HJ_STAT_LABEL={atkPct:"공격력",crit:"치명타",bossDmg:"보스 피해",critDmg:"치명타 피해"};
-  var HJ_STAT_PER={atkPct:1.2,crit:0.6,bossDmg:1.5,critDmg:2};
   HJ_JOBS.forEach(function(job){
     var g=HJ_GROWTH[job],tier=HJ_TIER[job];
-    JOB_PASSIVES[job]=g.stats.map(function(st,i){
-      var per=Math.round(HJ_STAT_PER[st]*(0.7+tier*0.45)*10)/10;
-      return {id:"passive_"+job+"_"+i,name:g.theme+" "+(i===0?"수련":"각성"),stat:st,per:per,
+    JOB_PASSIVES[job]=g.passives.map(function(pr,i){
+      return {id:"passive_"+job+"_"+i,job:job,tier:tier,passive:true,icon:g.icon,name:g.theme+" "+(i===0?"수련":"각성"),stat:pr[0],value:pr[1],
         unlockLevel:i===0?1:(tier===1?25:tier===2?120:160),
-        desc:HJ_STAT_LABEL[st]+" +"+per+"% (스킬 포인트로 최대 Lv.10까지 강화)"};
+        desc:"패시브 · "+HJ_STAT_LABEL[pr[0]]+" +"+pr[1]+"% (항상 적용, 스킬 포인트로 최대 Lv.10까지 강화)"};
     });
-    JOB_TRAITS[job]={id:"trait_"+job,name:g.trait[0],desc:g.trait[1]};
+    JOB_TRAITS[job]={id:"trait_"+job,job:job,tier:tier,icon:g.icon,stat:g.trait[0],value:g.trait[1],name:g.trait[2],desc:g.trait[3]};
   });
 }catch(e){}
 
+try{SKILL_POLISH_FAMILIES.hidden={jobs:new Set(HJ_JOBS),label:"히든 — 이름 없는 길",accent:"청록 복면·금색 왕관·금빛 후광",voice:"이름을 버린 자의 일격",startupMul:0.95,recoveryMul:0.85,finisher:1.3,knockMul:1.2,pitchMul:0.95,effectScale:1.08,hitStopBonus:1} /*HIDDEN_POLISH_NUM_V1 숫자 없으면 피니셔 피해 NaN->몬스터 안 죽음*/;HJ_JOBS.forEach(function(j){SKILL_FAMILY_OF_JOB[j]="hidden"})}catch(e){}
 /* 차수 판정 보정 */
 try{
   var _hjTierOf=jobTierOfName;
@@ -24986,7 +25044,7 @@ try{
       var fr=Math.max(0,Math.min(23,frame===undefined?12:frame));
       fr=Math.min(7,Math.floor(fr*8/24));
       var cw=im.naturalWidth/8,ch=im.naturalHeight/37;
-      var w=s*3.5205*1.12*0.62*(aspectX||1),h=w*(ch/cw)*(aspectY||1);
+      var w=s*3.5205*1.12*(aspectX||1),h=w*(ch/cw)*(aspectY||1);
       ctx.save();ctx.translate(x,y);if(angle)ctx.rotate(angle);if(flipY)ctx.scale(1,-1);
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       ctx.drawImage(im,fr*cw,row*ch,cw,ch,-w/2,-h/2,w,h);
@@ -25032,7 +25090,7 @@ try{
       if(hjIsHidden(job)){
         if(hjRangedWeapon())st.autoRange=230;
         var tier=HJ_TIER[job];
-        st.dungeonDmg=(st.dungeonDmg||0)+[0,10,18,28][tier];
+        st.atk=Math.round((st.atk||0)*[1,1.12,1.30,1.55][tier]);st.def=Math.round((st.def||0)*[1,1.06,1.15,1.28][tier]);st.critDmg=(st.critDmg||0)+[0,10,25,50][tier];st.dungeonDmg=(st.dungeonDmg||0)+[0,10,18,28][tier];
         st.dungeonBossDmg=(st.dungeonBossDmg||0)+[0,15,25,40][tier];
       }
     }catch(e){}
@@ -25186,7 +25244,7 @@ try{
 
 
 /* --- NPC 일러스트: 참고 이미지풍 큰 캐릭터 일러스트 (92명 전부 서로 다름, 10x10 아틀라스) --- */
-var NPC_ILLUST_IMG=new Image();NPC_ILLUST_IMG.src=__TW_ASSETS[258];
+var NPC_ILLUST_IMG=new Image();NPC_ILLUST_IMG.src=__TW_ASSETS[267];
 function hjNpcPortraitCanvas(cell,w,h){
   w=w||156;h=h||208;
   var c=document.createElement("canvas");
@@ -25520,17 +25578,27 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version: "2026-12-29-2",
+    version: "2026-12-29-12",
     date: "2026년 12월 29일",
     items: [
+      ["🦋 무명 영웅 새 외형·🔇 음소거 분리", "무명 영웅이 노비스와 확실히 다른 청록 포니테일·검은 갑옷 모습으로 바뀌고, 다리를 들고 걷던 모션을 고쳤어요. 음소거가 배경음·효과음 따로 나뉘고, 음소거해도 이상한 소리가 나던 것을 고쳤어요."],
+       ["👑 무명왕 크기·🔇 음소거", "무명왕 크기를 다른 캐릭터와 맞췄어요. 설정에 음소거 버튼이 생겼어요."],
+      ["🌑 무명 영웅·무명왕 새 외형", "무명 영웅이 복면 도적 모습에서 얼굴 드러낸 기사 영웅으로, 무명왕이 수염 없는 젊고 멋진 왕으로 바뀌었어요. 걷고 뛸 때 다리도 또렷하게 움직여요."],
+      ["✨ 히든 스킬 이펙트", "돌 3개 던지는 스킬은 돌이 3개만 나가요. 연쇄·검기·십자참·파동·처형까지 설명에 적힌 개수와 횟수대로 고쳤어요."],
+      ["⬇ 창 닫기", "스크롤을 밑으로 내려놨어도 창 위쪽을 잡고 내리면 닫혀요."],
+      ["🌟 스킬 레벨", "스킬은 최대 Lv.10까지만 강화돼요. 그 위로 찍었던 포인트는 돌려드려요."],
+      ["💀 스킬 처치 버그", "히든 스킬 마지막 타격 피해가 잘못 계산돼 몬스터가 안 죽던 버그를 고쳤어요."],
+      ["👹 몬스터 체력", "몬스터가 너무 안 죽어서 체력을 낮추고 기본 공격력을 올렸어요. 이제 초반 몬스터도 금방 잡혀요."],
+      ["🛠 개발자모드", "채팅에 /123 을 치면 개발자모드 비밀번호 창이 떠요. 개발자 도구 🧰에 스킬 전부 해금 버튼이 생겼어요."],
+      ["🎒 아이템 설명 팝업", "가방에서 아이템을 누르면 설명이 팝업창으로 바로 떠요. 밑으로 내려서 볼 필요 없어요. 장비칸을 눌러도 착용 장비 설명과 비교가 팝업으로 떠요."],
       ["🖼️ NPC 일러스트", "대화창 일러스트가 전신이 아니라 상반신이 크게 보이게 바뀌고, 배경에 금빛 톱니 장식이 들어갔어요."],
       ["💬 NPC와 대화", "NPC 대화창에 직접 써서 대화할 수 있어요. 질문에 맞게 대답하고, 호감도가 오르면 특별한 아이템과 퀘스트를 줘요."],
-      ["🌑 히든 전직", "노비스만 될 수 있는 히든 직업이 생겼어요. 조건은 게임 안에서 찾아보세요."],
-      ["🏰 던전", "스테이지마다 테마가 바뀌고, 보물상자를 열 수 있고, 함정은 숨겨져 있어요. 던전은 한 번만 들어갈 수 있고 죽으면 다시 못 들어가요. 던전 전용 장비·재료·칭호·펫이 나와요."],
-      ["🐾 펫", "등급이 나뉘고, 골드로 살 수 있는 건 동물 5마리, 나머지는 던전에서 나와요. 공격펫은 때리고, 방어펫은 막아주고, 버프펫은 버프를 걸어줘요. 펫과 펫 알이 가방 펫 카테고리에 아이템처럼 들어가요. 알은 가방에서 부화해요."],
+      ["🌑 히든 전직", "히든 직업 외형이 새로 바뀌었어요. 무명 영웅은 검은 복면과 청록 망토, 무명왕은 금색 왕관과 남색 망토, 무명신은 후광과 흰 날개예요. 캐릭터와 무기가 따로 분리돼 함께 그려지고, 달리는 모션으로 뛰어요. 스킬이 차수마다 다르게 바뀌고 2차·3차로 갈수록 훨씬 강해져요. 성장창에 영어(undefined)가 뜨던 것도 고쳤어요."],
+      ["🏰 던전", "스테이지마다 테마가 바뀌고, 보물상자를 열 수 있고, 함정은 숨겨져 있어요. 던전은 한 번만 들어갈 수 있고 죽으면 다시 못 들어가요. 던전 전용 장비·재료·칭호·펫이 나와요. 던전 보스의 펫 알과 칭호 두루마리 드랍률이 1%로 바뀌었어요."],
+      ["🐾 펫", "등급이 나뉘고, 기본 펫 동물 5마리는 잡화점 로미가 팔고, 나머지는 던전에서 나와요. 메뉴 펫 항목은 없어졌어요. 공격펫은 때리고, 방어펫은 막아주고, 버프펫은 버프를 걸어줘요. 펫과 펫 알이 가방 펫 카테고리에 아이템처럼 들어가요. 알은 가방에서 부화해요."],
       ["🔒 아이템 잠금", "가방에서 아이템을 잠그면 판매·교환·버리기에서 막혀요."],
       ["⚡ 공격 속도", "근접 기본공격은 빨라지고 원거리는 느려졌어요. 아이템에도 공격 속도 옵션이 붙어요."],
-      ["🗺️ 맵", "마을 밖 직선 길이 사라지고, 모든 맵 경계가 자연스럽게 이어져요. 농장 텃밭은 흙, 길은 풀이에요."]
+      ["🗺️ 맵", "마을 밖 직선 길이 사라지고, 모든 맵 경계가 자연스럽게 이어져요. 마을 성벽 모서리 네 군데가 겹치지 않게 탑으로 자연스럽게 이어지고, 세로 성벽이 탑을 벗어나지 않아요. 분열한 몬스터의 자식이 죽은 뒤 계속 되살아나던 것도 고쳤어요. 던전 보스방이 넓어져 보스 스킬을 피할 공간이 생겼어요. 농장 텃밭은 흙, 길은 풀이에요."]
     ]
   };
   var KEY = "the_world_update_seen";
@@ -25593,6 +25661,50 @@ try{
       } catch(e){}
     }, 500);
   }
+})();
+</script>
+
+
+<script>
+/* PET_SHOP_V1: 메뉴에서 펫 항목 제거, 잡화점 로미가 기본 펫 5마리 판매.
+   펫 가방 카테고리는 유지. 먹이 주기도 잡화점에서 가능하게 옮김. */
+(function(){
+  try{
+    var mb=document.querySelector('.tool-popover-item[data-tab="pet"]');
+    if(mb) mb.remove();
+    var _shop=renderShopBody;
+    renderShopBody=function(){
+      var html=_shop();
+      try{
+        var gold=PET_DEFS.filter(function(d){return d.source==="gold";});
+        var sec='<div class="ref-sec">🐾 기본 펫</div>'
+          +'<div class="ref-sub">기본 펫 5마리는 여기서 입양해요. 고급부터 신화까지 25마리는 던전 펫 알에서만 나와요. 입양한 펫은 가방 🐾 펫 카테고리에서 동행할 수 있어요.</div>';
+        if(game.pet&&game.pet.id){
+          var cur=petDef(game.pet.id);
+          if(cur){
+            sec+='<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:#fef3c7">'+petIconHtml(cur,42)+'</div>'
+              +'<div><div class="ref-name"><span style="color:'+cur.gradeColor+'">['+cur.gradeLabel+']</span> '+cur.name+' Lv.'+game.pet.level+' (동행 중)</div>'
+              +'<div class="ref-desc">'+cur.roleLabel+' · 경험치 '+(game.pet.exp||0)+'/100</div></div></div>'
+              +'<div class="ref-btns"><button class="inc-btn" onclick="feedPet()" '+(game.pet.level>=30?'disabled':'')+'>🍖 먹이 주기 ('+formatKoreanNum(petFeedCost(game.pet.level))+'G)</button></div></div>';
+          }
+        }
+        sec+=gold.map(function(d){
+          var owned=game.pets&&game.pets[d.id];
+          var active=game.pet&&game.pet.id===d.id;
+          var btn=active?'<button class="inc-btn" disabled>동행 중</button>'
+            :owned?'<button class="inc-btn" onclick="adoptPet(\''+d.id+'\')">동행하기</button>'
+            :'<button class="inc-btn" onclick="adoptPet(\''+d.id+'\')">입양 '+formatKoreanNum(petPriceOf(d))+'G</button>';
+          return '<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:#fef3c7">'+petIconHtml(d,42)+'</div>'
+            +'<div><div class="ref-name"><span style="color:'+d.gradeColor+'">['+d.gradeLabel+']</span> '+d.name+(owned?' Lv.'+owned.level:'')+'</div>'
+            +'<div class="ref-desc">'+d.roleLabel+' · '+petRoleActionText(d)+' · '+d.buffs.map(function(b){return PET_BUFF_LABEL[b[0]]+' 레벨당 +'+b[1]+'%';}).join(' · ')+'</div></div></div>'
+            +'<div class="ref-btns">'+btn+'</div></div>';
+        }).join("");
+        var marker='<div class="ref-sec">🌱 씨앗</div>';
+        html = html.indexOf(marker)>=0 ? html.replace(marker, sec+marker) : html+sec;
+      }catch(e){}
+      return html;
+    };
+  }catch(e){}
 })();
 </script>
 
