@@ -1222,7 +1222,7 @@ window.__pixiReady = (async function () {
 <script>
 // __TW_PACK_GUARD_V1
 (function(){
-var lens=[351079,5375199,140443,153479,183615,162003,136407,236735,209915,180551,215483,174375,178299,141103,114143,245859,154087,170591,164547,142839,191555,164419,184035,190007,177375,199611,196423,200615,143087,161219,138147,142031,212019,239983,139727,173291,361583,184611,163975,180827,172831,174519,171603,247959,211879,191511,222191,173655,193235,175375,164539,277407,163971,187799,211907,194463,192679,179439,197975,193715,198031,193947,199055,193879,180059,187759,171351,180831,195175,282703,153239,177531,200799,202763,119,119,1752915,118267,4855,132643,146023,159191,163795,141463,268863,194431,164723,209007,196511,173599,154315,125887,301103,136047,179935,159511,161199,154423,158575,173319,180823,192267,207943,175111,174887,147267,168527,139351,173479,196527,316695,128463,176087,251603,203959,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,262623,277159,7526090,3816846,4276510,4279766,531094,4755026,47930,114,1165546,429014,165159,72323,6255,31023,240610,2099975,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,5895,7399,9163,9103,8687,8935,8123,6063,7415,9115,9151,8739,9015,7471,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,2599411,44407,141471,148615,145599,152883,152731,128159,268483,356959,47274,158006,168443,107251,131359,208455,130555,140435,239447,143767,169307,640734,80042,2056543];
+var lens=[351079,5375199,140443,153479,183615,162003,136407,236735,209915,180551,215483,174375,178299,141103,114143,245859,154087,170591,164547,142839,191555,164419,184035,190007,177375,199611,196423,200615,143087,161219,138147,142031,212019,239983,139727,173291,361583,184611,163975,180827,172831,174519,171603,247959,211879,191511,222191,173655,193235,175375,164539,277407,163971,187799,211907,194463,192679,179439,197975,193715,198031,193947,199055,193879,180059,187759,171351,180831,195175,282703,153239,177531,200799,202763,119,119,1752915,118267,4855,132643,146023,159191,163795,141463,268863,194431,164723,209007,196511,173599,154315,125887,301103,136047,179935,159511,161199,154423,158575,173319,180823,192267,207943,175111,174887,147267,168527,139351,173479,196527,316695,128463,176087,251603,203959,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,262623,277159,7526090,3816846,4276510,4279766,531094,4755026,47930,114,1165546,429014,165159,72323,6255,31023,240610,2099975,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,5895,7399,9163,9103,8687,8935,8123,6063,7415,9115,9151,8739,9015,7471,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,1924311,44407,141471,148615,145599,152883,152731,128159,268483,356959,47274,158006,168443,107251,131359,208455,130555,140435,239447,143767,169307,640734,80042,927431];
 var loaded=window.__TW_PACKS_LOADED||{};
 var missing=[];
 for(var p=1;p<=6;p++) if(!loaded[p]) missing.push("pack"+p+".js");
@@ -16072,7 +16072,14 @@ function useBagItem(idx) {
         item.count--;
         if (item.count <= 0) game.bag.splice(idx, 1);
     } else if (item.type === 'seed') { addText(p.x, p.y - 62, '🌱 농장 텃밭을 눌러 심어주세요', '#4ade80');
-    } else if(item.type==="title"){if(item.titleId){game.title=item.titleId;addText(p.x,p.y-62,"칭호 장착: "+item.name,"#f59e0b");playSound("coin");saveGame(false)}}else if(item.type==="equip") {
+    } else if(item.type==="title"){if(item.titleId){game.title=item.titleId;addText(p.x,p.y-62,"칭호 장착: "+item.name,"#f59e0b");playSound("coin");saveGame(false)}}else if(item.type==="pet"){ /*PET_BAG_V1*/
+        if(game.pets && game.pets[item.petId]) adoptPet(item.petId);
+    }else if(item.type==="petEgg"){ /*PET_BAG_V1*/
+        const pd=petDef(item.petId);
+        game.bag.splice(idx,1);
+        if(pd && typeof grantDungeonPet==='function') grantDungeonPet(pd);
+        syncPetsToBag(); saveGame(false);
+    }else if(item.type==="equip") {
         let slot = item.slot;
         if (slot === 'ring') slot = ['ring1', 'ring2', 'ring3'].find(k => !game.equipment[k] || !game.equipment[k].id) || 'ring1';
         const prev = game.equipment[slot];
@@ -16105,7 +16112,7 @@ function unequipSlot(slotKey) {
 
 function sellBagItem(idx) {
     const item = game.bag[idx];
-    if (!item) return;if(item.type==="title"){addText(game.player.x,game.player.y-62,"칭호는 판매할 수 없어요","#f87171");return;}
+    if (!item) return;if(item.type==="title"||item.type==="pet"){addText(game.player.x,game.player.y-62,(item.type==="pet"?"펫":"칭호")+"은(는) 판매할 수 없어요","#f87171");return;} /*PET_BAG_V1*/
     game.gold += (item.price || 25) * (item.count || 1);
     game.bag.splice(idx, 1);
     playSound('coin'); renderModal();
@@ -16329,8 +16336,19 @@ function bagCompareBadge(it) {
     return '<span class="inv-cmp-badge eq">=</span>';
 }
 
+function syncPetsToBag(){ /*PET_BAG_V1 보유 펫을 가방 펫 카테고리 아이템으로 동기화*/
+    if(!game.bag)game.bag=[]; if(!game.pets)game.pets={};
+    game.bag=game.bag.filter(it=>!(it&&it.type==='pet'&&!game.pets[it.petId]));
+    PET_DEFS.forEach(def=>{
+        const owned=game.pets[def.id]; if(!owned)return;
+        let it=game.bag.find(x=>x&&x.type==='pet'&&x.petId===def.id);
+        if(!it){it={id:'pet_'+def.id,type:'pet',category:'pet',petId:def.id,count:1,price:0};game.bag.push(it);}
+        it.name=def.name; it.rarity=(typeof petGradeInfo==='function'?petGradeInfo(def).rarity:'common');
+        it.count=1; it.price=0; it.iconIdx=PET_DEFS.indexOf(def);
+    });
+}
 function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)); // POTION_SAME_FIX_V1
-    syncTitlesToBag();
+    syncTitlesToBag(); syncPetsToBag();
     [...Object.values(game.equipment||{}), ...(game.bag||[])].forEach(it => { fixWeaponBonus(it); if (it && it.specials) { const tier = LOOT_RARITY_TABLE.findIndex(r => r.rarity === it.rarity); if (tier > 0) it.specials = rollItemSpecials((it.name || '').replace(/ \[(?:ST\.|T)\d+\]$/, ''), tier, it.slot); if (!it.bonus && it.type === 'equip') it.bonus = rollBonusStats(Math.max(0, tier), Math.pow(2, (it.stage || 1) - 1)); } });
     const p = game.player;
     const eq = game.equipment;
@@ -16388,12 +16406,13 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         if (it.type === 'material') return 'material';
         if (it.type === 'skin' || it.type === 'costume' || it.type === 'appearance') return 'material';
         if (it.type === 'title') return 'title';
+        if (it.type === 'pet' || it.type === 'petEgg') return 'pet'; /*PET_BAG_V1*/
         return 'material';
     };
     const categoryDefs = [
         { k: 'equip', label: '⚔ 장비' }, { k: 'consumable', label: '🧪 소모' },
         { k: 'material', label: '🪨 재료' },
-        { k: 'title', label: '🏅 칭호' }
+        { k: 'title', label: '🏅 칭호' }, { k: 'pet', label: '🐾 펫' } /*PET_BAG_V1*/
     ];
     const filter = categoryDefs.some(c => c.k === game.invFilter) ? game.invFilter : 'equip';
     const chips = categoryDefs.map(c => ({
@@ -16413,6 +16432,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         if (bagCategory(it) === 'material') return itemIconByName(it, 38);
         if (bagCategory(it) === 'appearance') return '👗';
         if (bagCategory(it) === 'title') return '🏅';
+        if (bagCategory(it) === 'pet') { const pd = petDef(it.petId); return pd ? petIconHtml(pd, 38) : '🐾'; } /*PET_BAG_V1*/
         return itemIconByName(it, 38);
     };
     const selected = filtered.find(({ idx }) => idx === game.bagSelectedIdx) || filtered[0] || null;
@@ -16433,7 +16453,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
         const dAtk = (it.atk || 0) - (cur.atk || 0);
         const dDef = (it.def || 0) - (cur.def || 0);
         const dHp = (it.hp || 0) - (cur.hp || 0);
-        const catLabel = { equip: '장비', consumable: '소모품', material: '재료', appearance: '외형', title: '칭호' }[bagCategory(it)];
+        const catLabel = { equip: '장비', consumable: '소모품', material: '재료', appearance: '외형', title: '칭호', pet: '펫' }[bagCategory(it)]; /*PET_BAG_V1*/
         const slotLabel = { weapon: '무기', helm: '투구', armor: '갑옷', gloves: '장갑', boots: '부츠', necklace: '목걸이', ring: '반지', bracelet: '팔찌' }[it.slot] || '';
         const descLines = [];
         if (it.type === 'equip') {
@@ -16447,12 +16467,20 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             descLines.push('퀘스트와 교환에 쓰이는 재료예요.');
         } else if (bagCategory(it) === 'title') {
             descLines.push('이름 위에 표시되는 칭호예요.');
+        } else if (bagCategory(it) === 'pet') { /*PET_BAG_V1*/
+            const pd = petDef(it.petId);
+            if (pd) {
+                const owned = (game.pets && game.pets[pd.id]) || null;
+                descLines.push(`[${pd.gradeLabel}] ${pd.roleLabel} · ${typeof petRoleActionText==='function' ? petRoleActionText(pd) : ''}`);
+                descLines.push(pd.buffs.map(([k,v]) => `${PET_BUFF_LABEL[k]} 레벨당 +${v}%`).join(' · '));
+                descLines.push(it.type === 'petEgg' ? '부화하면 펫이 돼요. 이미 있는 펫이면 경험치와 골드로 바뀌어요.' : `Lv.${owned ? owned.level : 1} · 경험치 ${owned ? (owned.exp||0) : 0}/100${game.pet && game.pet.id === pd.id ? ' · 동행 중' : ''}`);
+            }
         }
         if(it.type==="equip"){const _bk={str:"힘",dex:"민첩",int:"지력",vit:"체력"};const _bd=Object.keys(_bk).map(k=>{const d=((it.bonus&&it.bonus[k])||0)-((cur.bonus&&cur.bonus[k])||0);return d?_bk[k]+" "+(d>0?"▲"+formatKoreanNum(d):"▼"+formatKoreanNum(Math.abs(d))):null}).filter(Boolean);if(_bd.length)descLines.push("보너스 스탯 비교: "+_bd.join(" · "))}if(bonusStatLabel(it))descLines.push(`<span style="color:#2563eb;font-weight:900">${bonusStatLabel(it)}</span>`);
         if (setLineHtml(it)) descLines.push(setLineHtml(it));
         (it.specials || []).forEach(sp => { const _sl = specialLabel(sp); if (_sl) descLines.push(`<span style="color:#b56812;font-weight:800">${_sl}</span>`); });
-        descLines.push(it.type==="title"?`수량 ${formatKoreanNum(it.count||1)}개 · 판매 불가`:`수량 ${formatKoreanNum(it.count||1)}개 · 판매가 ${formatKoreanNum((it.price||25)*(it.count||1))}g`);
-        const actionLabel = it.type === 'equip' ? '착용' : (bagCategory(it) === 'consumable' ? '사용' : (bagCategory(it) === 'appearance' ? '적용' : (bagCategory(it) === 'title' ? '장착' : '확인')));
+        descLines.push((it.type==="title"||it.type==="pet")?`수량 ${formatKoreanNum(it.count||1)}개 · 판매 불가`:`수량 ${formatKoreanNum(it.count||1)}개 · 판매가 ${formatKoreanNum((it.price||25)*(it.count||1))}g`); /*PET_BAG_V1*/
+        const actionLabel = it.type === 'equip' ? '착용' : it.type === 'petEgg' ? '부화하기' : it.type === 'pet' ? (game.pet && game.pet.id === it.petId ? '동행 중' : '동행하기') : (bagCategory(it) === 'consumable' ? '사용' : (bagCategory(it) === 'appearance' ? '적용' : (bagCategory(it) === 'title' ? '장착' : '확인'))); /*PET_BAG_V1*/
         detailHtml = `<div class="inv-detail">
             <div class="inv-detail-head">
                 <div class="inv-detail-icon">${itemIcon(it)}</div>
@@ -16464,7 +16492,7 @@ function renderEquipBagBody(mode) { game.bag.forEach(it => refreshPotionHeal(it)
             ${descLines.map(line => `<div class="eq-sub" style="margin-top:7px;font-size:12.5px">${line}</div>`).join('')}
             <div class="eq-actions" style="margin-top:10px">
                 <button class="eq-btn primary" onclick="useBagItem(${idx})">${actionLabel}</button>
-                <button class="eq-btn ghost" onclick="toggleItemLock(${idx})">${it.locked?'🔓 잠금 해제':'🔒 잠금'}</button>${it.type==="title"?"":it.locked?`<button class="eq-btn ghost" disabled>🔒 잠겨서 못 팔아요</button>`:`<button class="eq-btn ghost" onclick="sellBagItem(${idx})">${formatKoreanNum((it.price||25)*(it.count||1))}g에 팔기</button>`}${it.type==="title"?"":`<button class="eq-btn ghost" onclick="discardBagItem(${idx})" ${it.locked?'disabled':''}>버리기</button>`}
+                <button class="eq-btn ghost" onclick="toggleItemLock(${idx})">${it.locked?'🔓 잠금 해제':'🔒 잠금'}</button>${(it.type==="title"||it.type==="pet")?"":it.locked?`<button class="eq-btn ghost" disabled>🔒 잠겨서 못 팔아요</button>`:`<button class="eq-btn ghost" onclick="sellBagItem(${idx})">${formatKoreanNum((it.price||25)*(it.count||1))}g에 팔기</button>`}${(it.type==="title"||it.type==="pet")?"":`<button class="eq-btn ghost" onclick="discardBagItem(${idx})" ${it.locked?'disabled':''}>버리기</button>`}
             </div>
         </div>`;
     }
@@ -17381,7 +17409,7 @@ game.trade = null;        // {tradeId,partnerId,partnerName,phase,myItems,myGold
 game.tradeInvite = null;  // {fromId,fromName}
 const TRADE_MAX_ITEMS = 8;
 function tradeTradable(it) {
-    return !!it && ['equip', 'potion', 'material', 'crop', 'ticket', 'consumable'].includes(it.type) && (it.count || 1) > 0;
+    return !!it && ['equip', 'potion', 'material', 'crop', 'ticket', 'consumable', 'petEgg'].includes(it.type) && (it.count || 1) > 0; /*PET_BAG_V1 펫 알은 교환 가능, 보유 펫은 불가*/
 }
 function tradePost(action, extra) {
     if (!location.protocol.startsWith('http')) {
@@ -23027,9 +23055,11 @@ function grantDungeonPet(def){
   };
   const _add=addItemToBag;
   addItemToBag=function(item,opts){
-    if(item&&item.type==='petEgg'){
-      const def=petDef(item.petId);if(def)grantDungeonPet(def);
-      return item;
+    if(item&&item.type==='petEgg'){ /*PET_BAG_V1 알은 가방 펫 카테고리에 아이템으로 들어가고 부화해서 얻어요*/
+      const r=_add(item,opts);
+      addText(game.player.x,game.player.y-110,'🥚 '+item.name+' 획득! 가방 펫 카테고리에서 부화해요','#f472b6');
+      saveGame(false);
+      return r;
     }
     if(item&&item.type==='title'&&item.dungeonOnly&&item.titleId){
       dungeonStats().titles[item.titleId]=true;
@@ -23166,7 +23196,7 @@ function toggleItemLock(idx) {
 function discardBagItem(idx) {
     const it = (game.bag || [])[idx]; if (!it) return;
     if (it.locked) { addText(game.player.x, game.player.y - 84, '🔒 잠긴 아이템은 버릴 수 없어요', '#f87171'); return; }
-    if (it.type === 'title') { addText(game.player.x, game.player.y - 84, '칭호는 버릴 수 없어요', '#f87171'); return; }
+    if (it.type === 'title' || it.type === 'pet') { addText(game.player.x, game.player.y - 84, (it.type==='pet'?'펫':'칭호')+'은(는) 버릴 수 없어요', '#f87171'); return; } /*PET_BAG_V1*/
     game.bag.splice(idx, 1);
     addText(game.player.x, game.player.y - 84, '🗑 ' + it.name + ' 버림', '#9ca3af');
     saveGame(false); renderModal();
@@ -25158,7 +25188,7 @@ try{
 /* --- NPC 일러스트: 참고 이미지풍 큰 캐릭터 일러스트 (92명 전부 서로 다름, 10x10 아틀라스) --- */
 var NPC_ILLUST_IMG=new Image();NPC_ILLUST_IMG.src=__TW_ASSETS[258];
 function hjNpcPortraitCanvas(cell,w,h){
-  w=w||132;h=h||176;
+  w=w||156;h=h||208;
   var c=document.createElement("canvas");
   c.width=w*2;c.height=h*2;
   c.dataset.hjw=w;c.dataset.hjh=h;
@@ -25196,7 +25226,7 @@ try{
         var info=document.createElement("div");
         info.innerHTML='<div style="font-size:12px;font-weight:800;color:#8a6a42">ST.'+(game.stage||1)+' 마을 사람</div>'
           +(prof?'<div style="font-size:13px;font-weight:700;color:#6e5b47">'+escHtml(prof.species)+' · '+escHtml(prof.role)+'<br>'+escHtml(prof.personality)+'</div>':'');
-        wrap.appendChild(hjNpcPortraitCanvas(cell,132,176));
+        wrap.appendChild(hjNpcPortraitCanvas(cell,156,208));
         wrap.appendChild(info);
         e.insertBefore(wrap,e.firstChild);
       }
@@ -25222,7 +25252,7 @@ try{
           var info=document.createElement("div");
           info.innerHTML='<b style="font-size:16px">'+label+'</b><div style="font-size:13px;font-weight:700;color:#6e5b47">'
             +(cell===91?"물약·씨앗·장비를 팔고 재료를 사줘요.":"텃밭 대여와 씨앗 판매를 맡고 있어요.")+'</div>';
-          wrap.appendChild(hjNpcPortraitCanvas(cell,110,147));
+          wrap.appendChild(hjNpcPortraitCanvas(cell,132,176));
           wrap.appendChild(info);
           head.after(wrap);
         }
@@ -25481,6 +25511,88 @@ try{
     ]);
   };
 }catch(e){}
+})();
+</script>
+
+
+<script>
+/* UPDATE_NOTES_V1: 접속하면 업데이트 안내창, 닫으면 다시 안 뜸, 메뉴에서 다시 보기.
+   새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
+(function(){
+  var UPDATE_NOTES = {
+    version: "2026-12-29-2",
+    date: "2026년 12월 29일",
+    items: [
+      ["🖼️ NPC 일러스트", "대화창 일러스트가 전신이 아니라 상반신이 크게 보이게 바뀌고, 배경에 금빛 톱니 장식이 들어갔어요."],
+      ["💬 NPC와 대화", "NPC 대화창에 직접 써서 대화할 수 있어요. 질문에 맞게 대답하고, 호감도가 오르면 특별한 아이템과 퀘스트를 줘요."],
+      ["🌑 히든 전직", "노비스만 될 수 있는 히든 직업이 생겼어요. 조건은 게임 안에서 찾아보세요."],
+      ["🏰 던전", "스테이지마다 테마가 바뀌고, 보물상자를 열 수 있고, 함정은 숨겨져 있어요. 던전은 한 번만 들어갈 수 있고 죽으면 다시 못 들어가요. 던전 전용 장비·재료·칭호·펫이 나와요."],
+      ["🐾 펫", "등급이 나뉘고, 골드로 살 수 있는 건 동물 5마리, 나머지는 던전에서 나와요. 공격펫은 때리고, 방어펫은 막아주고, 버프펫은 버프를 걸어줘요. 펫과 펫 알이 가방 펫 카테고리에 아이템처럼 들어가요. 알은 가방에서 부화해요."],
+      ["🔒 아이템 잠금", "가방에서 아이템을 잠그면 판매·교환·버리기에서 막혀요."],
+      ["⚡ 공격 속도", "근접 기본공격은 빨라지고 원거리는 느려졌어요. 아이템에도 공격 속도 옵션이 붙어요."],
+      ["🗺️ 맵", "마을 밖 직선 길이 사라지고, 모든 맵 경계가 자연스럽게 이어져요. 농장 텃밭은 흙, 길은 풀이에요."]
+    ]
+  };
+  var KEY = "the_world_update_seen";
+  function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
+  function markSeen(){ try { localStorage.setItem(KEY, UPDATE_NOTES.version); } catch(e){} }
+  window.showUpdateNotes = function(){
+    var old = document.getElementById("update-notes-overlay");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "update-notes-overlay";
+    ov.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(40,26,10,.55);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box";
+    var rows = UPDATE_NOTES.items.map(function(it){
+      return '<div style="display:flex;gap:10px;padding:10px 2px;border-bottom:1px solid #f0e2c8">'
+        + '<div style="flex:0 0 auto;font-size:15px;font-weight:900;color:#8a5a1e;min-width:104px">' + it[0] + '</div>'
+        + '<div style="font-size:14px;line-height:1.55;color:#4a3a28;font-weight:600">' + it[1] + '</div></div>';
+    }).join("");
+    ov.innerHTML = '<div style="background:#fffaf0;border:2px solid #e3c98f;border-radius:20px;max-width:430px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden">'
+      + '<div style="padding:16px 18px 10px;background:linear-gradient(180deg,#fff3d6,#fffaf0)">'
+      + '<div style="font-size:21px;font-weight:900;color:#5b3d16">📢 업데이트 소식</div>'
+      + '<div style="font-size:13px;font-weight:700;color:#9a7a4a;margin-top:2px">' + UPDATE_NOTES.date + ' · 뭐가 바뀌었는지 알려드려요</div></div>'
+      + '<div style="overflow-y:auto;padding:2px 18px 6px;-webkit-overflow-scrolling:touch">' + rows + '</div>'
+      + '<div style="padding:12px 18px 16px"><button id="update-notes-close" style="width:100%;padding:14px;border:none;border-radius:14px;background:#f59e0b;color:#fff;font-size:16px;font-weight:900;cursor:pointer">확인했어요</button>'
+      + '<div style="text-align:center;font-size:12px;color:#9a7a4a;font-weight:700;margin-top:8px">닫으면 다시 안 떠요. 메뉴 ▾ → 📢 업데이트에서 다시 볼 수 있어요.</div></div></div>';
+    document.body.appendChild(ov);
+    function close(){ markSeen(); ov.remove(); }
+    ov.querySelector("#update-notes-close").addEventListener("click", close);
+    ov.addEventListener("click", function(e){ if (e.target === ov) close(); });
+  };
+  // 메뉴에 다시 보기 버튼
+  try {
+    var pop = document.getElementById("toolbar-popover");
+    if (pop && !document.getElementById("update-notes-menu-btn")) {
+      var btn = document.createElement("button");
+      btn.className = "tool-popover-item";
+      btn.id = "update-notes-menu-btn";
+      btn.setAttribute("role", "menuitem");
+      btn.textContent = "📢 업데이트";
+      btn.addEventListener("click", function(){
+        try { if (typeof closeToolbarPopover === "function") closeToolbarPopover(); } catch(e){}
+        window.showUpdateNotes();
+      });
+      var settings = pop.querySelector('[data-tab="settings"]');
+      if (settings) pop.insertBefore(btn, settings); else pop.appendChild(btn);
+    }
+  } catch(e){}
+  // 접속해서 게임에 들어가면 한 번만 표시 (타이틀·캐릭터 선택·인트로 중에는 안 뜸)
+  if (!seen()) {
+    var tries = 0;
+    var timer = setInterval(function(){
+      tries++;
+      if (tries > 600) { clearInterval(timer); return; }
+      try {
+        var started = (typeof gameStarted !== "undefined") && gameStarted;
+        var intro = document.getElementById("intro-screen");
+        var introOn = intro && intro.style.display !== "none" && intro.offsetParent !== null;
+        if (started && !introOn && !document.getElementById("update-notes-overlay")) {
+          clearInterval(timer);
+          setTimeout(function(){ if (!seen()) window.showUpdateNotes(); }, 600);
+        }
+      } catch(e){}
+    }, 500);
+  }
 })();
 </script>
 
