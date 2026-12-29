@@ -1028,7 +1028,7 @@ input,textarea{touch-action:manipulation}
 <style id="landscape-mode">
 /* LANDSCAPE_V1 가로모드: 폰을 돌리거나 설정에서 켜면 932x430으로 넓게 */
 body.landscape #game-container{width:min(100vw,calc(100dvh * 932 / 430)) !important;height:min(100dvh,calc(100vw * 430 / 932)) !important;min-height:0 !important;max-width:none !important;max-height:none !important;border-radius:14px}
-body.landscape #menu-bar{top:10px !important;left:142px !important}
+body.landscape #menu-bar{top:10px !important;left:196px !important}
 body.landscape #pad-zone{top:52px !important}
 body.landscape #skill-quickslot{flex-direction:row !important;align-items:flex-end;right:10px !important;bottom:10px !important;gap:6px !important}
 body.landscape .quick-row{flex-direction:column !important;gap:6px !important}
@@ -1043,7 +1043,7 @@ body.landscape #modal-panel{max-height:calc(100% - 16px) !important}
 body.landscape #party-hud{top:52px !important}
 body.landscape #quest-tracker{top:92px !important}
 body.landscape-rot #game-container{width:min(100dvh,calc(100vw * 932 / 430)) !important;height:min(100vw,calc(100dvh * 430 / 932)) !important;max-width:none !important;max-height:none !important;flex:none;transform:rotate(90deg)}
-body.landscape-rot-neg #game-container{transform:rotate(-90deg)}
+body.landscape-rot-neg #game-container{transform:rotate(-90deg)}html,body,#game-container{touch-action:manipulation;overscroll-behavior:none}@media(min-width:768px){#modal-panel{left:0!important;right:0!important;margin-left:auto!important;margin-right:auto!important;width:min(700px,calc(100% - 16px))!important}}
 </style>
 
 <style id="rarity-border-fix">
@@ -1279,12 +1279,12 @@ window.__pixiReady = (async function () {
     }
 })();
 </script>
-<script src="pack1.js?v=e366c22767"></script>
-<script src="pack2.js?v=e366c22767"></script>
-<script src="pack3.js?v=e366c22767"></script>
-<script src="pack4.js?v=e366c22767"></script>
-<script src="pack5.js?v=e366c22767"></script>
-<script src="pack6.js?v=e366c22767"></script>
+<script src="pack1.js?v=a90aa74d7c"></script>
+<script src="pack2.js?v=a90aa74d7c"></script>
+<script src="pack3.js?v=a90aa74d7c"></script>
+<script src="pack4.js?v=a90aa74d7c"></script>
+<script src="pack5.js?v=a90aa74d7c"></script>
+<script src="pack6.js?v=a90aa74d7c"></script>
 <script>
 // __TW_PACK_GUARD_V1
 (function(){
@@ -1396,20 +1396,37 @@ try { window._rotFlip = localStorage.getItem('the_world_rotflip') === '-1' ? -1 
    옛 부호를 보상하려고 뒤집어 둔 저장값은 한 번만 되돌린다. */
 try { if (!localStorage.getItem('the_world_rotflip_v3')) { localStorage.setItem('the_world_rotflip_v3', '1'); if (window._rotFlip === -1) { window._rotFlip = 1; localStorage.setItem('the_world_rotflip', '1'); } } } catch (e) {}
 function _vpSize() { const v = window.visualViewport; return { w: (v && v.width) || window.innerWidth, h: (v && v.height) || window.innerHeight }; }
-function _sensorLand() { return window._devGamma !== null && Math.abs(window._devGamma) > 55; }
+function _sensorLand() { const g = window._devGamma; if (g === null) return false; const a = Math.abs(g); window._sensorOn = window._sensorOn ? a > 42 : a > 62; return window._sensorOn; }
 function isLandscapeNow() {
     if (window._orientPref === 'landscape') return true;
     if (window._orientPref === 'portrait') return false;
     const s = _vpSize();
     if (s.w > s.h * 1.05) return true;
+    if (Math.min(s.w, s.h) >= 600) return false;
     return _sensorLand();
 }
+
+/*TAB_FIT_V1+V2*/function _fitBox(land, rot, vw, vh) { try { const c = document.getElementById('game-container'); if (!c) return;
+    const s = _vpSize(), aw = Math.max(240, Math.min(s.w, innerWidth || s.w)), ah = Math.max(240, Math.min(s.h, innerHeight || s.h));
+    const ew = vw / vh, w = Math.min(rot ? ah : aw, (rot ? aw : ah) * ew), h = w / ew, st = c.style;
+    st.setProperty('position', 'absolute', 'important');
+    st.setProperty('left', (aw / 2) + 'px', 'important'); st.setProperty('top', (ah / 2) + 'px', 'important');
+    st.setProperty('width', w + 'px', 'important'); st.setProperty('height', h + 'px', 'important');
+    st.setProperty('min-height', '0', 'important'); st.setProperty('max-width', 'none', 'important'); st.setProperty('max-height', 'none', 'important');
+    st.setProperty('margin', (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px', 'important');
+    st.setProperty('transform', rot ? 'rotate(' + (rot * 90) + 'deg)' : 'none', 'important');
+} catch (e) {} }
 function applyOrientation() {
     const land = isLandscapeNow(), s = _vpSize(), vpLand = s.w > s.h;
     let rot = 0;
     if (land && !vpLand) rot = ((window._devGamma !== null && Math.abs(window._devGamma) > 35) ? (window._devGamma > 0 ? -1 : 1) : 1) * window._rotFlip;
     window._rotDir = rot;
-    const w = land ? 932 : 430, h = land ? 430 : 932, cls = document.body.classList;
+    const aw = Math.max(240, Math.min(s.w, innerWidth || s.w)), ah = Math.max(240, Math.min(s.h, innerHeight || s.h));
+    let w, h;
+    if (land) { w = 932; h = Math.max(360, Math.min(640, Math.round(932 * (rot ? aw : ah) / (rot ? ah : aw)))); }
+    else { h = 932; w = Math.max(380, Math.min(700, Math.round(932 * aw / ah))); }
+    _fitBox(land, rot, w, h);
+    const cls = document.body.classList;
     if (VIEW_W === w && VIEW_H === h && cls.contains('landscape') === land &&
         cls.contains('landscape-rot') === (rot !== 0) && cls.contains('landscape-rot-neg') === (rot < 0)) return;
     VIEW_W = w; VIEW_H = h;
@@ -1464,7 +1481,7 @@ function setOrientPref(v) {
     applyOrientation();
     if (typeof renderModal === 'function') renderModal();
 }
-window.addEventListener('resize', applyOrientation);
+window.addEventListener('resize', () => { applyOrientation(); setTimeout(applyOrientation, 150); setTimeout(applyOrientation, 450); });
 window.addEventListener('orientationchange', () => { applyOrientation(); setTimeout(applyOrientation, 150); setTimeout(applyOrientation, 450); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', applyOrientation);
 try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(applyOrientation, 100)); } catch (e) {}
@@ -26159,9 +26176,10 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version: "2026-12-29-30",
+    version: "2026-12-29-31",
     date: "2026년 12월 29일",
     items: [
+        ["📱 갤럭시 패드 화면", "패드에서 게임 화면이 옆으로 돌아가고 검은 여백이 크게 남던 것을 고쳤어요. 가로·세로 모두 화면을 꽉 채우고, 패드에서는 기울기 센서로 화면을 돌리지 않아요."],
         ["🏰 성벽 탑·⚡ 최적화", "성벽 모서리 탑을 성벽이 만나는 중앙으로 옮겼어요. 서쪽 탑도 같이 맞췄어요. 안 보이는 화면 동기화와 주기 검사를 줄여 더 가볍게 돌게 했어요."],
         ["🚀 시작 화면", "업로드한 뒤 시작 화면에서 안 넘어가던 문제를 고쳤어요. 시작 버튼이 게임보다 먼저 준비되고, 파일을 못 불러오면 어떤 파일이 없는지 화면에 알려줘요."],
         ["✨ 스킬 이펙트 다듬기", "다른 스킬 이펙트를 공들여 다시 다듬었어요. 스킬마다 제각각이던 이펙트 크기를 실측해서 고르게 맞추고, 같은 그림이 여러 개 겹쳐 지저분하던 파편·잔상을 줄여 본체 하나가 또렷하게 보여요. 맞는 순간에는 중심이 가장 밝게 번쩍여요. 심연 마을에 초록 풀 덩어리가 튀던 것도 고쳤어요. 이제 마을 둘레 장식이 스테이지 테마에 맞아요."],
