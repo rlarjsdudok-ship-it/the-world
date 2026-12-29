@@ -44,7 +44,7 @@ function sendToClients(data) {
     for (const res of [...clients]) { try { res.write(data); } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} } }
 }
 // 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
-const FARM_CROP_GROW = { carrot:1, tomato:2, corn:3, pumpkin:5, strawberry:8, watermelon:12, wheat:1, potato:2, cabbage:4, garlic:6, grape:10, peach:15 }; // LEARN15_V1 작물 12종
+const FARM_CROP_GROW = { carrot:10, tomato:20, corn:30, pumpkin:50, strawberry:80, watermelon:120, wheat:10, potato:20, cabbage:40, garlic:60, grape:100, peach:150 }; // CROP_TIME_X10_V1 // LEARN15_V1 작물 12종
 let farmPlots = Array.from({ length: 20 }, () => null);
 let farmReady = (async () => {
     const savedFarm = await dbGet('farm:plots');
@@ -466,7 +466,7 @@ const server = http.createServer((req, res) => {
                 } else if (id && worlds.has(stage)) {
                     const world = worlds.get(stage);
                     ensureWorldHost(stage, world, id);
-                    if (m.action === 'named') { // NAMED_V1 일반 처치 5% 네임드 등록, 같은 id는 한 번만
+                    if (m.action === 'named') { // NAMED_V1 일반 처치 2% 네임드 등록, 같은 id는 한 번만
                         const mon = sanitizeMonsterSeed(m.monster);
                         if (mon && mon.named && !world.monsters.has(mon.id)) {
                             world.monsters.set(mon.id, mon);
