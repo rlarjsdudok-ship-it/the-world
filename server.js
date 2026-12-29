@@ -262,7 +262,7 @@ const server = http.createServer((req, res) => {
     if (url === '/' || url === '/game.html' || url === '/index.html') {
         fs.readFile(GAME_FILE, (err, buf) => {
             if (err) { res.writeHead(500); return res.end('game.html/index.html 없음'); }
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); // BOOT_GUARD_V1 옛 index 캐시 방지
             res.end(buf);
         });
     } else if (url === '/state' && req.method === 'POST') {
