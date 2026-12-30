@@ -294,6 +294,11 @@ function worldTick() {
         else if (now - (world.lastPlayerAt || 0) > 60000) { worlds.delete(stage); continue; }
         if (here.length) ensureWorldHost(stage, world);
         for (const m of [...world.monsters.values()]) {
+            // BOSS_REGEN_V1 보스방에 아무도 없으면 1초마다 최대체력 1% 회복
+            if (m.boss && !m.dead && m.hp > 0 && m.hp < m.maxHp && now - (m._regenAt || 0) >= 1000) {
+                const anyoneIn = here.some(pl => Math.hypot(pl.state.x - m.sx, pl.state.y - m.sy) < 375);
+                if (!anyoneIn) { m.hp = Math.min(m.maxHp, m.hp + Math.max(1, Math.round(m.maxHp * 0.01))); m._regenAt = now; m.ver++; }
+            }
             if (m.named && m.dead && m.respawnAt && now >= m.respawnAt) { world.monsters.delete(m.id); continue; } // NAMED_V1
             if (m.dead && m.respawnAt && now >= m.respawnAt) {
                 m.dead = false; m.hp = m.maxHp; m.x = m.sx; m.y = m.sy; m.killerId = null; m.respawnAt = 0; m.ver++;
@@ -608,7 +613,7 @@ const server = http.createServer((req, res) => {
                         const mon = world.monsters.get(Math.floor(+m.monsterId));
                         if (mon && mon.dead && mon.killerId === id && mon.expClaimedVer !== mon.deathVer) {
                             mon.expClaimedVer = mon.deathVer;
-                            const cap = Math.max(1, Math.round((mon.exp || 0) * 3)); // 경험치 보너스 여유
+                            const cap = mon.exp > 0 ? Math.round(mon.exp * 3) : Math.max(1, Math.round(+m.exp) || 0); // EXP_SEED_V1 경험치 미등록 몬스터(옛 시드)는 청구값 승인, 보너스 여유 3배
                             out = { ok: true, grantedExp: Math.max(0, Math.min(cap, Math.round(+m.exp) || 0)) };
                         } else out = { ok: false, reason: 'exp-not-approved' };
                     } else if (m.action === 'loot') {
