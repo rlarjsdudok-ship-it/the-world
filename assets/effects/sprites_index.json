@@ -242,9 +242,9 @@
  {
   "id": 25,
   "job": "마법사",
-  "name": "불꽃 마력탄",
+  "name": "화염 폭발탄",
   "archetype": "projectile",
-  "file": "마법사/025_불꽃_마력탄.png",
+  "file": "마법사/025_화염_폭발탄.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -252,9 +252,9 @@
  {
   "id": 26,
   "job": "마법사",
-  "name": "얼음 강림비",
-  "archetype": "rain",
-  "file": "마법사/026_얼음_강림비.png",
+  "name": "아이스 스톰",
+  "archetype": "vortex",
+  "file": "마법사/026_아이스_스톰.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -262,9 +262,9 @@
  {
   "id": 27,
   "job": "마법사",
-  "name": "화염 원소탄",
+  "name": "아이스 스피어",
   "archetype": "projectile",
-  "file": "마법사/027_화염_원소탄.png",
+  "file": "마법사/027_아이스_스피어.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -272,9 +272,9 @@
  {
   "id": 28,
   "job": "마법사",
-  "name": "서리 소나기",
-  "archetype": "rain",
-  "file": "마법사/028_서리_소나기.png",
+  "name": "프로스트 웨이브",
+  "archetype": "wave",
+  "file": "마법사/028_프로스트_웨이브.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -282,9 +282,9 @@
  {
   "id": 29,
   "job": "마법사",
-  "name": "번개 원소파동",
-  "archetype": "lightning",
-  "file": "마법사/029_번개_원소파동.png",
+  "name": "라이트닝 노바",
+  "archetype": "nova",
+  "file": "마법사/029_라이트닝_노바.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -292,9 +292,9 @@
  {
   "id": 30,
   "job": "마법사",
-  "name": "뇌전 연쇄폭발",
-  "archetype": "lightning",
-  "file": "마법사/030_뇌전_연쇄폭발.png",
+  "name": "연쇄 번개",
+  "archetype": "chain",
+  "file": "마법사/030_연쇄_번개.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -302,9 +302,9 @@
  {
   "id": 31,
   "job": "마법사",
-  "name": "비전 낙하",
-  "archetype": "rain",
-  "file": "마법사/031_비전_낙하.png",
+  "name": "용암 강타",
+  "archetype": "drop",
+  "file": "마법사/031_용암_강타.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -312,9 +312,9 @@
  {
   "id": 32,
   "job": "마법사",
-  "name": "별빛 마력 가호",
-  "archetype": "aura",
-  "file": "마법사/032_별빛_마력_가호.png",
+  "name": "마력 회복진",
+  "archetype": "buff",
+  "file": "마법사/032_마력_회복진.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -322,9 +322,9 @@
  {
   "id": 33,
   "job": "마법사",
-  "name": "수정 지면파동",
-  "archetype": "wave",
-  "file": "마법사/033_수정_지면파동.png",
+  "name": "대지 가시 파동",
+  "archetype": "ground",
+  "file": "마법사/033_대지_가시_파동.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -332,9 +332,9 @@
  {
   "id": 34,
   "job": "마법사",
-  "name": "바람 급습",
-  "archetype": "dash",
-  "file": "마법사/034_바람_급습.png",
+  "name": "윈드 블레이드",
+  "archetype": "projectile",
+  "file": "마법사/034_윈드_블레이드.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -342,9 +342,9 @@
  {
   "id": 35,
   "job": "마법사",
-  "name": "룬 심연와류",
-  "archetype": "vortex",
-  "file": "마법사/035_룬_심연와류.png",
+  "name": "그래비티 필드",
+  "archetype": "burst",
+  "file": "마법사/035_그래비티_필드.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -352,9 +352,9 @@
  {
   "id": 36,
   "job": "마법사",
-  "name": "혜성 낙하비",
+  "name": "용암 비",
   "archetype": "rain",
-  "file": "마법사/036_혜성_낙하비.png",
+  "file": "마법사/036_용암_비.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -602,9 +602,9 @@
  {
   "id": 61,
   "job": "궁수",
-  "name": "맹독 송곳니 화살",
+  "name": "맹독 화살",
   "archetype": "projectile",
-  "file": "궁수/061_맹독_송곳니_화살.png",
+  "file": "궁수/061_맹독_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -622,9 +622,9 @@
  {
   "id": 63,
   "job": "궁수",
-  "name": "하늘 화살 장막",
-  "archetype": "rain",
-  "file": "궁수/063_하늘_화살_장막.png",
+  "name": "바람결 관통 화살",
+  "archetype": "projectile",
+  "file": "궁수/063_바람결_관통_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -642,9 +642,9 @@
  {
   "id": 65,
   "job": "궁수",
-  "name": "은빛 매 습격",
+  "name": "은빛 매 소환",
   "archetype": "dash",
-  "file": "궁수/065_은빛_매_습격.png",
+  "file": "궁수/065_은빛_매_소환.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -652,9 +652,9 @@
  {
   "id": 66,
   "job": "궁수",
-  "name": "바람 소용돌이 덫",
-  "archetype": "vortex",
-  "file": "궁수/066_바람_소용돌이_덫.png",
+  "name": "덫줄 화살",
+  "archetype": "projectile",
+  "file": "궁수/066_덫줄_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -662,9 +662,9 @@
  {
   "id": 67,
   "job": "궁수",
-  "name": "폭발 씨앗 화살",
+  "name": "태양씨앗 연사",
   "archetype": "projectile",
-  "file": "궁수/067_폭발_씨앗_화살.png",
+  "file": "궁수/067_태양씨앗_연사.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -672,9 +672,9 @@
  {
   "id": 68,
   "job": "궁수",
-  "name": "돌풍 밀어내기",
-  "archetype": "wave",
-  "file": "궁수/068_돌풍_밀어내기.png",
+  "name": "돌풍 나선 화살",
+  "archetype": "projectile",
+  "file": "궁수/068_돌풍_나선_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -682,9 +682,9 @@
  {
   "id": 69,
   "job": "궁수",
-  "name": "질풍 관통 질주",
-  "archetype": "dash",
-  "file": "궁수/069_질풍_관통_질주.png",
+  "name": "질풍 후퇴 사격",
+  "archetype": "projectile",
+  "file": "궁수/069_질풍_후퇴_사격.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -702,9 +702,9 @@
  {
   "id": 71,
   "job": "궁수",
-  "name": "불꽃 연발탄",
+  "name": "불꽃 심장탄",
   "archetype": "projectile",
-  "file": "궁수/071_불꽃_연발탄.png",
+  "file": "궁수/071_불꽃_심장탄.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8
@@ -712,9 +712,9 @@
  {
   "id": 72,
   "job": "궁수",
-  "name": "회전 화살 고리",
-  "archetype": "slash",
-  "file": "궁수/072_회전_화살_고리.png",
+  "name": "사냥꾼 표식 화살",
+  "archetype": "projectile",
+  "file": "궁수/072_사냥꾼_표식_화살.png",
   "frame_width": 84,
   "frame_height": 84,
   "frames": 8

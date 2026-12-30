@@ -171,6 +171,72 @@ function cancelTradeSession(s, msg, exceptId) {
 }
 
 
+
+// ===== SERVER_AUTHORITY_V1 서버 권한 검증 =====
+// 클라이언트는 입력·렌더링·예측만 맡고, 위치·공격 판정·아이템 획득·경험치는 서버가 검증한다.
+const authByPlayer = new Map(); // id -> {x,y,stage,area,at,hitSeqs:Set,hitTimes:[],expClaims:Set}
+function authState(id) {
+    let a = authByPlayer.get(id);
+    if (!a) { a = { x: null, y: null, stage: null, area: null, at: 0, hitSeqs: new Set(), hitTimes: [] }; authByPlayer.set(id, a); }
+    return a;
+}
+const AREA_BOUNDS = {
+    world:   { minX: -300, maxX: 2700, minY: -300, maxY: 3700 },
+    dungeon: { minX: 3600, maxX: 5600, minY: 3800, maxY: 5800 },
+    farm:    { minX: 7600, maxX: 9900, minY: 7600, maxY: 9500 }
+};
+function validatePosition(id, stage, area, x, y) {
+    const b = AREA_BOUNDS[area] || AREA_BOUNDS.world;
+    let cx = Math.max(b.minX, Math.min(b.maxX, +x || 0));
+    let cy = Math.max(b.minY, Math.min(b.maxY, +y || 0));
+    let corrected = (cx !== x || cy !== y);
+    const a = authState(id), now = Date.now();
+    if (a.x != null && a.stage === stage && a.area === area && now - a.at < 3000) {
+        const dt = Math.max(0.05, (now - a.at) / 1000);
+        const maxDist = 950 * dt + 320; // 이동+회피/돌진 여유
+        const dx = cx - a.x, dy = cy - a.y, d = Math.hypot(dx, dy);
+        if (d > maxDist) { cx = a.x + dx / d * maxDist; cy = a.y + dy / d * maxDist; corrected = true; }
+    }
+    a.x = cx; a.y = cy; a.stage = stage; a.area = area; a.at = now;
+    return { x: Math.round(cx), y: Math.round(cy), corrected };
+}
+function validateHit(id, stage, mon, m, dmg) {
+    const p = players.get(id);
+    if (!p || p.state.stage !== stage || (p.state.area || 'world') !== 'world') return 'not-in-stage';
+    const px = (m.px != null ? +m.px : p.state.x), py = (m.py != null ? +m.py : p.state.y);
+    if (Math.hypot(px - mon.x, py - mon.y) > 980) return 'too-far';
+    const a = authState(id), now = Date.now();
+    if (m.seq != null) {
+        const seq = Math.floor(+m.seq);
+        if (a.hitSeqs.has(seq)) return 'duplicate-seq';
+        a.hitSeqs.add(seq);
+        if (a.hitSeqs.size > 400) a.hitSeqs = new Set([...a.hitSeqs].slice(-200));
+    }
+    a.hitTimes = a.hitTimes.filter(t => now - t < 1000);
+    if (a.hitTimes.length >= 60) return 'rate-limit';
+    a.hitTimes.push(now);
+    const cap = mon.boss ? mon.maxHp * 0.08 : mon.named || mon.elite ? mon.maxHp * 0.16 : mon.maxHp;
+    if (dmg > Math.max(cap, 1)) return 'damage-cap';
+    return null;
+}
+const ITEM_GRADES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'ancient', 'mythic'];
+const ITEM_STACK_LIMITS = { equip: 1, potion: 999, material: 9999, crop: 9999, seed: 9999, consumable: 999, ticket: 99, title: 1, pet: 1, egg: 99 };
+function validateItemDb(item) {
+    if (!item) return null;
+    const grade = ITEM_GRADES.includes(item.rarity) ? item.rarity : 'common';
+    const stackLimit = ITEM_STACK_LIMITS[item.type] || 1;
+    return { ...item, itemId: item.itemId || item.id, grade, rarity: grade,
+        equipSlot: item.slot || null, stackLimit,
+        baseStat: item.baseStat || { atk: item.atk || 0, def: item.def || 0, hp: item.hp || 0, mp: item.mp || 0 },
+        randomOptions: item.randomOptions || item.specials || [],
+        count: Math.max(1, Math.min(stackLimit, Math.floor(item.count) || 1)) };
+}
+function playerDistTo(id, x, y) {
+    const p = players.get(id);
+    if (!p) return Infinity;
+    return Math.hypot(p.state.x - x, p.state.y - y);
+}
+
 // ===== MULTI_MERGE_V1 공유 월드 (같은 스테이지 = 같은 몬스터) =====
 // 몬스터 정의(이름·최대체력·자리)는 처음 들어온 클라이언트가 씨앗으로 주고,
 // 이후 체력·죽음·리스폰·드랍 소유권은 서버가 관리해 전원에게 방송한다.
@@ -269,7 +335,13 @@ const server = http.createServer((req, res) => {
         readBody(req, res, 4096, (body) => {
             try {
                 const s = JSON.parse(body);
+                let authOut = { ok: true };
                 if (s && typeof s.id === 'string') {
+                    const _stage = Math.max(1, Math.min(30, +s.stage || 1));
+                    const _area = ['world', 'dungeon', 'farm'].includes(s.area) ? s.area : 'world';
+                    const _v = validatePosition(s.id.slice(0, 40), _stage, _area, +s.x || 0, +s.y || 0); // SERVER_AUTHORITY_V1
+                    s.x = _v.x; s.y = _v.y;
+                    authOut = { ok: true, x: _v.x, y: _v.y, corrected: _v.corrected };
                     players.set(s.id, {
                         lastSeen: Date.now(),
                         state: {
@@ -290,7 +362,8 @@ const server = http.createServer((req, res) => {
                     });
                 }
             } catch (e) {}
-            res.writeHead(204); res.end();
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(typeof authOut !== 'undefined' ? authOut : { ok: true }));
         });
     } else if (url === '/name' && req.method === 'POST') {
         readBody(req, res, 1024, async (body) => { await farmReady;
@@ -478,7 +551,9 @@ const server = http.createServer((req, res) => {
                     } else if (m.action === 'hit') {
                         const mon = world.monsters.get(Math.floor(+m.monsterId));
                         const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
-                        if (mon && dmg > 0 && !mon.dead) {
+                        const _hitErr = (mon && dmg > 0 && !mon.dead) ? validateHit(id, stage, mon, m, dmg) : null; // SERVER_AUTHORITY_V1
+                        if (_hitErr) out = { ok: false, reason: _hitErr, hp: mon.hp, dead: !!mon.dead };
+                        else if (mon && dmg > 0 && !mon.dead) {
                             mon.hp = Math.max(0, mon.hp - dmg); mon.ver++;
                             let died = false;
                             if (mon.hp <= 0) {
@@ -529,14 +604,22 @@ const server = http.createServer((req, res) => {
                             if (rows.length) sendToStage(stage, 'monsterSync', { stage, monsters: rows }, id);
                         }
                         out = { ok: true, hostId: world.hostId };
+                    } else if (m.action === 'expClaim') { // SERVER_AUTHORITY_V1 경험치는 처치자만 1회 승인
+                        const mon = world.monsters.get(Math.floor(+m.monsterId));
+                        if (mon && mon.dead && mon.killerId === id && mon.expClaimedVer !== mon.deathVer) {
+                            mon.expClaimedVer = mon.deathVer;
+                            const cap = Math.max(1, Math.round((mon.exp || 0) * 3)); // 경험치 보너스 여유
+                            out = { ok: true, grantedExp: Math.max(0, Math.min(cap, Math.round(+m.exp) || 0)) };
+                        } else out = { ok: false, reason: 'exp-not-approved' };
                     } else if (m.action === 'loot') {
                         // 처치한 사람만 그 죽음의 드랍을 등록할 수 있다 (파티여도 드랍은 하나)
                         const mon = world.monsters.get(Math.floor(+m.monsterId));
-                        if (mon && mon.dead && mon.killerId === id && mon.deathVer === Math.floor(+m.deathVer)) {
+                        if (mon && mon.dead && mon.killerId === id && mon.deathVer === Math.floor(+m.deathVer)
+                            && playerDistTo(id, mon.x, mon.y) <= 900) { // SERVER_AUTHORITY_V1
                             const partyId = playerParty.get(id) || null;
                             const made = [];
                             for (const raw of (Array.isArray(m.drops) ? m.drops.slice(0, 4) : [])) {
-                                const item = sanitizeTradeItem(raw && raw.item);
+                                const item = validateItemDb(sanitizeTradeItem(raw && raw.item)); // SERVER_AUTHORITY_V1 Item DB 검증
                                 if (!item) continue;
                                 const drop = { dropId: 'd' + (++dropSeq),
                                     x: Math.max(-1000, Math.min(12000, +raw.x || 0)), y: Math.max(-1000, Math.min(12000, +raw.y || 0)),
@@ -559,8 +642,9 @@ const server = http.createServer((req, res) => {
                         if (!drop) out = { ok: false, msg: 'gone' };
                         else {
                             const myParty = playerParty.get(id) || null;
-                            const allowed = Date.now() >= drop.freeAt || drop.ownerId === id
-                                || (drop.partyId && myParty && drop.partyId === myParty);
+                            const allowed = (Date.now() >= drop.freeAt || drop.ownerId === id
+                                || (drop.partyId && myParty && drop.partyId === myParty))
+                                && playerDistTo(id, drop.x, drop.y) <= 320; // SERVER_AUTHORITY_V1 획득 거리
                             if (!allowed) out = { ok: false, msg: 'locked', freeAt: drop.freeAt };
                             else {
                                 world.drops.delete(drop.dropId);
