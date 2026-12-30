@@ -1035,7 +1035,7 @@ body.landscape .quick-row{flex-direction:column !important;gap:6px !important}
 body.landscape .quick-btn{width:52px !important;height:52px !important}
 body.landscape #chat-toggle{left:10px !important;bottom:10px !important}
 body.landscape #auto-btn{left:74px !important;bottom:10px !important}
-body.landscape #target-btn{left:138px !important;bottom:10px !important}body.landscape #dodge-btn{left:auto !important;right:248px !important;bottom:10px !important}
+body.landscape #target-btn{left:138px !important;bottom:10px !important}body.landscape #dodge-btn{left:auto !important;right:14px !important;bottom:76px !important}
 body.landscape #chat-box{left:74px !important;bottom:74px !important;height:150px !important;max-height:calc(100% - 120px) !important}
 body.landscape #sanctuary-btn,body.landscape #warp-btn,body.landscape #goddess-btn,body.landscape #heal-btn,body.landscape #talk-btn,body.landscape #dungeon-btn,body.landscape #farm-btn,body.landscape #pray-btn{bottom:76px !important}
 body.landscape #pad-hint{bottom:128px !important}
@@ -1204,7 +1204,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
     <button id="auto-btn" onclick="toggleAutoHunt()"><svg class="auto-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="auto-ring"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 3.8v3.4h-3.4"/></g><path d="M8.4 15.6 15.4 8.6"/><path d="M13.7 6.9l3.4 3.4"/><path d="M6.7 13.9l3.4 3.4"/><path d="M5.4 18.6l1.5-1.5"/></svg><span class="quick-name" id="auto-label">자동</span></button>
 <button id="target-btn" onclick="cycleTarget()" title="타겟 변경" style="position:absolute;left:74px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;width:52px;height:52px;border-radius:50% !important;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.12);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:3px 0 2px;color:#fff;cursor:pointer"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="#f87171" stroke="none"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span style="font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);line-height:1">타겟</span></button>
-    <button id="dodge-btn" onpointerdown="event.preventDefault();event.stopPropagation();useDodge()" onclick="useDodge()" title="회피 (쿨타임 5초)" style="position:absolute;right:76px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:27;width:58px;height:58px;touch-action:none;border-radius:50% !important;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.12);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:3px 0 2px;color:#fff;cursor:pointer"><span style="font-size:20px;line-height:1">💨</span><span style="font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);line-height:1">회피</span><span id="dodge-cd" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,0,0,.38);font-size:15px;font-weight:900;color:#fff"></span></button>
+    <button id="dodge-btn" onpointerdown="event.preventDefault();event.stopPropagation();useDodge()" onclick="useDodge()" title="회피 (쿨타임 5초)" style="position:absolute;right:74px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;width:64px;height:64px;touch-action:none;border-radius:50% !important;border:3px solid #67e8f9;background:rgba(8,47,73,.78);box-shadow:0 3px 14px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 0 2px;color:#fff;cursor:pointer"><svg width="28" height="22" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))"><path d="M2 6h11a3 3 0 1 0-3-3"/><path d="M2 11h15a3 3 0 1 1-3 3"/><path d="M2 16h7"/></svg><span style="font-size:12px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);line-height:1">회피</span><span id="dodge-cd" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,0,0,.38);font-size:15px;font-weight:900;color:#fff"></span></button>
     <button id="chat-toggle" onclick="toggleChat()">💬<span id="chat-badge">0</span></button>
     <style id="screen-talk-style">/* SCREEN_TALK_V1 */#chat-log,#chat-badge{display:none!important}#chat-box{height:auto!important;max-height:none!important;padding:8px!important}
 /* BUTTON_5_V1 투명 미니멀 화이트 라인 */
@@ -1275,12 +1275,12 @@ window.__pixiReady = (async function () {
     }
 })();
 </script>
-<script src="pack1.js?v=9f423b675d"></script>
-<script src="pack2.js?v=9f423b675d"></script>
-<script src="pack3.js?v=9f423b675d"></script>
-<script src="pack4.js?v=9f423b675d"></script>
-<script src="pack5.js?v=9f423b675d"></script>
-<script src="pack6.js?v=9f423b675d"></script>
+<script src="pack1.js?v=afa8b4b491"></script>
+<script src="pack2.js?v=afa8b4b491"></script>
+<script src="pack3.js?v=afa8b4b491"></script>
+<script src="pack4.js?v=afa8b4b491"></script>
+<script src="pack5.js?v=afa8b4b491"></script>
+<script src="pack6.js?v=afa8b4b491"></script>
 <script>
 // __TW_PACK_GUARD_V1
 (function(){
@@ -12067,7 +12067,8 @@ function drawApplyV2World() {
     // 맵 경계 물결 곡선 색 덩어리: 마을 둘레 경계를 잔디·나무 덩어리 스프라이트로 덮는다
     try {
         const d = villageShape();
-        for(let i=0;i<110;i++){const h1=hash2(i*17+3,(Number(game.stage)||1)*31),h2=hash2(i*29+7,13),h3=hash2(i*43+11,7);if(h3<.34)continue;const a=(i+h1*.9)/110*Math.PI*2;if(Math.abs(Math.sin(a))<.13||Math.abs(Math.cos(a))<.13)continue;const off=-150+h2*340,x=CENTER_X+Math.cos(a)*(d.hx+off),y=CENTER_Y+Math.sin(a)*(d.hy+off);if(Math.abs(x-CENTER_X)<(d.road||86)+95||Math.abs(y-CENTER_Y)<(d.road||86)+95)continue;if(d.fac&&d.fac.some(([fx,fy])=>Math.hypot(x-CENTER_X-fx,y-CENTER_Y-fy)<165))continue;if(typeof nmVisible==='function'&&!nmVisible(x,y,200))continue;const tree=h3>.82,size=(tree?96:112)+h1*52;/* GRASS_THEME_V1 초록 풀 덩어리는 초원만, 나머지는 테마 배경물 */if(typeof hqMeadowStage==='function'&&hqMeadowStage()){applyV2Sprite(tree?5:4,x,y,size,size*.78,.5+h2*.3,Math.sin(i*2.3)*.1);}else if(typeof drawThemeObject==='function'&&typeof stageOutsideDesign==='function'){const _od2=stageOutsideDesign(),_cols=(_od2.props&&_od2.props.length)?_od2.props:[3,6];ctx.save();ctx.globalAlpha=.88;drawThemeObject(tree?(_od2.edge||_cols[0]):_cols[i%_cols.length],x,y+size*.30,size/128,h2>.5);ctx.restore();}}
+        const _vFar = game.camX > CENTER_X + d.hx + 700 || game.camX + VIEW_W / (game.zoom || 1) < CENTER_X - d.hx - 700 || game.camY > CENTER_Y + d.hy + 700 || game.camY + VIEW_H / (game.zoom || 1) < CENTER_Y - d.hy - 700; /*PERF_V7 마을에서 멀면 둘레 장식 루프 생략*/
+        for(let i=0;!_vFar&&i<110;i++){const h1=hash2(i*17+3,(Number(game.stage)||1)*31),h2=hash2(i*29+7,13),h3=hash2(i*43+11,7);if(h3<.34)continue;const a=(i+h1*.9)/110*Math.PI*2;if(Math.abs(Math.sin(a))<.13||Math.abs(Math.cos(a))<.13)continue;const off=-150+h2*340,x=CENTER_X+Math.cos(a)*(d.hx+off),y=CENTER_Y+Math.sin(a)*(d.hy+off);if(Math.abs(x-CENTER_X)<(d.road||86)+95||Math.abs(y-CENTER_Y)<(d.road||86)+95)continue;if(d.fac&&d.fac.some(([fx,fy])=>Math.hypot(x-CENTER_X-fx,y-CENTER_Y-fy)<165))continue;if(typeof nmVisible==='function'&&!nmVisible(x,y,200))continue;const tree=h3>.82,size=(tree?96:112)+h1*52;/* GRASS_THEME_V1 초록 풀 덩어리는 초원만, 나머지는 테마 배경물 */if(typeof hqMeadowStage==='function'&&hqMeadowStage()){applyV2Sprite(tree?5:4,x,y,size,size*.78,.5+h2*.3,Math.sin(i*2.3)*.1);}else if(typeof drawThemeObject==='function'&&typeof stageOutsideDesign==='function'){const _od2=stageOutsideDesign(),_cols=(_od2.props&&_od2.props.length)?_od2.props:[3,6];ctx.save();ctx.globalAlpha=.88;drawThemeObject(tree?(_od2.edge||_cols[0]):_cols[i%_cols.length],x,y+size*.30,size/128,h2>.5);ctx.restore();}}
     } catch (e) {}
     // 플레이어 발밑 링
     const p = game.player;
@@ -18955,7 +18956,7 @@ function update() {
         }
     });
     if (multiIsHost() && !game.farmMap) { /*RUNTIME_COMPAT_SEPARATION_V1*/
-        const _sep = game.golems.filter(g => g.hp > 0);
+        const _sep = game.golems.filter(g => g.hp > 0 && (Math.abs(g.x - p.x) < 1100 && Math.abs(g.y - p.y) < 1100 || (game.remotePlayers || []).some(rp => Math.abs(rp.x - g.x) < 1100 && Math.abs(rp.y - g.y) < 1100))); /*PERF_V7 가까운 몬스터만 분리*/
         const _sb = game.northBoss;
         if (_sb && _sb.active && _sb.hp > 0) _sep.push(_sb);
         if (separateEntities(_sep, 56, 170, 1 / 60) && !game.dungeon)
@@ -19035,7 +19036,7 @@ function update() {
 
     updateGroundDrops();
     if (!window._powerSave && PERF_TIER === 0 && game.particles.length < 95 && game.frame % 3 === 0) spawnConfetti(CENTER_X, CENTER_Y - 10, 2, 0.4);
-    const _pCap = window._powerSave ? 90 : PERF_TIER >= 2 ? 120 : PERF_TIER >= 1 ? 170 : 240;
+    const _pCap = window._powerSave ? 90 : PERF_TIER >= 2 ? 100 : PERF_TIER >= 1 ? 140 : 180; // SKILL_PERF_V6
     if (game.particles.length > _pCap) game.particles.splice(0, game.particles.length - _pCap);
     { let _w = 0; for (let _i = 0; _i < game.particles.length; _i++) { const pt = game.particles[_i]; if (pt.delay > 0) pt.delay--; else { if (pt.grav) pt.vy += pt.grav; pt.x += pt.vx; pt.y += pt.vy; pt.life -= pt.decay; if (pt.life <= 0) continue; } game.particles[_w++] = pt; } game.particles.length = _w; } // OPTIMIZE_V1
     if (game._deathGhosts && game._deathGhosts.length) game._deathGhosts = game._deathGhosts.filter(gh => { gh.x += gh.vx; gh.y += gh.vy; gh.vx *= 0.92; gh.vy = gh.vy * 0.92 + 0.14; gh.rot += gh.rotV; gh.life -= 0.028; return gh.life > 0; });
@@ -21007,7 +21008,7 @@ function _groundChunkEntry(cx, cy) {
     c.width = c.height = Math.round(GROUND_CHUNK * GROUND_CHUNK_SCALE);
     e = { c, cx, cy, key, parts: 0 };
     _groundChunks.set(key, e);
-    while (_groundChunks.size > 16) { // OPTIMIZE_V1
+    while (_groundChunks.size > 20) { // OPTIMIZE_V1 PERF_V7 캐시 확대(되돌아올 때 재굽기 감소)
         let evicted = false;
         for (const k of _groundChunks.keys()) {
             if (!_groundVisibleKeys.has(k)) { _groundChunks.delete(k); evicted = true; break; }
@@ -21078,11 +21079,11 @@ function drawIllustratedGround() {
         for (const e of entries) if (e.parts > 0) lagDrawCropped(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK, GROUND_CHUNK_SCALE); // LAG_FIX_V1
         // COMBAT_LAG_V1: 공격/스킬 중에도 예산 안에서 굽는다. 막아 두면 사냥 내내
         // pending 질감 바닥(텍스처+알파 칠)을 매 프레임 다시 깔아 훨씬 무겁다.
-        if (!window._typingPerf) { let _b = 0; do { _bakeGroundPart(pending); _b++; } while (_b < 2 && pending.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < 3); } // COMBAT_LAG_V2 최소 한 칸 보장
+        if (!window._typingPerf) { const _fxBake = !!(game.effects && game.effects.length > 2); let _b = 0; do { _bakeGroundPart(pending); _b++; } while (_b < (_fxBake ? 1 : 4) && pending.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < (_fxBake ? 1.5 : 5)); /*PERF_V7 예산 안에서 더 굽기*/ } // SKILL_PERF_V6 스킬 중 바닥 굽기 예산 축소
     } else {
         for (const e of entries) lagDrawCropped(e.c, e.cx, e.cy, GROUND_CHUNK, GROUND_CHUNK, GROUND_CHUNK_SCALE); // LAG_FIX_V1
         // 여유 있을 때 주변 조각 미리 굽기 (매 프레임 한 칸, 이동 방향 이웃부터)
-        if (PERF_TIER < 2 && !window._typingPerf && (window._workMsAvgPerf || 0) < 7 && game.frame % 2 === 0 && performance.now() - (window._drawStart || 0) < 3) { // COMBAT_LAG_V1 사냥 중에도 예산 안에서 미리 굽기
+        if (PERF_TIER < 2 && !window._typingPerf && !(game.effects && game.effects.length > 2) && (window._workMsAvgPerf || 0) < 7 && game.frame % 2 === 0 && performance.now() - (window._drawStart || 0) < 3) { // SKILL_PERF_V6 스킬 중 이웃 미리굽기 중단 // COMBAT_LAG_V1 사냥 중에도 예산 안에서 미리 굽기
             const _mv = game.player.moving ? dir16Vector(game.player.facingDir16 || game.player.facingDir || 'down') : [0, 0];
             const _vx = _mv[0], _vy = _mv[1];
             // 이동 방향 이웃만 미리 굽는다. 네 방향 다 구우면 캐시(12칸)보다 많아
@@ -21096,7 +21097,7 @@ function drawIllustratedGround() {
                     const nx = e.cx + dx, ny = e.cy + dy;
                     if (nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H) continue;
                     const n = _groundChunkEntry(nx, ny);
-                    if (n.parts < GROUND_PARTS) { _bakeGroundPart(n); break outer; }
+                    if (n.parts < GROUND_PARTS) { let _nb = 0; do { _bakeGroundPart(n); _nb++; } while (_nb < 4 && n.parts < GROUND_PARTS && performance.now() - (window._drawStart || 0) < 4); break outer; } /*PERF_V7 이웃 미리굽기 확대*/
                 }
         }
     }
@@ -21237,7 +21238,7 @@ function drawStageCracks(v) {
 
 function drawHqGround(x,y,w,h,alpha,composite){
     const ok = drawHqGroundBase(x,y,w,h,alpha,composite);
-    if (!ok || PERF_TIER >= 2) return ok;
+    if (!ok || PERF_TIER >= 2 || (ctx.canvas === canvas && (PERF_TIER >= 1 || window.__groundPending))) return ok; /*PERF_V7 라이브 원본 바닥 오버레이 생략, 굽기에는 유지*/
     /* MAP_SCENE_V1 텍스처 오버레이: 같은 텍스처를 큰 배율로 한 번 더 얹어 반복을 깬다 */
     const img = hqThemeImg(); if (!img) return ok;
     const _tk = hqThemeKey(game.stage), T = (_tk === 'stone' ? 440 : _tk === 'holy' ? 520 : 704) * 2.37;
@@ -22718,7 +22719,7 @@ function drawTitleScene() {
     }
 }
 
-let _workMsAvg = 8, _frameCount = 0, _tickAcc = 0, _lastRafAt = 0, _scaleCooldown = 0, _titleScreenEl = null, _missCount = 0;
+let _workMsAvg = 8, _frameCount = 0, _tickAcc = 0, _lastRafAt = 0, _scaleCooldown = 0, _titleScreenEl = null, _missCount = 0, _scaleCeiling = 2.2; // SKILL_PERF_V6 스킬 중 버벅여 내린 해상도는 세션 상한으로 기억
 let _pendingRenderScale = null; // 해상도 변경은 다음 프레임 그리기 직전에만 적용 (아래 loop 참고)
 // 게임 틱은 초당 60 기준이다. 120/90Hz 화면에서 rAF마다 업데이트+그리기를 하면
 // 일이 두 배로 늘고 게임 속도도 빨라지므로, 틱이 쌓였을 때만 한 번 돈다.
@@ -22772,18 +22773,22 @@ function loop(now) {
     // LAG_FIX_V1: 그린 프레임 간격으로 놓침을 센다 (120Hz에서도 정확)
     if (_lastDrawAt && !window._powerSave && now - _lastDrawAt > 25 && now - _lastDrawAt < 250) _missCount++;
     _lastDrawAt = now;
-    if (++_frameCount >= 30) { // 0.5초마다 판단
+    if (++_frameCount >= 20) { // SKILL_PERF_V6 0.33초마다 판단(스킬 버벅임에 빨리 반응)
         _frameCount = 0;
         let next = RENDER_SCALE;
         const _zoomCap = window._powerSave ? 1.15 : (game.zoom || 1) < 0.6 ? 1.1 : RENDER_SCALE_MAX; /* POWER_SAVE_V1 */
         if (RENDER_SCALE > _zoomCap) { next = _zoomCap; _scaleCooldown = 300; }
         else if ((_missCount >= 3 || _workMsAvg > 9.5) && !window.__groundPending) { // PERF_BLUR_FIX_V1 바닥 굽는 동안의 끊김으로 해상도를 내리지 않는다
-            if (PERF_TIER < 2) PERF_TIER++;
-            else next = Math.max(RENDER_SCALE_MIN, RENDER_SCALE - 0.15);
-            _scaleCooldown = 300; // LAG_FIX_V1 15초 동안 회복 시도 금지 (해상도 진동·리사이즈 끊김 방지)
-        } else if (_workMsAvg < 4.5 && _missCount === 0 && _scaleCooldown === 0) {
-            if (PERF_TIER > 0) { PERF_TIER--; _scaleCooldown = 900; } /*PERF_V3 품질 깜빡임 방지*/
-            else if (RENDER_SCALE < _zoomCap) next = Math.min(_zoomCap, RENDER_SCALE + 0.05);
+            // SKILL_PERF_V6: 스킬 이펙트가 떠 있을 때 놓치면 파티클·장식 티어보다 내부 해상도를 먼저 내리고,
+            // 내린 값을 세션 상한으로 기억해 회복 때 다시 올려 스킬마다 버벅이는 진동을 막는다.
+            const _fxBusy = !!(game.player && (game.player.skillTimer > 0 || (game.effects && game.effects.length > 2) || (game.particles && game.particles.length > 60)));
+            if (_fxBusy && RENDER_SCALE > 1.4) { next = Math.max(1.4, RENDER_SCALE - 0.2); _scaleCeiling = Math.min(_scaleCeiling, next); }
+            else if (PERF_TIER < 2) PERF_TIER++;
+            else { next = Math.max(RENDER_SCALE_MIN, RENDER_SCALE - 0.15); _scaleCeiling = Math.min(_scaleCeiling, next); }
+            _scaleCooldown = 1800; // SKILL_PERF_V6 30초 동안 회복 시도 금지
+        } else if (_workMsAvg < 4 && _missCount === 0 && _scaleCooldown === 0) {
+            if (PERF_TIER > 0) { PERF_TIER--; _scaleCooldown = 900; }
+            else if (RENDER_SCALE < Math.min(_zoomCap, _scaleCeiling)) { next = Math.min(_zoomCap, _scaleCeiling, RENDER_SCALE + 0.1); _scaleCooldown = 600; } /*PERF_V7 회복 때 캔버스 리사이즈 빈도 감소*/
         }
         _missCount = 0;
         if (next !== RENDER_SCALE) _pendingRenderScale = Math.round(next * 100) / 100;
@@ -26461,8 +26466,8 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version: "2026-12-30-31",date: "2026년 12월 30일",
-    items:[["⚡ 오류 검사·최적화","전 직업 스킬·메뉴·스테이지·던전·농장을 전수 검사해 오류가 없는지 확인했어요. 이동할 때 바닥을 굽느라 생기던 끊김을 줄였어요. 마을·공터 바닥 경계 모양을 한 번만 만들어 재사용하고, 몬스터끼리 밀어내기와 나무·시설 충돌도 가까운 것만 검사해요. 그림과 플레이 방식은 그대로예요."],["🔮 마법사 스킬 5개 이름대로","화염 폭발탄은 둥근 불탄이 한 발씩 날아가 닿으면 둥글게 터지고, 라이트닝 노바는 번개 고리 세 겹이 사방으로 퍼져 나가요. 용암 강타는 거대한 용암 바위 하나가 한 방에 내리꽂히고, 대지 가시 파동은 바위 가시가 땅을 달려 차례로 솟아오르며, 용암 비는 작은 용암 덩이가 비처럼 우수수 쏟아져요. 그림도 다섯 스킬 모두 새로 그렸어요."],["❄️ 얼음 스킬 형태대로","아이스 스피어는 얼음창 한 발이 곧게 날아가 직선상의 적을 최대 세 명까지 꿰뚫으며 지나가요. 아이스 스톰은 떨어지는 조각 대신 얼음 토네이도가 일어나 휘몰아치고, 프로스트 웨이브는 얼음 파도가 물결처럼 퍼져 나가요. 그림도 세 스킬 모두 새로 그렸어요."],["🐢 스킬 시전 속도","모든 스킬의 시전 속도가 30% 느려졌어요. 선딜·활성·후딜, 투사체와 이펙트, 차징까지 같이 느려지고 쿨타임과 기본공격 속도는 그대로예요."],["🎚️ 배경음 덕킹","레벨업·전직·퀘스트 완료·보스 처치 같은 큰 순간과 3차 필살기, NPC와 대화할 때 배경음이 잠깐 살짝 줄었다가 천천히 돌아와요. 효과음과 대화가 또렷하게 들리고, 장소 느낌은 사라지지 않아요. 평소 타격음마다는 줄지 않아 소리가 들쑥날쑥하지 않아요."],["🔥 불·연기 퀄리티 업","불과 연기를 더 공들여 다듬었어요. 네모 칸을 없애고 해상도를 올려 불길이 부드럽게 말려 올라가며, 압력 계산으로 뭉치지 않고 퍼져요. 불씨가 튀고 연기 속까지 불빛이 비쳐요."],["🏘️ 마을·밖 연결과 보스방 벽", "마을과 밖이 자연스럽게 이어지도록 마을 땅에 스테이지 테마를 더 진하게 물들이고, 성벽 밖으로도 테마 색이 단계적으로 번지게 해서 경계가 뚝 끊기지 않게 했어요. 그리고 회피기를 쓰면 보스방 벽을 넘어가던 것을 고쳤어요. 이제 회피·후퇴·돌진으로 벽에 닿으면 벽 앞에서 멈추고, 입구로만 드나들 수 있어요."],["🗺️ 맵 레이어·충돌","맵을 배경·바닥·장식·오브젝트·전경·충돌 6개 레이어로 나눴어요. 풀·꽃·덤불 장식이 전 스테이지에 바람에 흔들리며 깔리고, 나무·시설·가로등은 오브젝트마다 충돌 판정이 생겨 몸이 통과하지 않고 옆으로 미끄러져요. 장식은 그대로 지나갈 수 있고, 캐릭터가 나무 뒤에 있으면 앞쪽 나무가 반투명해져 가려지지 않아요."],["🏹 차징 공격력","차징 화살은 오래 누를수록 공격력이 세져요. 바로 쏘면 공격력 80%, 25% 차징하면 108%, 절반 차징하면 158%, 75% 차징하면 223%, 풀차징(약 2.1초)하면 300%가 돼요. 차징하는 동안 머리 위에 지금 공격력이 몇 %인지 뜨고, 화살도 차징한 만큼 커져요. 자동사냥은 절반 차징(공격력 158%)에서 쏴요."],["🏹 직선 관통 화살","관통한 뒤 돌아오던 화살을 없앴어요. 돌풍 나선 화살·초승달 관통화살 같은 차징 관통 화살은 이제 방향을 바꾸지 않고 곧게 날아가 직선상의 적을 꿰뚫으며 지나가요. 돌아오는 타격 몫은 나가는 한 발에 합쳐서 총위력은 그대로예요."],["🏹 스킬 화살 그림","궁수 스킬 화살을 이름에 맞게 전부 다르게 그렸어요. 맹독 화살은 독이 뚝뚝 떨어지는 촉, 삼연 속사는 세 겹 깃, 바람결 관통 화살은 바람결 리본과 긴 촉, 덫줄 화살은 밧줄 올가미, 태양씨앗 연사는 해바라기 씨앗 촉, 돌풍 나선 화살은 나선 바람, 질풍 후퇴 사격은 뒤로 쓸린 깃과 속도선, 사냥꾼 표식 화살은 표식 고리와 표찰이 달렸어요. 스킬 아이콘도 같은 그림으로 바뀌었어요."],["🏹 움직이며 차징","차징 스킬(초승달 관통화살 등)은 누르고 있는 동안 조이스틱으로 움직이면서 차징할 수 있어요. 조이스틱 손을 떼도 발사되지 않고, 스킬 버튼을 누른 손을 뗄 때만 나가요. 움직이는 동안 대상을 계속 조준해요. 최대 차징 시간은 약 2.1초예요(자동사냥은 중간 차징에서 발사)."],["🦅 은빛 매 소환", "은빛 매가 소환수로 바뀌었어요. 한 마리가 10초 동안 곁을 날며 1초마다 가장 가까운 적 한 명을 습격해요(습격마다 공격력 45%, 총 위력 450%). 쿨타임은 20초이고, 적이 없어도 미리 소환할 수 있어요."],["✨ 스킬 이펙트 완성도", "도트 그림체는 그대로 두고 스킬 이펙트만 다듬었어요. 불필요한 파편을 줄이고, 예고는 살짝 어둡게·타격 순간은 가장 밝고 크게 터지게 명암을 벌렸어요. 프레임 움직임은 부드럽게 이어지고, 그림 위치와 크기를 픽셀 단위로 맞춰 실루엣이 또렷해졌어요."],["🧩 구조 개편", "전투를 Hitbox·Hurtbox와 피해 공식(치명타 확률·치명타 피해·방어 경감)으로 나누고, 아이템 데이터베이스를 JSON 구조(아이템 ID·등급·기본 능력치·랜덤 옵션·겹침 한도·장착 슬롯)로 정리했어요. 몬스터 AI는 Idle·Patrol·Detect·Chase·Attack·Return 상태로 움직이고, 캐릭터 애니메이션은 8방향·상태별로 관리해요. 멀티에서는 위치·공격·아이템·경험치를 서버가 검증해요(서버 파일도 같이 올려야 해요)."],["🧩 시스템 분리", "게임 구조를 캐릭터·전투·몬스터·아이템·월드·UI·네트워크 시스템으로 나눴어요. 각 시스템 아래에 애니메이션·이동·스킬·드랍·던전·포탈·퀘스트 같은 하위 모듈이 정리돼 있어요. 플레이 방식은 그대로예요."],["🧰 개발자모드 카테고리", "개발자 도구를 도구·캐릭터·레벨·골드·스테이지·초기화 카테고리로 나눴어요. 위에서 골라서 보면 돼서 밑으로 계속 내릴 필요가 없어요. 이동 OFF도 자동사냥까지 제대로 멈추게 고쳤어요."],["🏹 궁수 스킬 교체", "삼연 속사와 겹치던 네 발·다섯 발 스킬을 바꿨어요. 바람결 관통 화살(한 발로 직선 관통), 질풍 후퇴 사격(물러나며 한 발), 불꽃 심장탄(큰 탄 한 발+화상), 사냥꾼 표식 화살(표식이 잠시 뒤 터짐). 은빛 매도 궁수 위에 뜨지 않고 대상에게 날아가 습격해요."],["🏹 궁수 이펙트 디테일", "청뢰 사슬화살·은빛 매 소환·초승달 관통화살·불꽃 연발탄 그림을 풀컬러로 선명하게 다듬었어요. 매는 날갯짓하듯 흔들리고, 번개는 깜빡이고, 불꽃은 일렁이며 잔상이 남아요. 너무 크던 크기도 캐릭터에 맞게 줄였어요."],
+    version: "2026-12-30-34",date: "2026년 12월 30일",
+    items:[["⚡ 최적화","새 지역으로 이동할 때 바닥이 더 빨리 완성되고, 해상도 회복 때 화면 크기를 자주 바꾸지 않아 끊김이 줄었어요. 멀리 있는 몬스터와 마을 장식 계산도 건너뛰어요. 그림은 그대로예요."],["💨 회피 버튼 잘 보이게","오른쪽 아래 회피 버튼이 배경에 묻혀 안 보이던 것을 진한 파란 배경과 밝은 테두리로 바꿨어요. 가로모드에서는 스킬 버튼과 겹치지 않게 그 위로 옮겼어요. 모든 캐릭터 공통이고 쿨타임 5초는 그대로예요."],["✨ 스킬 버벅임 개선","스킬을 쓸 때 버벅이던 것을 줄였어요. 이펙트 중에 프레임이 밀리면 내부 해상도를 한 단계 내리고 그 값을 기억해 다시 올려 버벅이는 일이 반복되지 않게 했어요. 불·연기 계산과 바닥 굽기도 스킬 중에는 가볍게 돌려요. 그림과 스킬 성능은 그대로예요."],["⚡ 오류 검사·최적화","전 직업 스킬·메뉴·스테이지·던전·농장을 전수 검사해 오류가 없는지 확인했어요. 이동할 때 바닥을 굽느라 생기던 끊김을 줄였어요. 마을·공터 바닥 경계 모양을 한 번만 만들어 재사용하고, 몬스터끼리 밀어내기와 나무·시설 충돌도 가까운 것만 검사해요. 그림과 플레이 방식은 그대로예요."],["🔮 마법사 스킬 5개 이름대로","화염 폭발탄은 둥근 불탄이 한 발씩 날아가 닿으면 둥글게 터지고, 라이트닝 노바는 번개 고리 세 겹이 사방으로 퍼져 나가요. 용암 강타는 거대한 용암 바위 하나가 한 방에 내리꽂히고, 대지 가시 파동은 바위 가시가 땅을 달려 차례로 솟아오르며, 용암 비는 작은 용암 덩이가 비처럼 우수수 쏟아져요. 그림도 다섯 스킬 모두 새로 그렸어요."],["❄️ 얼음 스킬 형태대로","아이스 스피어는 얼음창 한 발이 곧게 날아가 직선상의 적을 최대 세 명까지 꿰뚫으며 지나가요. 아이스 스톰은 떨어지는 조각 대신 얼음 토네이도가 일어나 휘몰아치고, 프로스트 웨이브는 얼음 파도가 물결처럼 퍼져 나가요. 그림도 세 스킬 모두 새로 그렸어요."],["🐢 스킬 시전 속도","모든 스킬의 시전 속도가 30% 느려졌어요. 선딜·활성·후딜, 투사체와 이펙트, 차징까지 같이 느려지고 쿨타임과 기본공격 속도는 그대로예요."],["🎚️ 배경음 덕킹","레벨업·전직·퀘스트 완료·보스 처치 같은 큰 순간과 3차 필살기, NPC와 대화할 때 배경음이 잠깐 살짝 줄었다가 천천히 돌아와요. 효과음과 대화가 또렷하게 들리고, 장소 느낌은 사라지지 않아요. 평소 타격음마다는 줄지 않아 소리가 들쑥날쑥하지 않아요."],["🔥 불·연기 퀄리티 업","불과 연기를 더 공들여 다듬었어요. 네모 칸을 없애고 해상도를 올려 불길이 부드럽게 말려 올라가며, 압력 계산으로 뭉치지 않고 퍼져요. 불씨가 튀고 연기 속까지 불빛이 비쳐요."],["🏘️ 마을·밖 연결과 보스방 벽", "마을과 밖이 자연스럽게 이어지도록 마을 땅에 스테이지 테마를 더 진하게 물들이고, 성벽 밖으로도 테마 색이 단계적으로 번지게 해서 경계가 뚝 끊기지 않게 했어요. 그리고 회피기를 쓰면 보스방 벽을 넘어가던 것을 고쳤어요. 이제 회피·후퇴·돌진으로 벽에 닿으면 벽 앞에서 멈추고, 입구로만 드나들 수 있어요."],["🗺️ 맵 레이어·충돌","맵을 배경·바닥·장식·오브젝트·전경·충돌 6개 레이어로 나눴어요. 풀·꽃·덤불 장식이 전 스테이지에 바람에 흔들리며 깔리고, 나무·시설·가로등은 오브젝트마다 충돌 판정이 생겨 몸이 통과하지 않고 옆으로 미끄러져요. 장식은 그대로 지나갈 수 있고, 캐릭터가 나무 뒤에 있으면 앞쪽 나무가 반투명해져 가려지지 않아요."],["🏹 차징 공격력","차징 화살은 오래 누를수록 공격력이 세져요. 바로 쏘면 공격력 80%, 25% 차징하면 108%, 절반 차징하면 158%, 75% 차징하면 223%, 풀차징(약 2.1초)하면 300%가 돼요. 차징하는 동안 머리 위에 지금 공격력이 몇 %인지 뜨고, 화살도 차징한 만큼 커져요. 자동사냥은 절반 차징(공격력 158%)에서 쏴요."],["🏹 직선 관통 화살","관통한 뒤 돌아오던 화살을 없앴어요. 돌풍 나선 화살·초승달 관통화살 같은 차징 관통 화살은 이제 방향을 바꾸지 않고 곧게 날아가 직선상의 적을 꿰뚫으며 지나가요. 돌아오는 타격 몫은 나가는 한 발에 합쳐서 총위력은 그대로예요."],["🏹 스킬 화살 그림","궁수 스킬 화살을 이름에 맞게 전부 다르게 그렸어요. 맹독 화살은 독이 뚝뚝 떨어지는 촉, 삼연 속사는 세 겹 깃, 바람결 관통 화살은 바람결 리본과 긴 촉, 덫줄 화살은 밧줄 올가미, 태양씨앗 연사는 해바라기 씨앗 촉, 돌풍 나선 화살은 나선 바람, 질풍 후퇴 사격은 뒤로 쓸린 깃과 속도선, 사냥꾼 표식 화살은 표식 고리와 표찰이 달렸어요. 스킬 아이콘도 같은 그림으로 바뀌었어요."],["🏹 움직이며 차징","차징 스킬(초승달 관통화살 등)은 누르고 있는 동안 조이스틱으로 움직이면서 차징할 수 있어요. 조이스틱 손을 떼도 발사되지 않고, 스킬 버튼을 누른 손을 뗄 때만 나가요. 움직이는 동안 대상을 계속 조준해요. 최대 차징 시간은 약 2.1초예요(자동사냥은 중간 차징에서 발사)."],["🦅 은빛 매 소환", "은빛 매가 소환수로 바뀌었어요. 한 마리가 10초 동안 곁을 날며 1초마다 가장 가까운 적 한 명을 습격해요(습격마다 공격력 45%, 총 위력 450%). 쿨타임은 20초이고, 적이 없어도 미리 소환할 수 있어요."],["✨ 스킬 이펙트 완성도", "도트 그림체는 그대로 두고 스킬 이펙트만 다듬었어요. 불필요한 파편을 줄이고, 예고는 살짝 어둡게·타격 순간은 가장 밝고 크게 터지게 명암을 벌렸어요. 프레임 움직임은 부드럽게 이어지고, 그림 위치와 크기를 픽셀 단위로 맞춰 실루엣이 또렷해졌어요."],["🧩 구조 개편", "전투를 Hitbox·Hurtbox와 피해 공식(치명타 확률·치명타 피해·방어 경감)으로 나누고, 아이템 데이터베이스를 JSON 구조(아이템 ID·등급·기본 능력치·랜덤 옵션·겹침 한도·장착 슬롯)로 정리했어요. 몬스터 AI는 Idle·Patrol·Detect·Chase·Attack·Return 상태로 움직이고, 캐릭터 애니메이션은 8방향·상태별로 관리해요. 멀티에서는 위치·공격·아이템·경험치를 서버가 검증해요(서버 파일도 같이 올려야 해요)."],["🧩 시스템 분리", "게임 구조를 캐릭터·전투·몬스터·아이템·월드·UI·네트워크 시스템으로 나눴어요. 각 시스템 아래에 애니메이션·이동·스킬·드랍·던전·포탈·퀘스트 같은 하위 모듈이 정리돼 있어요. 플레이 방식은 그대로예요."],["🧰 개발자모드 카테고리", "개발자 도구를 도구·캐릭터·레벨·골드·스테이지·초기화 카테고리로 나눴어요. 위에서 골라서 보면 돼서 밑으로 계속 내릴 필요가 없어요. 이동 OFF도 자동사냥까지 제대로 멈추게 고쳤어요."],["🏹 궁수 스킬 교체", "삼연 속사와 겹치던 네 발·다섯 발 스킬을 바꿨어요. 바람결 관통 화살(한 발로 직선 관통), 질풍 후퇴 사격(물러나며 한 발), 불꽃 심장탄(큰 탄 한 발+화상), 사냥꾼 표식 화살(표식이 잠시 뒤 터짐). 은빛 매도 궁수 위에 뜨지 않고 대상에게 날아가 습격해요."],["🏹 궁수 이펙트 디테일", "청뢰 사슬화살·은빛 매 소환·초승달 관통화살·불꽃 연발탄 그림을 풀컬러로 선명하게 다듬었어요. 매는 날갯짓하듯 흔들리고, 번개는 깜빡이고, 불꽃은 일렁이며 잔상이 남아요. 너무 크던 크기도 캐릭터에 맞게 줄였어요."],
       ["🏹 궁수 스킬 이펙트 교체", "청뢰 사슬화살은 번개 사슬화살, 은빛 매 소환은 은빛 매, 초승달 관통화살은 초승달 화살, 불꽃 연발탄은 불꽃탄 그림으로 각각 다르게 바꿨어요. 아이콘도 같이 바꿨어요."],
       ["🔓 스킬 해금 유지", "개발자모드 스킬 전부 해금으로 연 스킬을 한 번 쓰면 다시 잠기던 것을 고쳤어요. 이제 써도, 강화해도, 저장하고 다시 들어와도 해금이 유지돼요. 잠긴 스킬이 퀵슬롯에 남아 있어도 뺄 수 있어요."],
       ["🧰 개발자 도구 통합·👣 이동 ON/OFF", "개발자 메뉴가 도구 하나로 합쳐졌어요. 캐릭터·레벨·골드·스테이지·초기화가 전부 개발자 도구 안에 있어요. 도구에서 이동을 ON/OFF할 수 있고, OFF면 조이스틱·자동사냥·회피로 움직이지 않아요. 개발자모드를 끄면 이동은 다시 켜져요."],
@@ -27490,7 +27495,7 @@ function isFireSkill(id){if(!id)return false;if(id in nameCache)return nameCache
  try{var sk=(game.skills||[]).find(function(f){return f.id===id});if(sk)nm=sk.name||"";}catch(e){}
  if(!nm)try{var row=(typeof SKILL300_DATA!=="undefined"?SKILL300_DATA:[]).find(function(f){return f[1]===id});if(row)nm=row[3]||"";}catch(e){}
  return nameCache[id]=isFireName(nm);}
-function cap(){return (window._powerSave||(typeof PERF_TIER!=="undefined"&&PERF_TIER>=2))?3:6;}
+function cap(){return (window._powerSave||(typeof PERF_TIER!=="undefined"&&PERF_TIER>=2))?2:(typeof PERF_TIER!=="undefined"&&PERF_TIER>=1)?3:4;} /* SKILL_PERF_V6 격자 상한 축소 */
 function makeGrid(x,y){var g={x:x-SPAN/2,y:y-SPAN/2,life:0,seed:Math.random()*100,
  heat:new Float32Array(N*N),smoke:new Float32Array(N*N),vx:new Float32Array(N*N),vy:new Float32Array(N*N),
  h2:new Float32Array(N*N),s2:new Float32Array(N*N),vx2:new Float32Array(N*N),vy2:new Float32Array(N*N),
@@ -27552,7 +27557,7 @@ function step(g,frame){var x,y,i;
  /* 압력 투영: 뭉치지 않고 퍼지게(Jacobi) */
  for(y=1;y<N-1;y++)for(x=1;x<N-1;x++){i=y*N+x;
   g.div[i]=-0.5*(g.vx2[i+1]-g.vx2[i-1]+g.vy2[i+N]-g.vy2[i-N]);g.prs[i]=0;}
- for(var it=0;it<14;it++){for(y=1;y<N-1;y++)for(x=1;x<N-1;x++){i=y*N+x;
+ for(var it=0;it<8;it++) /* SKILL_PERF_V6 압력 반복 축소(모양 유지) */{for(y=1;y<N-1;y++)for(x=1;x<N-1;x++){i=y*N+x;
    g.prs2[i]=(g.div[i]+g.prs[i-1]+g.prs[i+1]+g.prs[i-N]+g.prs[i+N])*.25;}
   var tmp=g.prs;g.prs=g.prs2;g.prs2=tmp;}
  for(y=1;y<N-1;y++)for(x=1;x<N-1;x++){i=y*N+x;
@@ -27572,7 +27577,7 @@ function step(g,frame){var x,y,i;
 function tick(){var frame=(typeof game!=="undefined"&&game.frame)||0;if(frame===lastFrame)return;lastFrame=frame;
  for(var a=pending.length-1;a>=0;a--)if(frame>=pending[a].due){var q=pending.splice(a,1)[0];
   inject(q.t&&q.t.hp>0?q.t.x:q.x,q.t&&q.t.hp>0?q.t.y-18:q.y,q.power,false);}
- if(frame%8===0)try{var mobs=(game.golems||[]).concat(game.northBoss?[game.northBoss]:[]);
+ if(frame%12===0)try{var mobs=(game.golems||[]).concat(game.northBoss?[game.northBoss]:[]);
   for(var v=0;v<mobs.length;v++){var m=mobs[v];
    if(m&&m.hp>0&&m.burnTimer>0)inject(m.x+(Math.random()-.5)*16,m.y-28,.5,true);}}catch(e){}
  for(var l=grids.length-1;l>=0;l--){step(grids[l],frame);if(grids[l].life>150)grids.splice(l,1);}}
@@ -27589,7 +27594,7 @@ function paint(g){if(!g.fx)return;var fd=g.fimg.data,sd=g.simg.data,col=[0,0,0];
  g.sx.putImageData(g.simg,0,0);g.fx.putImageData(g.fimg,0,0);}
 function draw(){if(!grids.length||typeof ctx==="undefined")return;
  ctx.save();var smooth=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=true;
- for(var i=0;i<grids.length;i++){var g=grids[i];paint(g);if(!g.fc)continue;
+ for(var i=0;i<grids.length;i++){var g=grids[i];if(!(typeof PERF_TIER!=="undefined"&&PERF_TIER>=1&&(lastFrame&1)))paint(g);if(!g.fc)continue;
   ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
   ctx.drawImage(g.sc,g.x,g.y,SPAN,SPAN);
   ctx.globalCompositeOperation="lighter";
