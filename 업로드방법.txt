@@ -1,10 +1,10 @@
 더월드 깃허브 업로드 방법
 ========================
 1. 이 zip을 풀어요.
-2. index.html, pack1.js, pack2.js, pack3.js, pack4.js, pack5.js, pack6.js, server.js
-   이 8개 파일과 assets 폴더를 전부 깃허브 저장소에 업로드해요.
-   (8개 파일은 같은 곳에, assets는 폴더째로 올려요)
-3. pack 파일이 하나라도 빠지면 게임 대신 안내 화면이 떠요. pack1.js~pack6.js를 index.html과 같은 위치에 같이 올려주세요.
+2. index.html, pack1.js ~ pack28.js, server.js
+   이 30개 파일과 assets 폴더를 전부 깃허브 저장소에 업로드해요.
+   (30개 파일은 같은 곳에, assets는 폴더째로 올려요)
+3. pack 파일이 하나라도 빠지면 게임 대신 안내 화면이 떠요. pack1.js~pack28.js를 index.html과 같은 위치에 같이 올려주세요.
 4. assets 폴더가 빠지면 명중 이펙트 팩 대신 내장 이펙트로 나와요.
 5. 업로드하면 Render가 자동으로 다시 배포해요.
 
