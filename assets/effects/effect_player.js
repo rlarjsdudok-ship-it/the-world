@@ -1,6 +1,7 @@
 /**
  * The World (더월드) - 422 스킬 이펙트 8프레임 스프라이트 플레이어
- * assets/effects/ 폴더에 theworld_422_skill_effects_v2.zip을 압축 해제한 뒤 사용하세요.
+ * ATLAS_WEBP_V1: 직업별 아틀라스(atlas/<직업>.webp, 672x84 스킬 행) 36장으로 재생해요.
+ * 아틀라스가 없으면 낱장 PNG(file)로 폴백해요.
  */
 class EffectPlayer {
   constructor(options = {}) {
@@ -9,6 +10,7 @@ class EffectPlayer {
     this.byId = new Map();
     this.byName = new Map();
     this.images = new Map();
+    this.atlasImages = new Map();
     this.active = [];
     this.ready = false;
   }
@@ -25,13 +27,31 @@ class EffectPlayer {
     return list.length;
   }
 
+  imageFor(meta) {
+    let rec = this.images.get(meta.file);
+    if (rec) return rec;
+    rec = { img: null, sy: (meta.atlas_row || 0) * 84 };
+    this.images.set(meta.file, rec);
+    const loadSingle = () => {
+      const img = new Image();
+      rec.img = img; rec.sy = 0;
+      img.src = this.basePath + meta.file.split('/').map(encodeURIComponent).join('/');
+    };
+    if (!meta.atlas) { loadSingle(); return rec; }
+    let img = this.atlasImages.get(meta.job);
+    if (!img) {
+      img = new Image();
+      img.onerror = () => { for (const r of this.images.values()) if (r.img === img && r._fallback) r._fallback(); };
+      img.src = this.basePath + meta.atlas.split('/').map(encodeURIComponent).join('/');
+      this.atlasImages.set(meta.job, img);
+    }
+    rec.img = img; rec._fallback = loadSingle;
+    return rec;
+  }
+
   preloadJob(jobName) {
     for (const item of this.byId.values()) {
-      if (item.job === jobName && !this.images.has(item.file)) {
-        const img = new Image();
-        img.src = this.basePath + item.file;
-        this.images.set(item.file, img);
-      }
+      if (item.job === jobName) this.imageFor(item);
     }
   }
 
@@ -48,18 +68,15 @@ class EffectPlayer {
       return null;
     }
 
-    let img = this.images.get(meta.file);
-    if (!img) {
-      img = new Image();
-      img.src = this.basePath + meta.file;
-      this.images.set(meta.file, img);
-    }
+    const rec = this.imageFor(meta);
+    const img = rec.img;
 
     const scale = opts.scale ?? meta.scale ?? 1.6;
     const fps = opts.fps ?? meta.fps ?? 12;
     const effect = {
       meta,
       img,
+      rec,
       x: x + (opts.offsetX ?? meta.offset_x ?? 0),
       y: y + (opts.offsetY ?? meta.offset_y ?? 0),
       scale,
@@ -100,15 +117,16 @@ class EffectPlayer {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     for (const e of this.active) {
-      if (!e.img.complete || e.img.naturalWidth === 0) continue;
+      const img = e.rec ? e.rec.img : e.img;
+      if (!img || !img.complete || img.naturalWidth === 0) continue;
       const fw = e.meta.frame_width;
       const fh = e.meta.frame_height;
       const dw = fw * e.scale;
       const dh = fh * e.scale;
       ctx.globalCompositeOperation = e.blend === 'lighter' ? 'lighter' : 'source-over';
       ctx.drawImage(
-        e.img,
-        e.frame * fw, 0, fw, fh,
+        img,
+        e.frame * fw, e.rec ? e.rec.sy : 0, fw, fh,
         e.x - dw / 2, e.y - dh / 2, dw, dh
       );
     }

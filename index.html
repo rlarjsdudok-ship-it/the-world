@@ -602,7 +602,7 @@
         #title-screen {
             position: absolute;
             inset: 0;
-            z-index: 40;
+            z-index: 41;
             background: #f5ebd6;
             display: flex;
             flex-direction: column;
@@ -938,7 +938,7 @@
         }
         button { text-shadow: 1px 1px 0 rgba(59,36,18,.35); }
         #joystick-area, #joystick-stick { border-radius: 50% !important; }
-    .quick-btn.grant-btn{border-color:#f59e0b!important;box-shadow:0 0 0 2px rgba(245,158,11,.55),0 6px 16px rgba(0,0,0,.4)!important;background:radial-gradient(circle at 35% 30%,#fff7d6,#f7d774)!important}/*GRANT_SIDE_V1 장비 퀵슬롯 옆 열*/#skill-quickslot{flex-direction:row!important;align-items:flex-end}#skill-quickslot .quick-main,#skill-quickslot .quick-grant-col{display:flex;flex-direction:column;gap:7px;align-items:flex-end}#skill-quickslot .quick-grant-col{order:-1;margin-bottom:76px}/*GRANT_DODGE_FIX_V1 장비 열을 회피 버튼 위로*/body.landscape #skill-quickslot{flex-direction:row!important}body.landscape #skill-quickslot .quick-main{flex-direction:row;align-items:flex-end}body.landscape #skill-quickslot .quick-grant-col{flex-direction:column;margin-bottom:0}</style>
+    .quick-btn.grant-btn{border-color:#f59e0b!important;box-shadow:0 0 0 2px rgba(245,158,11,.55),0 6px 16px rgba(0,0,0,.4)!important;background:radial-gradient(circle at 35% 30%,#fff7d6,#f7d774)!important}/*GRANT_ABOVE_V2 장비 스킬: 세로모드는 원래대로 스킬 왼쪽 열(회피 위), 가로모드만 스킬 위쪽 한 줄*/#skill-quickslot{flex-direction:row!important;align-items:flex-end;gap:7px!important}#skill-quickslot .quick-main{display:flex;flex-direction:column;gap:7px;align-items:flex-end}#skill-quickslot .quick-grant-col{display:flex;flex-direction:column!important;gap:7px;align-items:flex-end;align-self:auto;order:-1;margin-bottom:76px;transform:none}body.landscape #skill-quickslot{flex-direction:column!important;align-items:flex-end}body.landscape #skill-quickslot .quick-main{flex-direction:row;align-items:flex-end}body.landscape #skill-quickslot .quick-grant-col{flex-direction:row!important;align-self:flex-start;order:-1;margin-bottom:0;transform:translateX(-72px)}</style>
 <style>#chat-box{position:fixed !important;left:max(70px,calc(50vw - 145px)) !important;width:min(330px,calc(100vw - 148px)) !important;z-index:9998 !important;touch-action:manipulation}/* chat_korean_v5 */#chat-box,#chat-box *{-webkit-user-select:text;user-select:text}#chat-input{user-select:text !important;-webkit-user-select:text !important;touch-action:manipulation}
 input,textarea{user-select:text !important;-webkit-user-select:text !important}/* chat_korean_v3 */#chat-send{touch-action:manipulation;min-height:42px}#title-touch-btn,.tool-popover-item{box-shadow:none !important;outline:none;-webkit-tap-highlight-color:transparent}</style>
 <style id="hud-overlap-fix">
@@ -1030,7 +1030,7 @@ input,textarea{touch-action:manipulation}
 body.landscape #game-container{width:min(100vw,calc(100dvh * 932 / 430)) !important;height:min(100dvh,calc(100vw * 430 / 932)) !important;min-height:0 !important;max-width:none !important;max-height:none !important;border-radius:14px}
 body.landscape #menu-bar{top:10px !important;left:196px !important}
 body.landscape #pad-zone{top:52px !important}
-body.landscape #skill-quickslot{flex-direction:row !important;align-items:flex-end;right:10px !important;bottom:10px !important;gap:6px !important}
+body.landscape #skill-quickslot{flex-direction:column!important;align-items:flex-end;right:10px!important;bottom:10px!important;gap:6px!important}
 body.landscape .quick-row{flex-direction:column !important;gap:6px !important}
 body.landscape .quick-btn{width:52px !important;height:52px !important}
 body.landscape #chat-toggle{left:10px !important;bottom:10px !important}
@@ -1058,7 +1058,64 @@ body.landscape-rot-neg #game-container{transform:rotate(-90deg)}html,body,#game-
 .eqdoll-slot.selected,.inv-icon-tile.selected{box-shadow:0 0 0 3px rgba(240,161,60,.55) !important}
 .rarity-name-hero{color:#9333ea !important}
 </style>
-</head>
+<script>/*PWA_V1 홈 화면 앱 설치 + 오프라인 캐시 (http/https에서만)*/
+(function(){
+ if(!/^https?:$/.test(location.protocol))return;
+ function addLink(rel,href,extra){var l=document.createElement('link');l.rel=rel;l.href=href;if(extra)for(var k in extra)l.setAttribute(k,extra[k]);document.head.appendChild(l);}
+ addLink('manifest','manifest.webmanifest');
+ addLink('icon','icon-192.png',{type:'image/png',sizes:'192x192'});
+ addLink('apple-touch-icon','apple-touch-icon.png',{sizes:'180x180'});
+ var standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/TheWorldApp/.test(navigator.userAgent);window.__theWorldApp=/TheWorldApp/.test(navigator.userAgent); /*APP_V1*/
+ function pill(id,text,onclick){
+   var old=document.getElementById(id);if(old)old.remove();
+   var d=document.createElement('div');d.id=id;
+   d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:2147483646;background:rgba(43,29,58,.88);color:#fff3d6;border:1px solid rgba(255,211,106,.7);border-radius:999px;padding:8px 14px;font-family:sans-serif;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center';
+   var s=document.createElement('span');s.textContent=text;s.style.cursor=onclick?'pointer':'default';if(onclick)s.onclick=onclick;d.appendChild(s);
+   var x=document.createElement('span');x.textContent='✕';x.style.cssText='cursor:pointer;opacity:.8;padding:0 2px';
+   x.onclick=function(){d.remove();try{localStorage.setItem('the_world_pwa_dismissed',String(Date.now()));}catch(e){}};
+   d.appendChild(x);document.body.appendChild(d);return d;
+ }
+ function dismissed(){try{var t=+localStorage.getItem('the_world_pwa_dismissed')||0;return Date.now()-t<7*24*3600*1000;}catch(e){return false;}}
+ var deferred=null;
+ window.addEventListener('beforeinstallprompt',function(e){
+   e.preventDefault();deferred=e;
+   if(standalone||dismissed())return;
+   var show=function(){pill('tw-pwa-install','📲 홈 화면에 앱으로 설치',function(){
+     var d=document.getElementById('tw-pwa-install');if(d)d.remove();
+     if(!deferred)return;deferred.prompt();
+     deferred.userChoice.then(function(){deferred=null;});
+   });};
+   if(document.body)show();else document.addEventListener('DOMContentLoaded',show);
+ });
+ window.addEventListener('appinstalled',function(){var d=document.getElementById('tw-pwa-install');if(d)d.remove();});
+ // iOS 사파리는 설치 버튼이 없어 안내만 띄운다
+ var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ if(isIOS&&!standalone&&!dismissed()){
+   var showIOS=function(){pill('tw-pwa-install','📲 공유 버튼 → 홈 화면에 추가하면 앱처럼 열려요',null);};
+   if(document.body)showIOS();else document.addEventListener('DOMContentLoaded',showIOS);
+ }
+ window.addEventListener('offline',function(){if(document.body)pill('tw-pwa-offline','📴 오프라인이에요 · 받은 그림으로 플레이해요',null);});
+ window.addEventListener('online',function(){var d=document.getElementById('tw-pwa-offline');if(d)d.remove();});
+ if('serviceWorker' in navigator){
+   var hadController=!!navigator.serviceWorker.controller,reloading=false;
+   navigator.serviceWorker.addEventListener('controllerchange',function(){
+     if(hadController&&!reloading){reloading=true;location.reload();}
+   });
+   window.addEventListener('load',function(){
+     navigator.serviceWorker.register('sw.js').then(function(reg){
+       function watch(w){if(!w)return;w.addEventListener('statechange',function(){
+         if(w.state==='installed'&&navigator.serviceWorker.controller&&document.body){
+           pill('tw-pwa-update','🔄 새 버전이 있어요 · 눌러서 업데이트',function(){w.postMessage({type:'SKIP_WAITING'});});
+         }});}
+       if(reg.waiting&&navigator.serviceWorker.controller&&document.body){
+         pill('tw-pwa-update','🔄 새 버전이 있어요 · 눌러서 업데이트',function(){reg.waiting.postMessage({type:'SKIP_WAITING'});});
+       }
+       reg.addEventListener('updatefound',function(){watch(reg.installing);});
+     }).catch(function(){});
+   });
+ }
+})();
+</script></head>
 <body>
 <div id="game-container">
     <div id="title-screen">
@@ -1075,38 +1132,157 @@ body.landscape-rot-neg #game-container{transform:rotate(-90deg)}html,body,#game-
         </div>
         <button id="title-touch-btn" aria-label="게임 시작"></button>
     </div>
-    <script>/*BOOT_GUARD_V2 불러오는 중을 파일 없음으로 오인하지 않게*/
+    <script>window.__TW_STAGED_CFG={"core":[1,2,3,4,5,6,7,8,9,22,23,24,25,26],"lanes":[[10,11,12,13,14,15,16,17,18],[19,20,21],[27,28]],"v":"cd3cebec69","lens":[351079,5375199,139403,276743,186323,160883,132495,243807,207919,178871,217307,175403,179099,140871,114019,248147,154007,172103,161627,142751,192635,163807,185079,187399,178527,202879,198535,199135,144183,159019,130887,142719,210835,242783,139355,178863,296827,184663,158047,201255,179983,182711,160887,191531,225791,202119,240431,159011,185279,187987,149219,210195,162371,194391,199883,179103,182387,167907,188811,185567,193511,187479,189951,197187,166439,186803,149599,173839,194087,219191,148327,176655,210663,199531,119,119,1752915,118267,4855,148951,219623,179711,181439,156095,284951,258479,220223,230727,211967,192607,180099,138335,317743,152235,200215,237795,237699,242251,211927,190815,201703,208775,218159,196895,193319,194939,227247,151071,188559,219195,332711,140715,197751,207055,226867,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,287479,277159,6616695,3906319,4311351,4292659,491487,4792215,39195,118,1006603,382383,138519,57107,6255,31023,189083,2037619,142595,72279,196903,229771,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,4979,6291,6263,6675,5655,6635,7151,5051,6587,6487,6435,5883,7175,7499,168575,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,1924311,44407,141471,148615,145599,152883,152731,128159,268483,356959,20631,146415,376667,341043,234571,450639,357855,273863,503047,468071,309215,24075,114,114,14127,114,114,32643,114,114,51543,37607,32199,118,118,114,27147,13243,19599,42171,15403,26567,16479,4763,11087,38879,24831,44411,55847,70351,114,78463,80203,114,31903,14463,23415,11223,16023,10355,7591,2839,8275,78735,90111,114,58871,87879,70111,61611,82351,104883,97887,77151,76359,37847,33419,25675,16387,6759,114,97391,44083,114,76911,76003,114,42143,21951,114,40235,16995,46599,60591,36863,30671,13095,6911,13503,18407,16583,26627,44767,11739,39471,92783,73163,39307,47991,45479,114,35703,13267,114,28415,23755,18191,85287,7879,114,32431,79011,85079,23079,64787,75387,59743,62503,56095,25207,12339,19423,165127,106839,109339,8079,4655,8055,454503,97931,927431,15147],"ranges":{"1":[0,1],"2":[1,8],"3":[9,29],"4":[30,48],"5":[49,68],"6":[69,83],"7":[84,100],"8":[101,117],"9":[118,127],"10":[127,128],"11":[128,129],"12":[129,131],"13":[131,145],"14":[145,145],"15":[145,146],"16":[146,147],"17":[147,148],"18":[148,148],"19":[149,150],"20":[150,159],"21":[160,174],"22":[175,214],"23":[214,215],"24":[215,219],"25":[220,239],"26":[240,252],"27":[253,309],"28":[310,381]}};
+/*STAGED_LOAD_V1 단계별 불러오기: 핵심 팩 먼저, 나머지는 플레이하면서 뒤에서*/
 (function(){
+var CFG=window.__TW_STAGED_CFG||{core:[],lanes:[],v:'',lens:[],ranges:{}};
 window.__twBootErr='';window.__twPackErr={};
 window.addEventListener('error',function(e){
  var t=e&&e.target;
  if(t&&t.tagName==='SCRIPT'&&t.src){var m=/pack(\d+)\.js/.exec(t.src);if(m)window.__twPackErr[m[1]]=true;}
  if(!window.__twMainReady&&e.message)window.__twBootErr=String(e.message).slice(0,180);
 },true);
-var EXPECTED_PACKS=28;/*__TW_EXPECTED_PACKS__*/
-function expected(){
- if(EXPECTED_PACKS>0){var o=[];for(var k=1;k<=EXPECTED_PACKS;k++)o.push(k);return o;}
- var tags=document.querySelectorAll('script[src*="pack"]'),out=[];
- for(var i=0;i<tags.length;i++){var m=/pack(\d+)\.js/.exec(tags[i].getAttribute('src')||'');if(m)out.push(+m[1]);}
- return out;
+var LENS=CFG.lens||[],raw=[],done={},writing={},pendImg={},pendMedia={},pendDom=[];
+function token(i){return (i===130||i===131)?'data:audio/wav;base64,#twasset='+i:'data:image/png;base64,#twasset='+i;}
+function tokIdx(v){if(typeof v!=='string')return -1;var m=/#twasset=(\d+)$/.exec(v);return m?+m[1]:-1;}
+function reg(map,i,el){(map[i]=map[i]||[]).push(el);}
+function clearCaches(imgs){
+ try{[_silCache,_whiteCellCache,_darkCellCache,_filteredCellCache].forEach(function(c){imgs.forEach(function(im){var m=c.get(im);if(m)m.clear();});});}catch(e){}
+ try{_skillOccCache.clear();}catch(e){}
+ try{_dotMotifBoostCache.clear();}catch(e){}
 }
-function missing(){
- var exp=expected();if(!exp.length)return[];
- var l=window.__TW_PACKS_LOADED||{},m=[];
- for(var i=0;i<exp.length;i++)if(!l[exp[i]])m.push('pack'+exp[i]+'.js');
- return m;
+function onAsset(i){
+ var imgs=pendImg[i]||[];delete pendImg[i];
+ imgs.forEach(function(im){try{im.__twTok=null;imgDesc.set.call(im,raw[i]);}catch(e){}});
+ var meds=pendMedia[i]||[];delete pendMedia[i];
+ meds.forEach(function(a){try{var was=a.__twWantPlay||(!a.paused&&!a.ended);a.__twTok=null;medDesc.set.call(a,raw[i]);if(was){var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}});
+ pendDom=pendDom.filter(function(d){
+  if(d.i!==i)return true;
+  try{
+   if(d.kind==='img')imgDesc.set.call(d.el,raw[i]);
+   else d.el.setAttribute('style',d.el.getAttribute('style').split(token(i)).join(raw[i]));
+  }catch(e){}
+  return false;
+ });
+ clearCaches(imgs);updatePill();
 }
-function loadedCount(){
- var exp=expected(),l=window.__TW_PACKS_LOADED||{},n=0;
- for(var i=0;i<exp.length;i++)if(l[exp[i]])n++;
- return {n:n,total:exp.length};
+if(LENS.length){
+ window.__TW_ASSETS=new Proxy(raw,{
+  get:function(t,p){
+   if(p==='length')return LENS.length;
+   if(typeof p==='string'&&/^\d+$/.test(p)){var i=+p;if(done[i])return raw[i];return token(i);}
+   var v=t[p];return typeof v==='function'?v.bind(t):v;
+  },
+  set:function(t,p,v){
+   if(typeof p==='string'&&/^\d+$/.test(p)){var i=+p;
+    if(typeof v==='string'&&raw[i]&&v.indexOf(token(i))===0)v=raw[i]+v.slice(token(i).length);
+    raw[i]=v;
+    if(!done[i]&&typeof v==='string'&&LENS[i]&&v.length===LENS[i]){done[i]=true;onAsset(i);}
+    return true;}
+   t[p]=v;return true;
+  }
+ });
 }
+var imgDesc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+var medDesc=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
+if(imgDesc&&imgDesc.set){
+ Object.defineProperty(HTMLImageElement.prototype,'src',{
+  get:function(){return this.__twTok||imgDesc.get.call(this);},
+  set:function(v){var i=tokIdx(v);
+   if(i>=0&&!done[i]){this.__twTok=v;reg(pendImg,i,this);imgDesc.set.call(this,v);}
+   else{this.__twTok=null;imgDesc.set.call(this,v);}},
+  configurable:true,enumerable:true});
+}
+if(medDesc&&medDesc.set){
+ Object.defineProperty(HTMLMediaElement.prototype,'src',{
+  get:function(){return this.__twTok||medDesc.get.call(this);},
+  set:function(v){var i=tokIdx(v);
+   if(i>=0&&!done[i]){this.__twTok=v;reg(pendMedia,i,this);medDesc.set.call(this,v);}
+   else{this.__twTok=null;medDesc.set.call(this,v);}},
+  configurable:true,enumerable:true});
+ var origPlay=HTMLMediaElement.prototype.play;
+ HTMLMediaElement.prototype.play=function(){if(this.__twTok)this.__twWantPlay=true;return origPlay.apply(this,arguments);};
+ var OrigAudio=window.Audio;
+ window.Audio=function(src){var a=new OrigAudio();if(src!==undefined)a.src=src;return a;};
+ window.Audio.prototype=OrigAudio.prototype;
+}
+function scanDom(root){
+ if(!root||root.nodeType!==1)return;
+ var els=[];
+ if(root.tagName==='IMG')els.push(root);
+ if(root.querySelectorAll)root.querySelectorAll('img').forEach(function(e){els.push(e);});
+ els.forEach(function(el){var i=tokIdx(el.getAttribute&&el.getAttribute('src'));
+  if(i>=0){if(done[i]){try{imgDesc.set.call(el,raw[i]);}catch(e){}}
+   else if(el.__twDomTok!==i){el.__twDomTok=i;pendDom.push({i:i,el:el,kind:'img'});}}});
+ var styled=[];
+ if(root.getAttribute&&root.getAttribute('style'))styled.push(root);
+ if(root.querySelectorAll)root.querySelectorAll('[style*="twasset="]').forEach(function(e){styled.push(e);});
+ styled.forEach(function(el){var st=el.getAttribute('style')||'';var m=/#twasset=(\d+)/g,mm;
+  while((mm=m.exec(st))){var i=+mm[1];
+   if(done[i]){try{el.setAttribute('style',st.split(token(i)).join(raw[i]));st=el.getAttribute('style')||'';}catch(e){}}
+   else pendDom.push({i:i,el:el,kind:'style'});}});
+}
+if(LENS.length&&window.MutationObserver){
+ new MutationObserver(function(muts){muts.forEach(function(mu){
+  if(mu.type==='childList')mu.addedNodes.forEach(scanDom);
+  else if(mu.target)scanDom(mu.target);
+ });}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src','style']});
+}
+var totalPacks=CFG.core.length+CFG.lanes.reduce(function(a,l){return a+l.length;},0);
+var failed={};
+function loadedCount(){var l=window.__TW_PACKS_LOADED||{},n=0;for(var k in l)if(l[k])n++;return n;}
+function pill(){
+ var d=document.getElementById('tw-staged-pill');
+ if(!d&&document.body){d=document.createElement('div');d.id='tw-staged-pill';
+  d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:2147483645;background:rgba(43,29,58,.82);color:#fff3d6;border:1px solid rgba(255,211,106,.65);border-radius:999px;padding:6px 14px;font-family:sans-serif;font-size:12px;font-weight:800;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+  document.body.appendChild(d);}
+ return d;
+}
+function updatePill(){
+ if(!totalPacks)return;
+ var d=pill();if(!d)return;
+ var n=loadedCount(),bad=Object.keys(failed).length;
+ if(bad){d.style.pointerEvents='auto';d.textContent='그림 파일 '+Object.keys(failed).map(function(k){return 'pack'+k+'.js';}).join(', ')+'를 못 받았어요 · 눌러서 다시 받기';
+  d.onclick=function(){var f=Object.keys(failed);failed={};updatePill();f.forEach(function(k){loadPack(+k,0,null);});};return;}
+ d.style.pointerEvents='none';d.onclick=null;
+ if(n>=totalPacks){d.textContent='그림·음악을 다 받았어요';setTimeout(function(){if(d.parentNode)d.remove();},1800);}
+ else d.textContent='그림 받는 중 '+n+'/'+totalPacks+' · 먼저 플레이할 수 있어요';
+}
+function loadPack(n,attempt,next){
+ var range=(CFG.ranges||{})[n];
+ if(range)for(var i=range[0];i<=range[1];i++)writing[i]=true;
+ var s=document.createElement('script');
+ s.src='pack'+n+'.js?v='+CFG.v+(attempt?'&r='+attempt+'_'+Date.now():'');
+ s.onload=function(){
+  if(range)for(var i=range[0];i<=range[1];i++)delete writing[i];
+  delete failed[n];updatePill();if(next)next();
+ };
+ s.onerror=function(){
+  if(range)for(var i=range[0];i<=range[1];i++)delete writing[i];
+  if(attempt<3)setTimeout(function(){loadPack(n,attempt+1,next);},1200*(attempt+1));
+  else{failed[n]=true;updatePill();if(next)next();}
+ };
+ document.head.appendChild(s);
+}
+var stagedStarted=false;
+window.__twStartStaged=function(){
+ if(stagedStarted||!CFG.lanes.length)return;stagedStarted=true;
+ updatePill();
+ CFG.lanes.forEach(function(lane){
+  var idx=0;(function step(){if(idx>=lane.length)return;loadPack(lane[idx++],0,step);})();
+ });
+};
+window.__twStaged={core:CFG.core,total:totalPacks,loaded:loadedCount,
+ assetDone:function(i){return !!done[i];},
+ doneCount:function(){return Object.keys(done).length;}};
+function expected(){return CFG.core;}
+function missing(){var l=window.__TW_PACKS_LOADED||{};return CFG.core.filter(function(k){return !l[k];}).map(function(k){return 'pack'+k+'.js';});}
 function removeDiag(){var d=document.getElementById('tw-boot-diag');if(d)d.remove();}
 function diag(){
  if(window.__twMainReady){removeDiag();return;}
  var t=document.getElementById('title-screen');if(!t||t.style.display==='none'){removeDiag();return;}
- var exp=expected(),miss=missing(),lc=loadedCount();
- var stillLoading=exp.length>0&&document.readyState!=='complete'&&!Object.keys(window.__twPackErr).length;
+ var miss=missing(),n=CFG.core.length-miss.length;
+ var stillLoading=CFG.core.length>0&&document.readyState!=='complete'&&!Object.keys(window.__twPackErr).length;
  var d=document.getElementById('tw-boot-diag');
  if(!d){d=document.createElement('div');d.id='tw-boot-diag';
   d.style.cssText='position:fixed;left:14px;right:14px;bottom:14px;z-index:2147483646;background:#fffaf0;border:2px solid #e8a33d;border-radius:16px;padding:14px;font-family:sans-serif;color:#4a2c14;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25)';
@@ -1114,8 +1290,8 @@ function diag(){
  var body;
  if(stillLoading){
   body='<div style="font-size:17px;font-weight:900;margin-bottom:6px">게임 파일을 불러오는 중이에요</div>'
-   +'<div style="font-size:14px;line-height:1.55">그림·음악 파일 '+lc.n+'/'+lc.total+'개를 받았어요.<br>다 받을 때까지 잠깐만 기다려주세요.</div>';
- }else if(exp.length&&miss.length){
+   +'<div style="font-size:14px;line-height:1.55">꼭 필요한 그림부터 받고 있어요 ('+n+'/'+CFG.core.length+').<br>나머지는 플레이하면서 뒤에서 받아요.</div>';
+ }else if(CFG.core.length&&miss.length){
   body='<div style="font-size:17px;font-weight:900;margin-bottom:6px">게임을 불러오지 못했어요</div>'
    +'<div style="font-size:14px;line-height:1.55">없는 파일: <b>'+miss.join(', ')+'</b><br>index.html과 같은 위치에 같이 올려주세요.</div>'
    +'<button id="tw-boot-reload" style="margin-top:10px;padding:11px 26px;border:none;border-radius:999px;background:#ef9f2b;color:#fff;font-size:15px;font-weight:900;cursor:pointer">새로 불러오기</button>';
@@ -1175,7 +1351,7 @@ init();
         <div style="font-size:14px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);text-align:center;z-index:1">아이디와 비밀번호로 로그인하면<br>어느 기기에서든 같은 캐릭터를 쓸 수 있어요.</div>
         <input id="acc-id" name="username" type="text" lang="ko" inputmode="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="아이디" onkeydown="accountInputKey(event,this)" style="width:80%;max-width:320px;padding:14px;border-radius:14px;border:2px solid #d7c09e;font-size:16px;position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,0.92)">
         <input id="acc-pw" name="password" type="password" lang="ko" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="비밀번호" onkeydown="accountInputKey(event,this)" style="width:80%;max-width:320px;padding:14px;border-radius:14px;border:2px solid #d7c09e;font-size:16px;position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,0.92)">
-        <button onclick="accountLoginScreen()" style="width:80%;max-width:320px;padding:14px;border-radius:14px;border:none;background:#f59e0b;color:#fff;font-size:17px;font-weight:900;cursor:pointer;z-index:1">로그인 / 계정 만들기</button>
+        <button onclick="accountLoginScreen('login')" style="width:80%;max-width:320px;padding:14px;border-radius:14px;border:none;background:#f59e0b;color:#fff;font-size:17px;font-weight:900;cursor:pointer;z-index:1">로그인</button><button onclick="accountLoginScreen('create')" style="width:80%;max-width:320px;padding:12px;border-radius:14px;border:2px solid #fff;background:transparent;color:#fff;font-size:15px;font-weight:900;cursor:pointer;z-index:1">계정 만들기</button>
         <button onclick="accountSkip()" style="background:transparent;border:none;box-shadow:none !important;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);font-size:14px;cursor:pointer;z-index:1">계정 없이 시작</button>
         <div id="acc-err" style="color:#dc2626;font-size:14px;font-weight:700"></div>
     </div>
@@ -1254,7 +1430,7 @@ init();
     </div>
     <button id="auto-btn" onclick="toggleAutoHunt()"><svg class="auto-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="auto-ring"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 3.8v3.4h-3.4"/></g><path d="M8.4 15.6 15.4 8.6"/><path d="M13.7 6.9l3.4 3.4"/><path d="M6.7 13.9l3.4 3.4"/><path d="M5.4 18.6l1.5-1.5"/></svg><span class="quick-name" id="auto-label">자동</span></button>
 <button id="target-btn" onclick="cycleTarget()" title="타겟 변경" style="position:absolute;left:74px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:27;width:52px;height:52px;border-radius:50% !important;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.12);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:3px 0 2px;color:#fff;cursor:pointer"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="#f87171" stroke="none"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span style="font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);line-height:1">타겟</span></button>
-    <button id="dodge-btn" onpointerdown="event.preventDefault();event.stopPropagation();useDodge()" onclick="useDodge()" title="회피 (쿨타임 5초)" style="position:absolute;right:74px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;width:64px;height:64px;touch-action:none;border-radius:50% !important;border:3px solid #e9d5ff;background:rgba(88,28,135,.88)/*DODGE_COLOR_V2 보라*/;box-shadow:0 3px 14px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 0 2px;color:#fff;cursor:pointer"><svg width="28" height="22" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))"><path d="M2 6h11a3 3 0 1 0-3-3"/><path d="M2 11h15a3 3 0 1 1-3 3"/><path d="M2 16h7"/></svg><span style="font-size:12px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);line-height:1">회피</span><span id="dodge-cd" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,0,0,.38);font-size:15px;font-weight:900;color:#fff"></span></button>
+    <button id="dodge-btn" onpointerdown="event.preventDefault();event.stopPropagation();useDodge()" onclick="useDodge()" title="회피 (쿨타임 5초)" style="position:absolute;right:74px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;width:64px;height:64px;touch-action:none;border-radius:50% !important;border:3px solid #e9d5ff;background:rgba(88,28,135,.88)/*DODGE_COLOR_V2 보라*/;box-shadow:0 3px 14px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,255,255,.25);display:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 0 2px;color:#fff;cursor:pointer"><svg width="28" height="22" viewBox="0 0 24 20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))"><path d="M2 6h11a3 3 0 1 0-3-3"/><path d="M2 11h15a3 3 0 1 1-3 3"/><path d="M2 16h7"/></svg><span style="font-size:12px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);line-height:1">회피</span><span id="dodge-cd" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(0,0,0,.38);font-size:15px;font-weight:900;color:#fff"></span></button>
     <button id="chat-toggle" onclick="toggleChat()">💬<span id="chat-badge">0</span></button>
     <style id="screen-talk-style">/* SCREEN_TALK_V1 */#chat-log,#chat-badge{display:none!important}#chat-box{height:auto!important;max-height:none!important;padding:8px!important}
 /* BUTTON_5_V1 투명 미니멀 화이트 라인 */
@@ -1325,50 +1501,32 @@ window.__pixiReady = (async function () {
     }
 })();
 </script>
-<script src="pack1.js?v=2c6c6dafcb"></script>
-<script src="pack2.js?v=2c6c6dafcb"></script>
-<script src="pack3.js?v=2c6c6dafcb"></script>
-<script src="pack4.js?v=2c6c6dafcb"></script>
-<script src="pack5.js?v=2c6c6dafcb"></script>
-<script src="pack6.js?v=2c6c6dafcb"></script>
-<script src="pack7.js?v=2c6c6dafcb"></script>
-<script src="pack8.js?v=2c6c6dafcb"></script>
-<script src="pack9.js?v=2c6c6dafcb"></script>
-<script src="pack10.js?v=2c6c6dafcb"></script>
-<script src="pack11.js?v=2c6c6dafcb"></script>
-<script src="pack12.js?v=2c6c6dafcb"></script>
-<script src="pack13.js?v=2c6c6dafcb"></script>
-<script src="pack14.js?v=2c6c6dafcb"></script>
-<script src="pack15.js?v=2c6c6dafcb"></script>
-<script src="pack16.js?v=2c6c6dafcb"></script>
-<script src="pack17.js?v=2c6c6dafcb"></script>
-<script src="pack18.js?v=2c6c6dafcb"></script>
-<script src="pack19.js?v=2c6c6dafcb"></script>
-<script src="pack20.js?v=2c6c6dafcb"></script>
-<script src="pack21.js?v=2c6c6dafcb"></script>
-<script src="pack22.js?v=2c6c6dafcb"></script>
-<script src="pack23.js?v=2c6c6dafcb"></script>
-<script src="pack24.js?v=2c6c6dafcb"></script>
-<script src="pack25.js?v=2c6c6dafcb"></script>
-<script src="pack26.js?v=2c6c6dafcb"></script>
-<script src="pack27.js?v=2c6c6dafcb"></script>
-<script src="pack28.js?v=2c6c6dafcb"></script>
+<script src="pack1.js?v=cd3cebec69"></script>
+<script src="pack2.js?v=cd3cebec69"></script>
+<script src="pack3.js?v=cd3cebec69"></script>
+<script src="pack4.js?v=cd3cebec69"></script>
+<script src="pack5.js?v=cd3cebec69"></script>
+<script src="pack6.js?v=cd3cebec69"></script>
+<script src="pack7.js?v=cd3cebec69"></script>
+<script src="pack8.js?v=cd3cebec69"></script>
+<script src="pack9.js?v=cd3cebec69"></script>
+<script src="pack22.js?v=cd3cebec69"></script>
+<script src="pack23.js?v=cd3cebec69"></script>
+<script src="pack24.js?v=cd3cebec69"></script>
+<script src="pack25.js?v=cd3cebec69"></script>
+<script src="pack26.js?v=cd3cebec69"></script>
 <script>
 // __TW_PACK_GUARD_V2
+// __TW_PACK_GUARD_V3 단계별 불러오기: 핵심 팩이 없으면 막고, 나머지는 뒤에서 받는다
 (function(){
-var lens=[351079,5375199,139403,276743,186323,160883,132495,243807,207919,178871,217307,175403,179099,140871,114019,248147,154007,172103,161627,142751,192635,163807,185079,187399,178527,202879,198535,199135,144183,159019,130887,142719,210835,242783,139355,178863,296827,184663,158047,201255,179983,182711,160887,191531,225791,202119,240431,159011,185279,187987,149219,210195,162371,194391,199883,179103,182387,167907,188811,185567,193511,187479,189951,197187,166439,186803,149599,173839,194087,219191,148327,176655,210663,199531,119,119,1752915,118267,4855,148951,219623,179711,181439,156095,284951,258479,220223,230727,211967,192607,180099,138335,317743,152235,200215,237795,237699,242251,211927,190815,201703,208775,218159,196895,193319,194939,227247,151071,188559,219195,332711,140715,197751,207055,226867,361203,179691,184551,188847,192779,185515,108771,931199,453283,436399,236507,262163,2518871,2850455,3050391,1635987,1798995,86203,48427,100887,63743,73915,87071,71751,80295,70399,35111,104859,287479,277159,7567806,3906319,4311351,4292659,531094,4792215,39195,118,1006603,429014,138519,57107,6255,31023,237042,2037619,142595,75894,234554,268846,100983,114759,109535,119999,123719,129511,122419,149795,140527,164719,117243,106987,123171,129915,142843,107355,137167,146675,141267,126119,127519,136703,131371,131519,111003,116967,133775,145851,156783,144915,149479,157063,132107,138763,5766,6962,6818,7206,6062,6982,7782,5906,7142,7026,7002,6242,7522,7930,181118,2552239,3583543,736511,481919,267147,586531,1527491,384907,556871,560467,119839,43899,44395,168999,110495,59175,32331,78615,78591,46847,71439,85343,61407,46003,55623,22547,1924311,44407,141471,148615,145599,152883,152731,128159,268483,356959,47274,158006,376667,341043,234571,450639,357855,273863,503047,468071,309215,24075,114,114,14127,114,114,32643,114,114,51543,37607,32199,118,118,114,27147,13243,19599,42171,15403,26567,16479,4763,11087,38879,24831,44411,55847,70351,114,78463,80203,114,31903,14463,23415,11223,16023,10355,7591,2839,8275,78735,90111,114,58871,87879,70111,61611,82351,104883,97887,77151,76359,37847,33419,25675,16387,6759,114,97391,44083,114,76911,76003,114,42143,21951,114,40235,16995,46599,60591,36863,30671,13095,6911,13503,18407,16583,26627,44767,11739,39471,92783,73163,39307,47991,45479,114,35703,13267,114,28415,23755,18191,85287,7879,114,32431,79011,85079,23079,64787,75387,59743,62503,56095,25207,12339,19423,165127,106839,109339,8079,4655,8055,454503,103614,927431,15147];
+var core=[1,2,3,4,5,6,7,8,9,22,23,24,25,26];
 var loaded=window.__TW_PACKS_LOADED||{};
-var missing=[];
-for(var p=1;p<=28;p++) if(!loaded[p]) missing.push("pack"+p+".js");
-var a=window.__TW_ASSETS; if(!Array.isArray(a)) a=[];
-var bad=missing.length>0;
-for(var i=0;i<lens.length;i++){ if(typeof a[i]!=="string"||a[i].length!==lens[i]){bad=true; a[i]="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";}}
-window.__TW_ASSETS=a;
-if(!bad) return;
+var missing=core.filter(function(p){return !loaded[p];}).map(function(p){return "pack"+p+".js";});
+if(!missing.length){ if(window.__twStartStaged)window.__twStartStaged(); return; }
 function show(){ if(document.getElementById("tw-pack-missing")) return;
  var d=document.createElement("div"); d.id="tw-pack-missing"; d.setAttribute("role","alert");
  d.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#fff6e5;color:#4a2c14;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:sans-serif;text-align:center;";
- d.innerHTML="<div style=\"max-width:420px;background:#fff;border:3px solid #e8a33d;border-radius:20px;padding:28px 22px;box-shadow:0 12px 32px rgba(0,0,0,.18)\"><div style=\"font-size:26px;font-weight:800;margin-bottom:14px\">그림·음악 파일이 없어요</div><div style=\"font-size:17px;line-height:1.65\">index.html 혼자서는 게임이 실행되지 않아요.<br><b>pack1.js ~ pack28.js</b>를 index.html과 <b>같은 위치</b>에 같이 올려주세요.</div>"+(missing.length?"<div style=\"margin-top:14px;font-size:15px;color:#a33;font-weight:700\">없는 파일: "+missing.join(", ")+"</div>":"")+"<div style=\"margin-top:14px;font-size:14px;color:#777\">배포가 끝나지 않았거나 옛 파일이 섞였을 수 있어요.</div>"+"<button id=\"tw-pack-reload\" style=\"margin-top:14px;padding:12px 28px;border:none;border-radius:999px;background:#ef9f2b;color:#fff;font-size:16px;font-weight:900;cursor:pointer\">새로 불러오기</button></div>";
+ d.innerHTML="<div style=\"max-width:420px;background:#fff;border:3px solid #e8a33d;border-radius:20px;padding:28px 22px;box-shadow:0 12px 32px rgba(0,0,0,.18)\"><div style=\"font-size:26px;font-weight:800;margin-bottom:14px\">그림·음악 파일이 없어요</div><div style=\"font-size:17px;line-height:1.65\">index.html 혼자서는 게임이 실행되지 않아요.<br><b>pack1.js ~ pack28.js</b>를 index.html과 <b>같은 위치</b>에 같이 올려주세요.</div><div style=\"margin-top:14px;font-size:15px;color:#a33;font-weight:700\">없는 파일: "+missing.join(", ")+"</div><div style=\"margin-top:14px;font-size:14px;color:#777\">배포가 끝나지 않았거나 옛 파일이 섞였을 수 있어요.</div><button id=\"tw-pack-reload\" style=\"margin-top:14px;padding:12px 28px;border:none;border-radius:999px;background:#ef9f2b;color:#fff;font-size:16px;font-weight:900;cursor:pointer\">새로 불러오기</button></div>";
  document.body.appendChild(d); document.getElementById("tw-pack-reload").onclick=function(){location.replace(location.pathname+"?v="+Date.now())}; }
 try{var _rk="tw-pack-retry",_rt=+sessionStorage.getItem(_rk)||0;if(Date.now()-_rt>90000){sessionStorage.setItem(_rk,String(Date.now()));setTimeout(function(){location.replace(location.pathname+"?v="+Date.now())},2500);}}catch(e){}
 if(document.body) show(); else document.addEventListener("DOMContentLoaded",show);
@@ -1574,7 +1732,7 @@ function initPixiEngine() {
         if (!window.PIXI || !PIXI.Application || window.__pixiEngine) return !!window.__pixiEngine;
         var app = new PIXI.Application({
             width: canvas.width, height: canvas.height,
-            background: 0xd7e2bd, backgroundAlpha: 1, antialias: false, resolution: 1, autoDensity: false,
+            background: 0xd7e2bd, backgroundAlpha: 0, antialias: false, resolution: 1, autoDensity: false,
             powerPreference: 'high-performance'
         });
         var view = app.view;
@@ -6343,7 +6501,7 @@ function toggleDevMode(force){
     renderModal();
 }
 
-function openDevMenu(section){if(!game.devMode)return;game.devSection=["tools","character","level","gold","stage","reset"].includes(section)?section:"tools";game.activeUiTab="dev";closeToolbarPopover();syncMenuActiveStates();renderModal()}
+function openDevMenu(section){if(!game.devMode)return;game.devSection=["tools","character","level","gold","stage","balance","editor","reset"].includes(section)?section:"tools";game.activeUiTab="dev";closeToolbarPopover();syncMenuActiveStates();renderModal()}
 function devSelectCharacter(jobName) {
     if (!game.devMode) return;
     const info = getDevJobInfo(jobName);
@@ -6616,6 +6774,354 @@ function renderDevResetSection() {
 
 // DEV_TOOLS_ALL_V1: 개발자 도구 전부 (개발자모드에서만 동작)
 function devToolMsg(t) { addText(game.player.x, game.player.y - 84, '🛠 ' + t, '#fbbf24'); }
+/*PERF_TOOL_V1 개발자 성능 측정: 프레임·작업시간·장면별 기록*/
+function devPerfState(){return window.__twPerf||(window.__twPerf={on:false,frames:[],scenes:{},lastUi:0});}
+function devPerfScene(){try{const p=game.player;const _z=game.dungeon?"던전":game.farmMap?"농장":(typeof getZoneAt==="function"?getZoneAt(p.x,p.y):"필드");const z={TOWN:"마을",EAST:"동쪽",SOUTH:"남쪽",WEST:"서쪽",NORTH:"북쪽"}[_z]||_z;return "ST."+game.stage+" "+z+(game.northBoss&&game.northBoss.hp>0&&Math.hypot(game.northBoss.x-p.x,game.northBoss.y-p.y)<700?"·보스":"");}catch(e){return "ST."+(game.stage||1);}}
+function devPerfStats(a){if(!a.length)return{avg:0,p95:0,max:0};const s=a.slice().sort((x,y)=>x-y);let sum=0;for(const v of a)sum+=v;return{avg:sum/a.length,p95:s[Math.min(s.length-1,Math.floor(s.length*.95))],max:s[s.length-1]};}
+function devPerfSnapshot(){const st=devPerfState(),ds=devPerfStats(st.frames.map(f=>f.dt)),ws=devPerfStats(st.frames.map(f=>f.work)),len=a=>Array.isArray(a)?a.length:0;
+ const heap=(window.performance&&performance.memory)?Math.round(performance.memory.usedJSHeapSize/1048576):null;
+ const assets=(window.__twStaged&&window.__TW_ASSETS)?(window.__twStaged.doneCount()+"/"+window.__TW_ASSETS.length):null;
+ const packs=(window.__twStaged&&window.__twStaged.total)?(window.__twStaged.loaded()+"/"+window.__twStaged.total):null;
+ return{scene:devPerfScene(),fps:ds.avg?Math.round(1000/ds.avg):0,frameAvg:+ds.avg.toFixed(1),frameP95:+ds.p95.toFixed(1),frameMax:+ds.max.toFixed(1),workAvg:+ws.avg.toFixed(1),workP95:+ws.p95.toFixed(1),workMax:+ws.max.toFixed(1),longFrames:st.frames.filter(f=>f.dt>25).length,samples:st.frames.length,monsters:(game.golems||[]).filter(g=>g.hp>0).length,effects:len(game.effects),particles:len(game.particles),telegraphs:len(game.telegraphs),drops:len(game.groundDrops),texts:len(game.texts),remote:len(game.remotePlayers),heapMB:heap,assets:assets,packs:packs,renderScale:(typeof RENDER_SCALE!=="undefined"?RENDER_SCALE:null),perfTier:(typeof PERF_TIER!=="undefined"?PERF_TIER:null),canvas:(typeof canvas!=="undefined"&&canvas)?(canvas.width+"×"+canvas.height):null,scenes:Object.keys(st.scenes).map(k=>{const v=st.scenes[k];return{scene:k,samples:v.n,workAvg:+(v.work/v.n).toFixed(1),workMax:+v.max.toFixed(1),long:v.long};}).sort((a,b)=>b.workAvg-a.workAvg)};}
+window.__twPerfSnapshot=devPerfSnapshot;
+window.__twPerfRecord=function(dt,work,steps){const st=devPerfState();if(!st.on)return;st.frames.push({dt:dt,work:work,steps:steps});if(st.frames.length>600)st.frames.shift();const key=devPerfScene(),sc=st.scenes[key]||(st.scenes[key]={n:0,work:0,max:0,long:0});sc.n++;sc.work+=work;if(work>sc.max)sc.max=work;if(dt>25)sc.long++;const now=performance.now();if(now-st.lastUi>500){st.lastUi=now;devPerfRender();}};
+function devPerfRender(){const st=devPerfState();let el=document.getElementById("tw-perf-overlay");if(!st.on){if(el)el.remove();return;}
+ if(!el){el=document.createElement("div");el.id="tw-perf-overlay";el.style.cssText="position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147483644;background:rgba(15,18,32,.80);color:#e8f6ff;border:1px solid rgba(125,211,252,.55);border-radius:12px;padding:8px 10px;font:700 12px/1.45 sans-serif;pointer-events:none;white-space:pre;box-shadow:0 4px 14px rgba(0,0,0,.3)";document.body.appendChild(el);}
+ const s=devPerfSnapshot(),worst=s.scenes[0];
+ el.textContent="📊 "+s.scene+" · "+s.fps+"fps\n프레임 "+s.frameAvg+"/"+s.frameP95+"/"+s.frameMax+"ms (평균/p95/최대)\n작업 "+s.workAvg+"/"+s.workP95+"/"+s.workMax+"ms · 긴프레임 "+s.longFrames+"/"+s.samples+"\n몬스터 "+s.monsters+" · 이펙트 "+s.effects+" · 입자 "+s.particles+" · 예고 "+s.telegraphs+"\n드랍 "+s.drops+" · 글자 "+s.texts+" · 다른유저 "+s.remote+(s.heapMB!=null?"\n메모리 "+s.heapMB+"MB":"")+(s.assets?" · 자산 "+s.assets:"")+(s.packs?" · 팩 "+s.packs:"")+"\n캔버스 "+(s.canvas||"-")+" · 배율 "+(s.renderScale==null?"-":s.renderScale)+" · 티어 "+(s.perfTier==null?"-":s.perfTier)+(worst?"\n가장 무거운 장면 "+worst.scene+" 작업평균 "+worst.workAvg+"ms":"");}
+function devPerfToggle(){const st=devPerfState();st.on=!st.on;if(st.on){st.frames=[];st.scenes={};st.lastUi=0;}devPerfRender();return st.on;}
+
+/*BALANCE_SIM_V1 개발자 밸런스 시뮬레이터: 실제 전투 공식으로 타수·처치시간·마나 지속 계산*/
+function devBalanceSnapshot(stage,atkMul){
+  const p=game.player,st=getCombatStats();
+  stage=Math.max(1,Math.min(30,Math.round(Number(stage)||game.devBalanceStage||game.stage||1)));
+  atkMul=[0.5,1,2,4].includes(Number(atkMul))?Number(atkMul):([0.5,1,2,4].includes(Number(game.devBalanceAtkMul))?Number(game.devBalanceAtkMul):1);
+  const atk=Math.max(1,(st.atk||1)*atkMul);
+  const critFactor=1+Math.min(100,st.crit||0)/100*Math.max(0,((st.critDmg||190)/100)-1);
+  const executeAvg=1+((st.executeBonus||0)/100)*0.4;
+  const defFactor=def=>atk/(atk+Math.max(0,def||0)*(0.32+Math.min(0.2,Math.max(0,stage-1)*0.035)));
+  const basicIntervalSec=(typeof basicAttackInterval==="function"?basicAttackInterval(p.job,st.atkSpdBonus||0):42)/60;
+  const extraHitFactor=1+((st.doubleHit||0)/100)*0.7
+    +(st.procs||[]).reduce((a,x)=>a+((x.chance||0)/100)*((x.value||0)/100),0)
+    +(st.shocks||[]).reduce((a,x)=>a+((x.chance||0)/100)*((x.value||0)/100),0);
+  const dotRate=(st.burns||[]).concat(st.poisons||[]).reduce((a,x)=>a+((x.chance??100)/100)*((x.value||0)/100),0);
+  let skills=[];
+  try{skills=(typeof getQuickSlotSkills==="function"?getQuickSlotSkills():[]).filter(sk=>sk&&skillLevelTotal(sk)>0&&(typeof skillUnlocked!=="function"||skillUnlocked(sk)));}catch(e){}
+  if(!skills.length){try{skills=(game.skills||[]).filter(sk=>sk&&!sk.granted&&skillLevelTotal(sk)>0&&(typeof skillUnlocked!=="function"||skillUnlocked(sk))).slice(0,4);}catch(e){}}
+  const skillRows=skills.map(sk=>{
+    const cdSec=Math.max(30,Math.round((sk.cdMax||240)*(1-(st.cdReduce||0)/100)))/60;
+    const cost=(typeof skillMpCost==="function"?skillMpCost(sk,st.mpReduce||0):(sk.mp||0));
+    return {id:sk.id,name:sk.name,level:sk.level||1,totalMult:skillLevelTotal(sk),cdSec:cdSec,mpCost:cost};
+  });
+  const manaCostPerSec=skillRows.reduce((a,x)=>a+x.mpCost/x.cdSec,0);
+  const manaRegenPerSec=Math.max(1,(p.maxMp||0)*0.0055)+((st.regenMp||0)*0.5+(p.maxMp||0)*Math.min(1,(st.regenMp||0)*0.06)/100);
+  const manaNetPerSec=manaRegenPerSec-manaCostPerSec;
+  const manaSustainSec=manaCostPerSec<=0?Infinity:(manaNetPerSec>=0?Infinity:(p.maxMp||0)/(-manaNetPerSec));
+  function ttkWithMana(hp,basicDps,skillDps){
+    if(!(hp>0))return 0;
+    const totalDps=basicDps+skillDps;
+    if(!(totalDps>0))return Infinity;
+    if(manaCostPerSec<=0||manaNetPerSec>=0)return hp/totalDps;
+    const damageAt=t=>{
+      const active=Math.min(t,((p.maxMp||0)+manaRegenPerSec*t)/manaCostPerSec);
+      return basicDps*t+skillDps*active;
+    };
+    let lo=0,hi=Math.max(1,hp/Math.max(1,basicDps+skillDps*Math.min(1,manaRegenPerSec/manaCostPerSec)));
+    while(damageAt(hi)<hp&&hi<1e9)hi*=2;
+    for(let i=0;i<70;i++){const mid=(lo+hi)/2;if(damageAt(mid)>=hp)hi=mid;else lo=mid;}
+    return hi;
+  }
+  function makeRow(key,label,base,kind){
+    const hp=Math.max(1,Math.round(base.hp||1)),def=base.def||0,enemyAtk=base.atk||0;
+    const bossMult=kind==="boss"?1+((st.bossDmg||0)/100):1;
+    const basicHit=atk*1.04*critFactor*executeAvg*defFactor(def)*bossMult;
+    const basicDps=(basicHit*extraHitFactor)/basicIntervalSec+atk*dotRate*defFactor(def)*bossMult;
+    const cap=kind==="boss"?hp*0.025:(kind==="named"?hp*0.06:Infinity);
+    const perSkill=skillRows.map(x=>{
+      const raw=atk*x.totalMult*critFactor*executeAvg*defFactor(def)*bossMult;
+      const dmg=Math.min(raw,cap);
+      return {...x,rawDamage:raw,damage:dmg,capped:raw>cap,dps:dmg/x.cdSec};
+    });
+    const skillDps=perSkill.reduce((a,x)=>a+x.dps,0);
+    const strongest=perSkill.slice().sort((a,b)=>b.damage-a.damage)[0]||null;
+    const incomingHit=(typeof defenseDamage==="function"?defenseDamage(enemyAtk,st.def||0):enemyAtk)*(1-Math.min(60,st.dodge||0)/100);
+    const incomingIntervalSec=(kind==="boss"?75:68)/60;
+    const incomingDps=incomingHit/incomingIntervalSec;
+    const ttk=ttkWithMana(hp,basicDps,skillDps);
+    return {key:key,label:label,name:base.name||label,hp:hp,atk:enemyAtk,def:def,exp:base.exp||0,
+      basicHit:basicHit,basicHits:Math.max(1,Math.ceil(hp/Math.max(1,basicHit))),
+      basicOnlySec:hp/Math.max(1,basicDps),basicDps:basicDps,skillDps:skillDps,
+      totalDps:basicDps+skillDps,ttkSec:ttk,
+      strongestSkill:strongest?{name:strongest.name,damage:strongest.damage,casts:Math.max(1,Math.ceil(hp/Math.max(1,strongest.damage))),capped:strongest.capped,cdSec:strongest.cdSec}:null,
+      capPerCast:isFinite(cap)?cap:null,
+      incomingHit:incomingHit,incomingDps:incomingDps,
+      surviveSec:incomingDps>0?(p.maxHp||0)/incomingDps:Infinity,
+      expPerHour:ttk>0&&isFinite(ttk)?(base.exp||0)/ttk*3600:0};
+  }
+  const rows=[];
+  [["EAST","동쪽"],["SOUTH","남쪽"],["WEST","서쪽"],["NORTH","북쪽"]].forEach(([zone,label])=>{
+    rows.push(makeRow(zone,label,computeMonsterStageStats(stage,zone),"monster"));
+  });
+  const north=computeMonsterStageStats(stage,"NORTH");
+  rows.push(makeRow("NAMED","네임드(북쪽 기준)",{name:"네임드 "+north.name,hp:north.hp*6,atk:Math.round(north.atk*1.65),def:Math.round(north.def*1.65),exp:north.exp*5},"named"));
+  rows.push(makeRow("BOSS","보스",computeBossStageStats(stage),"boss"));
+  return {stage:stage,atkMul:atkMul,job:p.job,level:p.level,atk:atk,baseAtk:st.atk,def:st.def,
+    crit:st.crit,critDmg:st.critDmg,maxHp:p.maxHp,maxMp:p.maxMp,basicIntervalSec:basicIntervalSec,
+    skills:skillRows,manaCostPerSec:manaCostPerSec,manaRegenPerSec:manaRegenPerSec,
+    manaNetPerSec:manaNetPerSec,manaSustainSec:manaSustainSec,rows:rows};
+}
+window.__twBalanceSnapshot=devBalanceSnapshot;
+function devBalanceFmtSec(sec){
+  if(!isFinite(sec))return "∞";
+  if(sec<60)return (sec<10?sec.toFixed(1):Math.round(sec))+"초";
+  const m=Math.floor(sec/60),s=Math.round(sec%60);
+  return m+"분"+(s?" "+s+"초":"");
+}
+function renderDevBalanceSection(){
+  const stage=Math.max(1,Math.min(30,Math.round(Number(game.devBalanceStage)||game.stage||1)));
+  const atkMul=[0.5,1,2,4].includes(Number(game.devBalanceAtkMul))?Number(game.devBalanceAtkMul):1;
+  const snap=devBalanceSnapshot(stage,atkMul);
+  const esc=t=>String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const num=v=>formatKoreanNum(Math.round(v||0));
+  const stageBtns=Array.from({length:30},(_,i)=>i+1).map(n=>
+    `<button onclick="game.devBalanceStage=${n};renderModal()" style="padding:7px 0;border-radius:9px;font-weight:900;border:2px solid ${n===stage?"#4f46e5":"rgba(148,163,184,.45)"};background:${n===stage?"#4f46e5":"rgba(148,163,184,.14)"};color:${n===stage?"#fff":"inherit"}">${n}</button>`).join("");
+  const mulBtns=[0.5,1,2,4].map(m=>
+    `<button onclick="game.devBalanceAtkMul=${m};renderModal()" style="flex:1;padding:9px 4px;border-radius:10px;font-weight:900;border:2px solid ${m===atkMul?"#059669":"rgba(148,163,184,.45)"};background:${m===atkMul?"#059669":"rgba(148,163,184,.14)"};color:${m===atkMul?"#fff":"inherit"}">공격력 ×${m}</button>`).join("");
+  const verdict=r=>{
+    if(r.key==="BOSS")return r.ttkSec<20?"빠름":r.ttkSec<=90?"적정권":r.ttkSec<=180?"오래 걸림":"매우 오래 걸림";
+    if(r.key==="NAMED")return r.ttkSec<5?"빠름":r.ttkSec<=30?"적정권":"오래 걸림";
+    return r.basicHits<=2?"매우 빠름":r.basicHits<=5?"빠름":r.basicHits<=12?"적정권":"오래 걸림";
+  };
+  const balTable=(heads,body)=>`<div style="margin:8px 0"><table class="bal-table" style="border-collapse:collapse;width:100%;font-size:12.5px;text-align:right"><thead><tr>${heads.map(h=>`<th style="padding:6px 3px;border-bottom:2px solid rgba(148,163,184,.5);white-space:nowrap">${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const targetCell=r=>`<td style="text-align:left;font-weight:900">${esc(r.label)}<br><span style="font-weight:700;opacity:.72;font-size:11px">${esc(r.name)}</span></td>`;
+  const atkRowsHtml=snap.rows.map(r=>`<tr>${targetCell(r)}
+    <td>${num(r.hp)}</td><td>${num(r.basicHit)}<br><span style="opacity:.72">${r.basicHits}대</span></td>
+    <td>${r.strongestSkill?num(r.strongestSkill.damage)+"<br><span style=\"opacity:.72\">"+r.strongestSkill.casts+"회"+(r.strongestSkill.capped?" · 상한":"")+"</span>":"-"}</td>
+    <td>${num(r.totalDps)}</td><td style="font-weight:900">${devBalanceFmtSec(r.ttkSec)}<br><span style="opacity:.72;font-weight:700">${verdict(r)}</span></td></tr>`).join("");
+  const survRowsHtml=snap.rows.map(r=>`<tr>${targetCell(r)}
+    <td>${num(r.incomingDps)}/초</td><td>${devBalanceFmtSec(r.surviveSec)}</td>
+    <td>${num(r.expPerHour)}</td></tr>`).join("");
+  const skillHtml=snap.skills.length?snap.skills.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(148,163,184,.25)"><span><b>${esc(x.name)}</b> Lv.${x.level} · 총 ${Math.round(x.totalMult*100)}%</span><span style="white-space:nowrap">쿨 ${x.cdSec.toFixed(1)}초 · 마나 ${num(x.mpCost)}</span></div>`).join(""):'<div class="ref-sub">퀵슬롯에 해금된 공격 스킬이 없어 기본공격만 계산했어요.</div>';
+  return `<div class="ref-sec">⚖️ 밸런스 시뮬레이터</div>
+  <div class="ref-sub">현재 캐릭터(${esc(snap.job)} Lv.${snap.level})의 실제 공격력·방어력·치명타·퀵슬롯 스킬로 계산해요. 장비·스탯을 바꾸면 표도 바로 바뀌어요.</div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0">${stageBtns}</div>
+  <div style="display:flex;gap:6px;margin-bottom:10px">${mulBtns}</div>
+  <div class="ref-sub">ST.${snap.stage} · 공격력 <b>${num(snap.atk)}</b>${atkMul!==1?" (현재 "+num(snap.baseAtk)+" × "+atkMul+")":""} · 방어력 <b>${num(snap.def)}</b> · 치명타 ${snap.crit}%/${snap.critDmg}% · 기본공격 간격 ${snap.basicIntervalSec.toFixed(2)}초</div>
+  <style>.bal-table td{padding:6px 3px;border-bottom:1px solid rgba(148,163,184,.22);vertical-align:top}</style>
+  ${balTable(["대상","체력","기본 1대","최강 스킬 1회","합산 DPS","예상 처치"],atkRowsHtml)}
+  <div class="ref-sec">받는 피해·경험치</div>
+  ${balTable(["대상","받는 피해","버티는 시간","경험치/시간"],survRowsHtml)}
+  <div class="ref-sec">퀵슬롯 스킬·마나</div>${skillHtml}
+  <div class="ref-sub" style="margin-top:8px">스킬을 쿨마다 쓰면 마나 <b>${snap.manaCostPerSec.toFixed(1)}/초</b> 소모, 재생 <b>${snap.manaRegenPerSec.toFixed(1)}/초</b> · 순변화 <b>${snap.manaNetPerSec>=0?"+":""}${snap.manaNetPerSec.toFixed(1)}/초</b> · 가득 찬 마나로 버티는 시간 <b>${devBalanceFmtSec(snap.manaSustainSec)}</b>${isFinite(snap.manaSustainSec)?" (그 뒤에는 재생 속도에 맞춰 스킬 빈도가 줄어요)":" (계속 쓸 수 있어요)"}</div>
+  <div class="ref-sub">가정: 전부 명중·한 대상 집중, 치명타·연속공격·추가피해·화상/중독은 기댓값, 처형은 체력 40% 이하 구간 평균으로 반영했어요. 펫·파티·물약·회복 스킬과 보스 예고 장판(최대 체력 10~15%, 2페이즈 16~20%)은 빼고 계산했어요. 스킬 1회 상한은 보스 최대 체력 2.5%, 네임드 6%예요.</div>`;
+}
+
+/*MAP_DATA_EDITOR_V1 개발자 맵·데이터 편집 도구: 맵 오브젝트 배치(실제 그림·충돌 반영) + 표 검사/검색/스킬 수치 편집/JSON·Tiled 내보내기*/
+function devEditorEsc(t){return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function devEditorState(){return game._devEditor||(game._devEditor={mode:"map",tool:"tree",kind:"skills",query:"",skillId:"",msg:""})}
+function devEditorLoad(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||"null");return v&&typeof v==="object"?v:fallback}catch(e){return fallback}}
+function devEditorMapData(){if(!window.__twEditorMap)window.__twEditorMap=devEditorLoad("the_world_map_overrides_v1",{version:1,stages:{}});if(!window.__twEditorMap.stages)window.__twEditorMap.stages={};return window.__twEditorMap}
+function devEditorObjects(stage){const d=devEditorMapData(),k=String(stage||game.stage||1);if(!Array.isArray(d.stages[k]))d.stages[k]=[];return d.stages[k]}
+function devEditorSaveMap(){try{localStorage.setItem("the_world_map_overrides_v1",JSON.stringify(devEditorMapData()))}catch(e){}window.__twEditorVersion=(window.__twEditorVersion||0)+1;game._mapColliders=null;game._mapCollidersKey=null;game._colliderGridSrc=null}
+function devEditorSkillOverrides(){if(!window.__twEditorSkillOv)window.__twEditorSkillOv=devEditorLoad("the_world_skill_overrides_v1",{});return window.__twEditorSkillOv}
+function devEditorAllSkills(){const out=[];try{Object.entries(JOB_SKILLS||{}).forEach(([job,list])=>(list||[]).forEach(sk=>out.push({job,sk})))}catch(e){}return out}
+function devEditorApplySkillOverrides(){const ov=devEditorSkillOverrides();let n=0;devEditorAllSkills().forEach(({sk})=>{if(!sk._editorOrig)sk._editorOrig={mp:sk.mp,cdMax:sk.cdMax,mult:sk.mult,radius:sk.radius};const o=ov[sk.id];if(o){["mp","cdMax","mult","radius"].forEach(k=>{if(Number.isFinite(Number(o[k])))sk[k]=Number(o[k])});n++}});return n}
+try{devEditorApplySkillOverrides()}catch(e){}
+function devEditorValidate(){
+  const issues=[],warns=[],counts={};
+  const dup=(arr,label)=>{const seen=new Map();arr.forEach(v=>seen.set(v,(seen.get(v)||0)+1));[...seen.entries()].filter(([,c])=>c>1).forEach(([v,c])=>issues.push(label+" 중복: "+v+" ("+c+"개)"))};
+  const all=devEditorAllSkills();counts.skills=all.length;counts.jobs=new Set(all.map(x=>x.job)).size;
+  dup(all.map(x=>x.sk.id),"스킬 ID");dup(all.map(x=>x.sk.name),"스킬 이름");
+  all.forEach(({job,sk})=>{if(!sk.name||!sk.desc)issues.push("스킬 이름/설명 없음: "+job+"/"+sk.id);
+    if(!Number.isFinite(sk.mp)||sk.mp<0||!Number.isFinite(sk.cdMax)||sk.cdMax<=0||(sk.mult!=null&&(!Number.isFinite(sk.mult)||sk.mult<0)))issues.push("스킬 수치 이상: "+job+"/"+sk.name);
+    if((sk.desc||"").includes("총 위력"))warns.push("설명에 총 위력 잔재: "+sk.name)});
+  const species=(typeof MONSTER_SPECIES!=="undefined"?MONSTER_SPECIES:[]);counts.monsters=species.length;
+  dup(species.map(m=>m.id),"몬스터 ID");dup(species.map(m=>m.name),"몬스터 이름");
+  species.forEach(m=>{if(!(m.stage>=1&&m.stage<=30))issues.push("몬스터 스테이지 범위 밖: "+m.name+" ST."+m.stage)});
+  const q=(typeof QUEST_DEFS!=="undefined"?QUEST_DEFS:[]),wq=(typeof WEB_QUESTS!=="undefined"?WEB_QUESTS:[]),mq=(typeof MAIN_QUESTS!=="undefined"?MAIN_QUESTS:[]);
+  counts.quests=q.length;counts.webQuests=wq.length;counts.mainQuests=mq.length;
+  dup(q.map(x=>x.id),"스테이지 퀘스트 ID");
+  q.forEach(x=>{if(!(x.goal>0))issues.push("퀘스트 목표 이상: "+(x.title||x.id))});
+  wq.forEach((x,i)=>{if(!(x.need>0))issues.push("얽힌 퀘스트 목표 이상: "+i)});
+  const npcNames=(typeof THEME_NPC_NAMES!=="undefined"?THEME_NPC_NAMES:[]);counts.npcStages=npcNames.length;counts.npcs=npcNames.flat().length;
+  if(npcNames.length!==30||npcNames.some(r=>!Array.isArray(r)||r.length!==3))warns.push("NPC 이름표가 30스테이지×3명이 아니에요");
+  counts.stages=(typeof STAGE_CONFIG!=="undefined"?STAGE_CONFIG.length:0);
+  counts.materials=(typeof MATERIAL_NAMES!=="undefined"?MATERIAL_NAMES.length:0);
+  counts.pets=(typeof PET_DEFS!=="undefined"?PET_DEFS.length:0);
+  counts.titles=(typeof TITLE_DEFS!=="undefined"?TITLE_DEFS.length:0);
+  counts.mapObjects=devEditorObjects(game.stage).length;
+  devEditorObjects(game.stage).forEach(o=>{if(o.x<40||o.x>WORLD_W-40||o.y<40||o.y>WORLD_H-40)issues.push("맵 오브젝트 범위 밖: "+o.type+" ("+o.x+","+o.y+")");
+    if(o.type==="spawn"&&typeof isTownPoint==="function"&&isTownPoint(o.x,o.y,60))warns.push("스폰 지점이 마을 안이에요 ("+o.x+","+o.y+")")});
+  return{counts,issues,warns,ok:issues.length===0};
+}
+window.__twEditorValidate=devEditorValidate;
+function devEditorRows(){
+  const st=devEditorState(),query=(st.query||"").trim().toLowerCase();let rows=[];
+  if(st.kind==="skills")rows=devEditorAllSkills().map(({job,sk})=>({id:sk.id,title:(sk.icon||"")+" "+sk.name,sub:job+" · "+sk.type+" · MP "+sk.mp+" · 쿨 "+Math.round(sk.cdMax/60*10)/10+"초 · 위력 "+Math.round((sk.mult||0)*100)+"% · 범위 "+(sk.radius||0),desc:sk.desc||""}));
+  else if(st.kind==="monsters")rows=(typeof MONSTER_SPECIES!=="undefined"?MONSTER_SPECIES:[]).map(m=>({id:m.id,title:m.name,sub:"ST."+m.stage+" · "+m.id,desc:""}));
+  else if(st.kind==="quests")rows=[...(typeof QUEST_DEFS!=="undefined"?QUEST_DEFS:[]).map(x=>({id:x.id,title:x.title||x.id,sub:"스테이지 퀘스트 · 목표 "+x.goal,desc:x.desc||x.body||""})),
+    ...(typeof WEB_QUESTS!=="undefined"?WEB_QUESTS:[]).map((x,i)=>({id:"web_"+i,title:x.title||("얽힌 퀘스트 "+(i+1)),sub:"얽힌 퀘스트 · 목표 "+x.need,desc:x.desc||x.body||""}))];
+  else if(st.kind==="npcs")rows=(typeof THEME_NPC_NAMES!=="undefined"?THEME_NPC_NAMES:[]).flatMap((r,si)=>r.map((name,i)=>({id:"npc_"+(si+1)+"_"+i,title:name,sub:"ST."+(si+1)+" 마을 NPC",desc:""})));
+  else rows=(typeof STAGE_CONFIG!=="undefined"?STAGE_CONFIG:[]).map(c=>({id:"stage_"+c.stage,title:"ST."+c.stage+" "+c.name,sub:"체력×"+c.hpMult+" · 공격×"+c.atkMult+" · 방어×"+c.defMult+" · 경험치×"+c.expMult,desc:""}));
+  if(query)rows=rows.filter(r=>(r.title+" "+r.sub+" "+r.desc+" "+r.id).toLowerCase().includes(query));
+  return rows;
+}
+function devEditorDownload(name,text,type){try{const blob=new Blob([text],{type:type||"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);return true}catch(e){return false}}
+function devEditorExport(kind){
+  if(!game.devMode)return false;const st=devEditorState();let name,text;
+  if(kind==="tiled"){const objs=devEditorObjects(game.stage);
+    text=JSON.stringify({type:"map",orientation:"orthogonal",renderorder:"right-down",width:Math.ceil(WORLD_W/44),height:Math.ceil(WORLD_H/44),tilewidth:44,tileheight:44,infinite:false,
+      properties:[{name:"the_world_stage",type:"int",value:game.stage}],
+      layers:[{type:"objectgroup",name:"editor_objects",objects:objs.map((o,i)=>({id:i+1,name:o.type,type:o.type,x:o.x,y:o.y,width:0,height:0,point:true,properties:[{name:"editor_id",type:"string",value:o.id}]}))}]},null,2);
+    name="the_world_stage"+game.stage+".tmj";
+  }else if(kind==="csv"){const rows=devEditorRows();text="id,title,sub,desc\n"+rows.map(r=>[r.id,r.title,r.sub,r.desc].map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");name="the_world_"+st.kind+".csv";
+  }else{text=JSON.stringify({version:1,exportedAt:new Date().toISOString(),stage:game.stage,map:devEditorMapData(),skillOverrides:devEditorSkillOverrides(),validate:devEditorValidate()},null,2);name="the_world_editor.json"}
+  const ok=devEditorDownload(name,text,kind==="csv"?"text/csv":"application/json");
+  st.msg=ok?name+" 내보냈어요":"내보내기 실패";renderModal();return ok;
+}
+function devEditorImportFile(input){
+  const file=input&&input.files&&input.files[0];if(!file)return;const st=devEditorState();
+  file.text().then(txt=>{try{const data=JSON.parse(txt);let n=0;
+    if(data&&data.map&&data.map.stages){window.__twEditorMap=data.map;devEditorSaveMap();n=Object.values(data.map.stages).flat().length}
+    else if(data&&Array.isArray(data.layers)){const layer=data.layers.find(l=>l.type==="objectgroup"&&Array.isArray(l.objects))||data.layers.find(l=>Array.isArray(l.objects));
+      if(!layer)throw new Error("오브젝트 레이어 없음");
+      const list=devEditorObjects(game.stage);list.length=0;
+      layer.objects.forEach((o,i)=>{const type=["tree","crystal","flower","lamp","collision","spawn"].includes(o.type||o.name)?(o.type||o.name):"tree";
+        list.push({id:"imp_"+Date.now()+"_"+i,type,x:Math.round(Math.max(40,Math.min(WORLD_W-40,o.x||0))),y:Math.round(Math.max(40,Math.min(WORLD_H-40,o.y||0)))})});
+      devEditorSaveMap();n=list.length}
+    else throw new Error("형식 모름");
+    if(data&&data.skillOverrides){window.__twEditorSkillOv=data.skillOverrides;try{localStorage.setItem("the_world_skill_overrides_v1",JSON.stringify(data.skillOverrides))}catch(e){}devEditorApplySkillOverrides()}
+    st.msg="가져오기 완료 · 맵 오브젝트 "+n+"개";
+  }catch(e){st.msg="가져오기 실패: "+String(e&&e.message||e).slice(0,80)}renderModal()});
+}
+function devEditorMapClick(ev){
+  if(!game.devMode)return;const st=devEditorState(),rect=ev.currentTarget.getBoundingClientRect();
+  const x=Math.round(((ev.clientX-rect.left)/rect.width*WORLD_W)/20)*20,y=Math.round(((ev.clientY-rect.top)/rect.height*WORLD_H)/20)*20;
+  const list=devEditorObjects(game.stage);
+  if(st.tool==="erase"){let best=-1,bd=1e9;list.forEach((o,i)=>{const d=Math.hypot(o.x-x,o.y-y);if(d<bd){bd=d;best=i}});
+    if(best>=0&&bd<220){const gone=list.splice(best,1)[0];st.msg=gone.type+" 지웠어요 ("+gone.x+","+gone.y+")"}else st.msg="가까이에 지울 오브젝트가 없어요";
+  }else{list.push({id:"obj_"+Date.now()+"_"+list.length,type:st.tool,x:Math.max(40,Math.min(WORLD_W-40,x)),y:Math.max(40,Math.min(WORLD_H-40,y))});
+    st.msg=st.tool+" 놓았어요 ("+x+","+y+") · 이 스테이지 "+list.length+"개"}
+  devEditorSaveMap();renderModal();
+}
+function devEditorUndo(){const list=devEditorObjects(game.stage),gone=list.pop();devEditorState().msg=gone?"되돌렸어요: "+gone.type:"되돌릴 게 없어요";devEditorSaveMap();renderModal()}
+function devEditorClearStage(){const list=devEditorObjects(game.stage);devEditorState().msg="이 스테이지 오브젝트 "+list.length+"개 전부 지웠어요";list.length=0;devEditorSaveMap();renderModal()}
+function devEditorApplySpawns(){
+  const spawns=devEditorObjects(game.stage).filter(o=>o.type==="spawn");let n=0;
+  if(spawns.length)(game.golems||[]).forEach((g,i)=>{const s=spawns[i%spawns.length];g.sx=s.x+((i*37)%90-45);g.sy=s.y+((i*53)%90-45);if(g.hp<=0){g.x=g.sx;g.y=g.sy} n++});
+  devEditorState().msg=spawns.length?"몬스터 "+n+"마리 리스폰 위치를 스폰 지점 "+spawns.length+"곳으로 옮겼어요":"스폰 지점을 먼저 놓아줘";
+  renderModal();return n;
+}
+function devEditorDrawMap(){
+  const cv=document.getElementById("dev-editor-map");if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height,sx=W/WORLD_W,sy=H/WORLD_H;
+  g.fillStyle="#dfe8c8";g.fillRect(0,0,W,H);
+  const zone=(x,y,w,h,c,label)=>{g.fillStyle=c;g.fillRect(x*sx,y*sy,w*sx,h*sy);g.fillStyle="#334155";g.font="bold 24px sans-serif";g.textAlign="center";g.fillText(label,(x+w/2)*sx,(y+h/2)*sy)};
+  zone(CENTER_X-520,CENTER_Y-520,1040,1040,"#f3e2b3","마을");
+  g.fillStyle="#334155";g.font="bold 22px sans-serif";g.textAlign="center";
+  g.fillText("북쪽 사냥터",CENTER_X*sx,(CENTER_Y-900)*sy);g.fillText("남쪽 사냥터",CENTER_X*sx,(CENTER_Y+900)*sy);
+  g.fillText("서쪽",260*sx,CENTER_Y*sy);g.fillText("동쪽",(WORLD_W-260)*sx,CENTER_Y*sy);
+  g.strokeStyle="#7c3aed";g.lineWidth=4;g.beginPath();g.arc(CENTER_X*sx,440*sy,(typeof BOSS_ROOM_R!=="undefined"?BOSS_ROOM_R:430)*sx,0,Math.PI*2);g.stroke();
+  g.fillStyle="#7c3aed";g.fillText("보스방",CENTER_X*sx,440*sy);
+  const dot=(x,y,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(x*sx,y*sy,r||4,0,Math.PI*2);g.fill()};
+  (game.trees||[]).forEach(t=>dot(t.x,t.y,"#15803d",5));
+  (game.lamps||[]).forEach(l=>dot(l.x,l.y,"#f59e0b",5));
+  (game.golems||[]).forEach(m=>{if(m.hp>0)dot(m.x,m.y,"#dc2626",4)});
+  if(game.player)dot(game.player.x,game.player.y,"#2563eb",9);
+  const icons={tree:"🌳",crystal:"💎",flower:"🌸",lamp:"🏮",collision:"⛔",spawn:"👹"};
+  g.font="26px sans-serif";
+  devEditorObjects(game.stage).forEach(o=>{g.fillText(icons[o.type]||"•",o.x*sx,o.y*sy+8);g.strokeStyle="#111827";g.lineWidth=2;g.beginPath();g.arc(o.x*sx,o.y*sy,15,0,Math.PI*2);g.stroke()});
+  g.strokeStyle="rgba(100,116,139,.35)";g.lineWidth=1;
+  for(let x=0;x<=WORLD_W;x+=440){g.beginPath();g.moveTo(x*sx,0);g.lineTo(x*sx,H);g.stroke()}
+  for(let y=0;y<=WORLD_H;y+=440){g.beginPath();g.moveTo(0,y*sy);g.lineTo(W,y*sy);g.stroke()}
+}
+function devEditorSelectSkill(id){devEditorState().skillId=id;renderModal()}
+function devEditorSaveSkill(){
+  const st=devEditorState(),found=devEditorAllSkills().find(x=>x.sk.id===st.skillId);if(!found)return;
+  const get=id=>Number((document.getElementById(id)||{}).value);
+  const ov={mp:Math.max(0,get("dev-ed-mp")),cdMax:Math.max(1,get("dev-ed-cd")),mult:Math.max(0,get("dev-ed-mult")),radius:Math.max(0,get("dev-ed-radius"))};
+  if(Object.values(ov).some(v=>!Number.isFinite(v))){st.msg="숫자를 확인해줘";renderModal();return}
+  devEditorSkillOverrides()[st.skillId]=ov;
+  try{localStorage.setItem("the_world_skill_overrides_v1",JSON.stringify(devEditorSkillOverrides()))}catch(e){}
+  devEditorApplySkillOverrides();if(typeof syncJobSkills==="function")try{syncJobSkills()}catch(e){}
+  st.msg=found.sk.name+" 수치 저장했어요 (다시 켜도 유지돼요)";renderModal();
+}
+function devEditorResetSkill(){
+  const st=devEditorState(),found=devEditorAllSkills().find(x=>x.sk.id===st.skillId);if(!found)return;
+  delete devEditorSkillOverrides()[st.skillId];
+  try{localStorage.setItem("the_world_skill_overrides_v1",JSON.stringify(devEditorSkillOverrides()))}catch(e){}
+  if(found.sk._editorOrig)Object.assign(found.sk,found.sk._editorOrig);
+  if(typeof syncJobSkills==="function")try{syncJobSkills()}catch(e){}
+  st.msg=found.sk.name+" 원래 수치로 되돌렸어요";renderModal();
+}
+window.__twEditorColliders=function(){
+  const r={tree:18,crystal:16,lamp:9,collision:26};
+  return devEditorObjects(game.stage).filter(o=>r[o.type]).map(o=>({x:o.x,y:o.y+10,r:r[o.type],kind:"editor_"+o.type}));
+};
+window.__twEditorDraw=function(){
+  if(game.dungeon||game.farmMap)return;
+  const icons={collision:"⛔",spawn:"👹"};
+  devEditorObjects(game.stage).forEach(o=>{
+    if(typeof nmVisible==="function"&&!nmVisible(o.x,o.y,220))return;
+    try{
+      if(o.type==="tree"&&typeof drawThemeObject==="function")drawThemeObject(0,o.x,o.y,0.95,false);
+      else if(o.type==="crystal"&&typeof drawThemeObject==="function")drawThemeObject(3,o.x,o.y,0.9,false);
+      else if(o.type==="flower"&&typeof drawThemeObject==="function")drawThemeObject(2,o.x,o.y,0.9,false);
+      else if(o.type==="lamp"&&typeof drawNpcSprite==="function")drawNpcSprite("lamp",o.x,o.y+24,112);
+      else if(game.devMode&&icons[o.type]){ctx.save();ctx.font="30px sans-serif";ctx.textAlign="center";ctx.fillText(icons[o.type],o.x,o.y);ctx.strokeStyle="rgba(220,38,38,.8)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y-8,24,0,Math.PI*2);ctx.stroke();ctx.restore()}
+    }catch(e){}
+  });
+};
+function renderDevEditorSection(){
+  const st=devEditorState(),v=devEditorValidate(),esc=devEditorEsc;
+  const chip=(on,label,onclick)=>`<button onclick="${onclick}" style="flex:1 1 28%;padding:9px 4px;border-radius:11px;font-weight:900;border:2px solid ${on?"#4f46e5":"rgba(148,163,184,.45)"};background:${on?"#4f46e5":"rgba(148,163,184,.14)"};color:${on?"#fff":"inherit"}">${label}</button>`;
+  let html=`<div class="ref-sub">맵 오브젝트를 놓으면 실제 게임 그림·충돌에 바로 반영되고 기기에 저장돼요. 데이터 표는 검사·검색하고, 스킬 수치는 고쳐서 저장할 수 있어요.</div>
+  <div style="display:flex;gap:6px;margin-bottom:10px">${chip(st.mode==="map","🗺️ 맵 편집","game._devEditor.mode='map';renderModal()")}${chip(st.mode==="data","🗂️ 데이터 표","game._devEditor.mode='data';renderModal()")}${chip(st.mode==="check","✅ 표 검사","game._devEditor.mode='check';renderModal()")}</div>`;
+  if(st.msg)html+=`<div class="ref-sub" style="font-weight:900;color:#4f46e5">${esc(st.msg)}</div>`;
+  if(st.mode==="map"){
+    const tools=[["tree","🌳 나무"],["crystal","💎 수정"],["flower","🌸 꽃·장식"],["lamp","🏮 가로등"],["collision","⛔ 충돌"],["spawn","👹 스폰"],["erase","🧽 지우기"]];
+    html+=`<div class="ref-sec">ST.${game.stage} 맵 (눌러서 놓기 · 20px 단위)</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${tools.map(([t,label])=>chip(st.tool===t,label,`game._devEditor.tool='${t}';renderModal()`)).join("")}</div>
+    <canvas id="dev-editor-map" width="720" height="1020" onclick="devEditorMapClick(event)" style="width:100%;height:auto;border:2px solid #a78bfa;border-radius:14px;background:#dfe8c8;touch-action:manipulation"></canvas>
+    <div class="ref-sub">파란 점=내 캐릭터 · 빨간 점=몬스터 · 초록 점=기존 나무 · 이 스테이지 편집 오브젝트 ${devEditorObjects(game.stage).length}개</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
+      ${chip(false,"↩️ 마지막 되돌리기","devEditorUndo()")}${chip(false,"👹 스폰 적용","devEditorApplySpawns()")}${chip(false,"🗑️ 이 스테이지 비우기","devEditorClearStage()")}
+      ${chip(false,"⬇️ JSON 내보내기","devEditorExport('json')")}${chip(false,"⬇️ Tiled(.tmj)","devEditorExport('tiled')")}
+    </div>
+    <label class="ref-sub" style="display:block;font-weight:900">⬆️ JSON / Tiled 가져오기 <input type="file" accept=".json,.tmj,application/json" onchange="devEditorImportFile(this)" style="display:block;margin-top:6px;width:100%"></label>`;
+    setTimeout(devEditorDrawMap,0);
+  }else if(st.mode==="data"){
+    const kinds=[["skills","스킬"],["monsters","몬스터"],["quests","퀘스트"],["npcs","NPC"],["stages","스테이지"]];
+    const rows=devEditorRows();
+    html+=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${kinds.map(([k,label])=>chip(st.kind===k,label,`game._devEditor.kind='${k}';renderModal()`)).join("")}</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px"><input id="dev-ed-query" value="${esc(st.query)}" placeholder="이름·설명 검색" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #cbd5e1;font-weight:800">
+    <button class="job-preview-btn" style="width:auto;padding:8px 16px" onclick="game._devEditor.query=document.getElementById('dev-ed-query').value;renderModal()">검색</button></div>
+    <div class="ref-sub">${rows.length}개${rows.length>60?" (처음 60개만 표시)":""}${st.kind==="skills"?" · 스킬을 누르면 수치 편집":""}</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px">${chip(false,"⬇️ CSV 내보내기","devEditorExport('csv')")}${chip(false,"⬇️ 전체 JSON","devEditorExport('json')")}</div>`;
+    if(st.kind==="skills"&&st.skillId){
+      const found=devEditorAllSkills().find(x=>x.sk.id===st.skillId);
+      if(found){const sk=found.sk;
+        html+=`<div class="ref-sec">✏️ ${esc(found.job)} · ${esc(sk.name)} 수치 편집</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <label class="ref-sub">MP 소모<input id="dev-ed-mp" type="number" value="${sk.mp}" style="width:100%;padding:9px;border-radius:9px;border:1.5px solid #cbd5e1;font-weight:900"></label>
+        <label class="ref-sub">쿨타임(틱, 60=1초)<input id="dev-ed-cd" type="number" value="${sk.cdMax}" style="width:100%;padding:9px;border-radius:9px;border:1.5px solid #cbd5e1;font-weight:900"></label>
+        <label class="ref-sub">위력 배율(3=300%)<input id="dev-ed-mult" type="number" step="0.1" value="${sk.mult||0}" style="width:100%;padding:9px;border-radius:9px;border:1.5px solid #cbd5e1;font-weight:900"></label>
+        <label class="ref-sub">범위<input id="dev-ed-radius" type="number" value="${sk.radius||0}" style="width:100%;padding:9px;border-radius:9px;border:1.5px solid #cbd5e1;font-weight:900"></label></div>
+        <div style="display:flex;gap:6px;margin-bottom:10px">${chip(true,"💾 저장","devEditorSaveSkill()")}${chip(false,"↩️ 원래대로","devEditorResetSkill()")}</div>`;
+      }
+    }
+    html+=rows.slice(0,60).map(r=>`<div class="slot-row" ${st.kind==="skills"?`onclick="devEditorSelectSkill('${esc(r.id)}')" style="cursor:pointer"`:""}><div><b>${esc(r.title)}</b><div class="ref-kv-sub">${esc(r.sub)}</div>${r.desc?`<div class="ref-kv-sub">${esc(r.desc)}</div>`:""}</div></div>`).join("");
+  }else{
+    const c=v.counts;
+    html+=`<div class="ref-sec">${v.ok?"✅ 오류 없음":"❌ 오류 "+v.issues.length+"개"}${v.warns.length?" · ⚠️ 경고 "+v.warns.length+"개":""}</div>
+    <div class="ref-sub">직업 ${c.jobs}종 · 스킬 ${c.skills}개 · 몬스터 ${c.monsters}종 · 스테이지 퀘스트 ${c.quests}개 · 얽힌 퀘스트 ${c.webQuests}개 · 메인 ${c.mainQuests}단계 · NPC ${c.npcs}명 · 스테이지 ${c.stages}개 · 재료 ${c.materials}종 · 펫 ${c.pets}종 · 칭호 ${c.titles}개 · 현재 맵 편집 오브젝트 ${c.mapObjects}개</div>
+    ${v.issues.map(t=>`<div class="ref-sub" style="color:#dc2626;font-weight:800">❌ ${esc(t)}</div>`).join("")}
+    ${v.warns.map(t=>`<div class="ref-sub" style="color:#d97706;font-weight:800">⚠️ ${esc(t)}</div>`).join("")}
+    <div style="display:flex;gap:6px;margin-top:8px">${chip(false,"⬇️ 검사 결과 JSON","devEditorExport('json')")}</div>`;
+  }
+  return html;
+}
+window.__twEditor={validate:devEditorValidate,objects:devEditorObjects,exportData:()=>({map:devEditorMapData(),skillOverrides:devEditorSkillOverrides()})};
+
 function devTool(action) {
     if (!game.devMode) return false;
     const p = game.player;
@@ -6630,7 +7136,7 @@ function devTool(action) {
     else if (action === 'points') { p.statPoints += 100; p.skillPoints += 100; msg = '스탯·스킬 포인트 +100'; }
     else if (action === 'exp') { gainExp(Math.max(1, (p.nextExp || 100) - (p.exp || 0)), true) /*EXP_RATE_V1 개발자 도구 제외*/; msg = '경험치 가득 (레벨업)'; }
     else if(action==='skillunlock'){/*DEV_SKILL_UNLOCK_V1*/if(!game.skillState)game.skillState={};let n=0;(game.skills||[]).forEach(sk=>{if(!sk||!sk.id)return;game.skillState[sk.id]=game.skillState[sk.id]||{};if(!game.skillState[sk.id].unlocked)n++;game.skillState[sk.id].unlocked=1;game.skillState[sk.id].condDone=1;game.skillState[sk.id].levelUnlocked=1;});try{playerPassives().forEach(ps=>{game.skillState[ps.id]=game.skillState[ps.id]||{};game.skillState[ps.id].unlocked=1;});}catch(e){}if(typeof ensureQuickSlotLimit==='function')ensureQuickSlotLimit();msg='스킬 전부 해금 ('+n+'개 새로 해금)';}
-    else if(action==='item') { for (let i = 0; i < 10; i++) spawnGroundLoot(p.x + 40 + i * 8, p.y + (i % 3) * 18, 1, true); msg = '보스 장비 10개 생성'; }
+    else if(action==='affinitymax'){const a=affinityState();let n=0;for(let s=1;s<=30;s++)for(let i=0;i<3;i++){const k=affinityKey(s,i);if((a.points[k]||0)<100)n++;a.points[k]=100;}msg='호감도 맥스 (NPC 90명 전부 100, '+n+'명 올림)';}else if(action==='item') { for (let i = 0; i < 10; i++) spawnGroundLoot(p.x + 40 + i * 8, p.y + (i % 3) * 18, 1, true); msg = '보스 장비 10개 생성'; }
     else if (action === 'potion') {
         ['hp', 'mp'].forEach(k => { const it = stagePotion(k); it.count = 99; addItemToBag(it); });
         msg = '체력·마나 물약 99개씩 지급';
@@ -6651,12 +7157,8 @@ function devTool(action) {
             game.bag.push({ id: t.id, titleId: t.id, type: 'title', category: 'title', name: t.name, rarity: 'legend', price: 0, count: 1 }); });
         msg = '칭호 전부 지급';
     }
-    else if (action === 'quest') {
-        QUEST_DEFS.filter(q => q.stage === game.stage).forEach(q => {
-            const s = questState(q.id); s.accepted = true; if (!s.claimed) s.progress = q.goal; });
-        if (typeof refreshQuestRewardPopup === 'function') refreshQuestRewardPopup();
-        msg = '현재 스테이지 퀘스트 완료 상태';
-    }
+    else if(action==="perf"){msg=devPerfToggle()?"성능 측정 ON (화면 왼쪽 위 표시)":"성능 측정 OFF";}else if(action==="balance"){game.devSection="balance";game.activeUiTab="dev";if(!game.devBalanceStage)game.devBalanceStage=game.stage;msg="밸런스 시뮬레이터 (ST."+game.devBalanceStage+")";}else if(action==="editor"){game.devSection="editor";game.activeUiTab="dev";msg="맵·데이터 편집 도구";}
+    else if(action==="quest"){let _sn=0,_wn=0;QUEST_DEFS.forEach(q=>{const s=questState(q.id);if(!s.claimed&&(!s.accepted||s.progress<q.goal))_sn++;s.accepted=true;if(!s.claimed)s.progress=Math.max(s.progress||0,q.goal);});const _wst=webQuestState();WEB_QUESTS.forEach((q,i)=>{const cur=_wst[i]||(_wst[i]={count:0,done:false});if(!cur.done&&(!cur.accepted||(cur.count||0)<q.need))_wn++;cur.accepted=true;if(!cur.done)cur.count=Math.max(cur.count||0,q.need);});const _mq=mainQuestState(),_mqd=MAIN_QUESTS[_mq.step];if(_mqd){_mq.started=true;_mq.accepted=true;_mq.count=Math.max(_mq.count||0,_mqd.need);}if(typeof renderQuestTracker==="function")renderQuestTracker();msg="퀘스트 전부 완료 상태 (스테이지 "+_sn+"개·얽힌 "+_wn+"개"+(_mqd?"·메인 현재 단계":"")+" 새로 완료 · 보상은 NPC에게서 받기)";}
     else if (action === 'respawn') {
         game.golems.forEach(g => { g.hp = g.maxHp; g.x = g.sx; g.y = g.sy; g.aggro = false; });
         const b = game.northBoss; if (b) { b.hp = b.maxHp; b.active = true; b.defeated = false; }
@@ -6696,11 +7198,12 @@ function devTool(action) {
 }
 function devToolCommand(cmd, arg, num, say) {
     const map = { '회복': 'heal', '무적': 'invincible', '쿨타임': 'cooldown', '쿨초기화': 'cooldown',
-        '포인트':'points','스킬해금':'skillunlock','이동':'move','경험치': 'exp', '물약': 'potion', '재료': 'material', '펫': 'pet',
-        '칭호': 'title', '퀘스트완료': 'quest', '리스폰': 'respawn', '전부처치': 'killall',
+        '포인트':'points','스킬해금':'skillunlock','호감도맥스':'affinitymax','호감도':'affinitymax','이동':'move','경험치': 'exp', '물약': 'potion', '재료': 'material', '펫': 'pet',
+        '칭호': 'title', '퀘스트완료': 'quest', '성능': 'perf', '성능측정': 'perf','밸런스':'balance','시뮬레이터':'balance','편집':'editor','맵편집':'editor','데이터':'editor', '리스폰': 'respawn', '전부처치': 'killall',
         '농장': 'farm', '보스방': 'bossroom', '마을': 'village', '시간이동': 'time',
         '날씨': 'weather', '저장': 'save', '좌표': 'pos' };
-    if (cmd === '아이템' && (arg === '생성' || !arg)) return devTool('item');
+    if ((cmd === '밸런스' || cmd === '시뮬레이터') && num) game.devBalanceStage = Math.max(1, Math.min(30, num));
+     if (cmd === '아이템' && (arg === '생성' || !arg)) return devTool('item');
     if (cmd === '보스' && arg === '생성') return devTool('boss');
     if (cmd === '던전' && arg === '생성') return devTool('dungeon');
     if (map[cmd]) return devTool(map[cmd]);
@@ -6715,10 +7218,10 @@ function renderDevToolsSection() {
         + '<div class="ref-sec">전투·성장</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('heal', '💚 전부 회복') + btn('invincible', '🛡 무적 토글') + btn('cooldown', '⏱ 쿨타임 초기화')
-        + btn('points', '⭐ 포인트 +100') + btn('exp', '📈 경험치 가득') + btn('killall','💀 몬스터 체력 1')+btn('skillunlock','🔓 스킬 전부 해금')+btn("move","👣 이동 ON/OFF")+'</div><div class="ref-sec">지급</div>'
+        + btn('points', '⭐ 포인트 +100') + btn('exp', '📈 경험치 가득') + btn('killall','💀 몬스터 체력 1')+btn('skillunlock','🔓 스킬 전부 해금')+btn('affinitymax','💗 호감도 맥스')+btn("move","👣 이동 ON/OFF")+'</div><div class="ref-sec">지급</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('item', '🎁 보스 장비 10개') + btn('potion', '🧪 물약 99개') + btn('material', '🌿 재료 전부')
-        + btn('pet', '🐾 펫 전부') + btn('title', '🏅 칭호 전부') + btn('quest', '📜 퀘스트 완료')
+        + btn('pet', '🐾 펫 전부') + btn('title', '🏅 칭호 전부') + btn('quest', '📜 퀘스트 전부 완료')
         + '</div><div class="ref-sec">생성·이동</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('respawn', '♻ 몬스터 리스폰') + btn('boss', '👹 보스 생성') + btn('dungeon', '🏰 던전 입구')
@@ -6726,11 +7229,11 @@ function renderDevToolsSection() {
         + '</div><div class="ref-sec">기타</div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">'
         + btn('time', '🌙 시간 이동') + btn('weather', '🌦 날씨 변경') + btn('save', '💾 저장')
-        + btn('pos', '📍 좌표 확인')
-        + '</div><div class="ref-sub">채팅 명령어: /회복 /무적 /이동 /쿨타임 /포인트 /경험치 /아이템 생성 /물약 /재료 /펫 /칭호 /퀘스트완료 /리스폰 /전부처치 /보스 생성 /던전 생성 /농장 /보스방 /마을 /시간이동 /날씨 /저장 /좌표</div>';
+        + btn('pos', '📍 좌표 확인') + btn('perf', '📊 성능 측정') + btn('balance', '⚖️ 밸런스') + btn('editor', '🗺️ 편집')
+        + '</div><div class="ref-sub">채팅 명령어: /회복 /무적 /이동 /쿨타임 /포인트 /경험치 /아이템 생성 /물약 /재료 /펫 /칭호 /퀘스트완료 /성능 /밸런스 /편집 /리스폰 /전부처치 /보스 생성 /던전 생성 /농장 /보스방 /마을 /시간이동 /날씨 /저장 /좌표</div>';
 }
 
-function renderDevPanel(){/*DEV_CATEGORY_V1 카테고리 탭: 선택한 것만 보인다*/const cats=[["tools","🧰 도구",renderDevToolsSection],["character","👤 캐릭터",renderDevCharacterSection],["level","⭐ 레벨",renderDevLevelSection],["gold","🪙 골드",renderDevGoldSection],["stage","🌀 스테이지",renderDevStageSection],["reset","🔄 초기화",renderDevResetSection]];if(!cats.some(c=>c[0]===game.devSection))game.devSection="tools";const tabs='<div style="display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:3;padding:8px 0;background:inherit">'+cats.map(c=>`<button class="ref-chip${game.devSection===c[0]?' active':''}" style="flex:1 1 30%;padding:10px 4px;font-size:15px;font-weight:800;border-radius:12px;${game.devSection===c[0]?'background:#4f46e5;color:#fff;border:2px solid #818cf8':'background:rgba(148,163,184,.16);color:inherit;border:2px solid rgba(148,163,184,.45)'}" onclick="game.devSection='${c[0]}';renderModal()">${c[1]}</button>`).join('')+'</div>';const cur=cats.find(c=>c[0]===game.devSection);return tabs+`<div id="dev-sec-${cur[0]}">${cur[2]()}</div>`+`<button class="ref-cta indigo" style="margin-top:14px" onclick="toggleDevMode()">🛠 개발자모드 끄기</button>`}
+function renderDevPanel(){/*DEV_CATEGORY_V1 카테고리 탭: 선택한 것만 보인다*/const cats=[["tools","🧰 도구",renderDevToolsSection],["character","👤 캐릭터",renderDevCharacterSection],["level","⭐ 레벨",renderDevLevelSection],["gold","🪙 골드",renderDevGoldSection],["stage","🌀 스테이지",renderDevStageSection],["balance","⚖️ 밸런스",renderDevBalanceSection],["editor","🗺️ 편집",renderDevEditorSection],["reset","🔄 초기화",renderDevResetSection]];if(!cats.some(c=>c[0]===game.devSection))game.devSection="tools";const tabs='<div style="display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:3;padding:8px 0;background:inherit">'+cats.map(c=>`<button class="ref-chip${game.devSection===c[0]?' active':''}" style="flex:1 1 30%;padding:10px 4px;font-size:15px;font-weight:800;border-radius:12px;${game.devSection===c[0]?'background:#4f46e5;color:#fff;border:2px solid #818cf8':'background:rgba(148,163,184,.16);color:inherit;border:2px solid rgba(148,163,184,.45)'}" onclick="game.devSection='${c[0]}';renderModal()">${c[1]}</button>`).join('')+'</div>';const cur=cats.find(c=>c[0]===game.devSection);return tabs+`<div id="dev-sec-${cur[0]}">${cur[2]()}</div>`+`<button class="ref-cta indigo" style="margin-top:14px" onclick="toggleDevMode()">🛠 개발자모드 끄기</button>`}
 
 function ensureUnlockedStages() {
     if (!Array.isArray(game.unlockedStages) || game.unlockedStages.length === 0) {
@@ -7212,6 +7715,7 @@ function refreshGrantedSkills() {
         seen.add(sp.skillId);
         const def = GRANTED_SKILLS.find(g => g.id === sp.skillId);
         if (!def) return;
+        if (typeof SKILL_DEF_BY_ID !== 'undefined') SKILL_DEF_BY_ID[def.id] = def; // GRANT_FX_V1
         game.skills.push({
             ...def, granted: true,
             level: sp.value || 1,
@@ -8258,6 +8762,8 @@ async function accountLoginScreen() {
         const res = await accountRequest({ action: 'login', id, pw, data: getSlotsData() });
         if (!res.ok) { err.textContent = res.msg || '로그인에 실패했어요.'; return; }
         localStorage.setItem('the_world_account', JSON.stringify({ id, pw }));
+        localStorage.setItem('the_world_account_id', id);
+        if (res.created && !window._accountFromSettings) alert('새 계정을 만들었어요. 예전 캐릭터가 안 보이면 아이디가 맞는지 확인하고, 설정에서 계정 바꾸기로 다시 로그인해요.');
         if (res.data) setSlotsData(res.data);
         document.getElementById('account-screen').style.display = 'none';
         if (window._accountFromSettings) { // account_keyboard
@@ -8291,7 +8797,7 @@ function showAccountScreen(fromSettings) { // account_keyboard: 설정에서도 
     if (idEl) focusAccountInput(null, idEl);
 }
 function accountSkip() { window._accountFromSettings = false; document.getElementById('account-screen').style.display = 'none'; }
-window.addEventListener('load', () => { window._accIllustSrc = __TW_ASSETS[142]; const _ai = document.getElementById('acc-illust'); if (_ai) _ai.src = window._accIllustSrc; if (!accountInfo() && location.protocol !== 'file:') document.getElementById('account-screen').style.display = 'flex'; }); // account_keyboard_illust2
+window.addEventListener('load', () => { window._accIllustSrc = __TW_ASSETS[142]; const _ai = document.getElementById('acc-illust'); if (_ai) _ai.src = window._accIllustSrc; if (!accountInfo() && location.protocol !== 'file:' && !(typeof gameStarted!=='undefined'&&gameStarted)) document.getElementById('account-screen').style.display = 'flex'; /*STAGED_LOAD_V1 늦은 load에 계정창 재등장 방지*/ }); // account_keyboard_illust2
 
 // ===== 설정 (배경음/효과음/계정) =====
 function getVolumeSetting(k, def) { const v = parseFloat(localStorage.getItem(k)); return isNaN(v) ? def : v; }
@@ -9446,6 +9952,7 @@ function questRewardInfo(key) {
 function refreshQuestRewardPopup() {
     if (typeof gameStarted === 'undefined' || !gameStarted) return;
     QUEST_DEFS.forEach(q => {
+        if (q.stage !== game.stage) return;
         const s = questState(q.id);
         if (s.accepted && !s.claimed && s.progress >= q.goal) enqueueQuestReward('stage:' + q.id);
     });
@@ -9453,6 +9960,7 @@ function refreshQuestRewardPopup() {
     if (mq.started && mqDef && mq.count >= mqDef.need) false;
     const web = webQuestState();
     WEB_QUESTS.forEach((q, idx) => {
+        if (q.stage !== game.stage) return;
         const cur = web[idx];
         if (cur && !cur.done && cur.count >= q.need) enqueueQuestReward('web:' + idx);
     });
@@ -10363,6 +10871,7 @@ function skillDelivery(sk) {
     return 'around';
 }
 function skillCodeMotif(sk) {
+    const _gm = { grant_sun: 'lightSword', grant_heal: 'cross', grant_bless: 'wings' }[sk && sk.id]; if (_gm) return _gm; // GRANT_FX_V1
     const n = (sk && sk.name) || '';
     if (n === '조약돌 투척') return 'stone';
     if (n === '힘찬 이연참') return 'fist';
@@ -10779,6 +11288,7 @@ const SKILL300_SPRITE_SRCS/*SHOUT_BLESSING_V1*/ = [__TW_ASSETS[146],__TW_ASSETS[
 const SKILL300_SPRITE_IMGS = SKILL300_SPRITE_SRCS.map(src => { const im = new Image(); im.src = src; return im; });
 const SKILL300_ICON_SRC = __TW_ASSETS[149];
 const SKILL122_FRAMES = 24; // SKILL_SHARP_V1 미리보기는 8프레임x24px 셀
+const SKILL122_ATLAS_COLS = 2; /*ATLAS_WEBP_V1*/
 const SKILL300_FRAMES = 24;
 // MONSTER_SKILL_FX_V1: 몬스터·네임드·보스 스킬 전용 고퀄리티 도트 스프라이트 64종 (이름=그림, 코드 그림 아님)
 const MONSTER_SKILL_FX_SRC = __TW_ASSETS[150];
@@ -11236,7 +11746,7 @@ const DOT_FX_MAP = {"fireball":10,"flamePillar":27,"ice":11,"lightning":20,"mete
 // 학습 디자인: 직업별 시트 5장(검사 청록베기/성직 금빛고리/도적 독·연막/마법사 소용돌이/궁수 화살궤적) 8프레임, 5번째 금색 타격 섬광
 // COMBAT_LAG_V1: 반투명 픽셀을 겹쳐 진하게 만든 셀을 캐시해 한 번만 그린다.
 const _dotMotifBoostCache = new Map();
-function _dotMotifBoosted(im, idx, fr, row, cw, ch) {
+function _dotMotifBoosted(im, idx, fr, cell) { const cw = cell[2], ch = cell[3]; /*ATLAS_WEBP_V1*/
     const key = im.naturalWidth + '|' + idx + '|' + fr;
     let c = _dotMotifBoostCache.get(key);
     if (c) { _dotMotifBoostCache.delete(key); _dotMotifBoostCache.set(key, c); return c; }
@@ -11244,8 +11754,8 @@ function _dotMotifBoosted(im, idx, fr, row, cw, ch) {
     c.width = Math.max(1, Math.ceil(cw)); c.height = Math.max(1, Math.ceil(ch));
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false; // SKILL_SHARP_V1
-    g.drawImage(im, fr * cw, row * ch, cw, ch, 0, 0, cw, ch);
-    g.drawImage(im, fr * cw, row * ch, cw, ch, 0, 0, cw, ch);
+    g.drawImage(im, cell[0], cell[1], cw, ch, 0, 0, cw, ch);
+    g.drawImage(im, cell[0], cell[1], cw, ch, 0, 0, cw, ch);
     _dotMotifBoostCache.set(key, c);
     while (_dotMotifBoostCache.size > 320) _dotMotifBoostCache.delete(_dotMotifBoostCache.keys().next().value);
     return c;
@@ -11298,6 +11808,15 @@ function __fxHqOver(r,motif,frame,peak,alpha,seed){ /* 로컬 좌표 기준: 타
   ctx.save();ctx.translate(px,py);ctx.rotate(ang); /* 길쭉한 결정 파편 */
   ctx.beginPath();ctx.moveTo(s*2.1,0);ctx.lineTo(0,-s*.62);ctx.lineTo(-s*1.5,0);ctx.lineTo(0,s*.62);ctx.closePath();ctx.fill();ctx.restore();}
  ctx.restore();}
+/*ATLAS_WEBP_V1 스킬 시트 아틀라스 셀 좌표: 122행 시트는 2열로 접혀 있다(미리보기 1열)*/
+function _skillCell(im, row, fr, frames, rows) {
+    const cols = (rows === 122 && typeof SKILL122_ATLAS_COLS !== 'undefined') ? SKILL122_ATLAS_COLS : 1;
+    fr = Math.max(0, Math.min(frames - 1, fr));
+    const rpc = Math.ceil(rows / cols);
+    const cw = im.naturalWidth / (frames * cols), ch = im.naturalHeight / rpc;
+    const col = Math.floor(row / rpc), r = row % rpc;
+    return [(col * frames + fr) * cw, r * ch, cw, ch];
+}
 function drawDotMotif(motif, x, y, s, angle, frame, fxIdx, flipY, aspectX = 1, aspectY = 1) {
     // EFFECT_CELL12: 스킬 122종 x 12프레임 스프라이트 아틀라스 (셀 큰 파일 144px·미리보기 36px) (행 = SKILL_DESIGN 스프라이트 행)
     const idx = fxIdx !== undefined ? fxIdx : DOT_FX_MAP[motif];
@@ -11309,19 +11828,19 @@ function drawDotMotif(motif, x, y, s, angle, frame, fxIdx, flipY, aspectX = 1, a
     let fr = Math.max(0, Math.min(23, frame === undefined ? 12 : frame)); // SKILL_REGEN_V1 24프레임
     const _frames = _is300 ? SKILL300_FRAMES : SKILL122_FRAMES; // SKILL_SHARP_V1
     fr = Math.min(_frames - 1, Math.floor(fr * _frames / 24));
-    const cw = im.naturalWidth / _frames, ch = im.naturalHeight / (_is300 ? 100 : 122); // SKILL_300_V1
+    const _cell = _skillCell(im, row, fr, _frames, _is300 ? 100 : 122); const cw = _cell[2], ch = _cell[3]; /*ATLAS_WEBP_V1*/
     const _ofx=otherFxScale(idx),w=s*3.3005*1.3*aspectX*_ofx,h=s*3.3005*1.3*(ch/cw)*aspectY*_ofx; // SKILL_NO_CLIP_V1 칸 1.25배(둘레 투명 여백), 그림 실제 크기는 기존과 동일
     ctx.save(); ctx.translate(x, y); if (angle) ctx.rotate(angle); if (flipY) ctx.scale(1, -1);
     ctx.imageSmoothingEnabled = false; // SKILL_SHARP_V1 도트 그림은 보간하면 뭉개진다
     __fxHqUnder(w*.46,h*.46,motif,__fxHqPeak(frame),ctx.globalAlpha); /* FX_HQ_V1 */
     if (ctx.globalAlpha >= 0.99) {
         // COMBAT_LAG_V1: 진하게 겹친 셀 한 번만 (겉모습 동일, 채우기 절반)
-        ctx.drawImage(__fxFeatherCell(_dotMotifBoosted(im, idx, fr, row, cw, ch), 0, 0, cw, ch, 'b'+idx+'_'+fr), 0, 0, cw, ch, -w / 2, -h / 2, w, h);
+        ctx.drawImage(__fxFeatherCell(_dotMotifBoosted(im, idx, fr, _cell), 0, 0, cw, ch, 'b'+idx+'_'+fr), 0, 0, cw, ch, -w / 2, -h / 2, w, h);
     } else {
-        ctx.drawImage(__fxFeatherCell(im, fr * cw, row * ch, cw, ch), 0, 0, cw, ch, -w / 2, -h / 2, w, h);
-        ctx.drawImage(__fxFeatherCell(im, fr * cw, row * ch, cw, ch), 0, 0, cw, ch, -w / 2, -h / 2, w, h); // 반투명 픽셀 겹쳐 진하게
+        ctx.drawImage(__fxFeatherCell(im, _cell[0], _cell[1], cw, ch), 0, 0, cw, ch, -w / 2, -h / 2, w, h);
+        ctx.drawImage(__fxFeatherCell(im, _cell[0], _cell[1], cw, ch), 0, 0, cw, ch, -w / 2, -h / 2, w, h); // 반투명 픽셀 겹쳐 진하게
     }
-    if(frame>=11&&frame<=13){ctx.globalCompositeOperation='lighter';ctx.globalAlpha*=0.5;ctx.drawImage(__fxFeatherCell(im,fr*cw,row*ch,cw,ch),0,0,cw,ch,-w*0.31,-h*0.31,w*0.62,h*0.62);}__fxHqOver(w*.36,motif,frame,__fxHqPeak(frame),ctx.globalAlpha,idx);if(window.__elemOver)__elemOver(ctx,0,0,w*.6,frame,motif,idx);ctx.restore(); /* FX_HQ_V1 ELEMENT_HQ_V1 */
+    if(frame>=11&&frame<=13){ctx.globalCompositeOperation='lighter';ctx.globalAlpha*=0.5;ctx.drawImage(__fxFeatherCell(im,_cell[0],_cell[1],cw,ch),0,0,cw,ch,-w*0.31,-h*0.31,w*0.62,h*0.62);}__fxHqOver(w*.36,motif,frame,__fxHqPeak(frame),ctx.globalAlpha,idx);if(window.__elemOver)__elemOver(ctx,0,0,w*.6,frame,motif,idx);ctx.restore(); /* FX_HQ_V1 ELEMENT_HQ_V1 */
     return true;
 }
 
@@ -12419,7 +12938,7 @@ function learnApply2Audit() {
    assets/effects/sprites_index.json + 36개 직업 폴더, 512x64 가로 8프레임 투명 PNG.
    같은 파일명으로 덮어쓰면 교체된다. assets가 없으면 내장 이펙트가 대신 보인다. */
 const EffectPlayer={
- basePath:'assets/effects/',packIds:[1,2,13,14,15,16,17,18,19,20,21,22,23,24,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,25,26,27,28,29,30,31,32,33,34,35,36,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,37,38,39,40,41,42,43,44,45,46,47,48,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,49,50,51,52,53,54,55,56,57,58,59,60,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,61,62,63,64,65,66,67,68,69,70,71,72,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422],index:null,indexTried:false,cache:new Map(),loaded:0,failed:0,
+ basePath:'assets/effects/',packIds:[1,2,13,14,15,16,17,18,19,20,21,22,23,24,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,25,26,27,28,29,30,31,32,33,34,35,36,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,37,38,39,40,41,42,43,44,45,46,47,48,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,49,50,51,52,53,54,55,56,57,58,59,60,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,61,62,63,64,65,66,67,68,69,70,71,72,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422],index:null,indexTried:false,cache:new Map(),atlasCache:new Map(),atlasRows:{"노비스":[1,2,3,4,5,6,7,8,9,10,11,12],"전사":[13,14,15,16,17,18,19,20,21,22,23,24],"마법사":[25,26,27,28,29,30,31,32,33,34,35,36],"사제":[37,38,39,40,41,42,43,44,45,46,47,48],"도적":[49,50,51,52,53,54,55,56,57,58,59,60],"궁수":[61,62,63,64,65,66,67,68,69,70,71,72],"버서커":[73,74,75,76,77,78,79,80,81,82,83,84,85,86,87],"팔라딘":[88,89,90,91,92,93,94,95,96,97,98,99,100,101,102],"아크메이지":[103,104,105,106,107,108,109,110,111,112,113,114,115,116,117],"소서러":[118,119,120,121,122,123,124,125,126,127,128,129,130,131,132],"비숍":[133,134,135,136,137,138,139,140,141,142,143,144,145,146,147],"인퀴지터":[148,149,150,151,152,153,154,155,156,157,158,159,160,161,162],"어쌔신":[163,164,165,166,167,168,169,170,171,172,173,174,175,176,177],"섀도댄서":[178,179,180,181,182,183,184,185,186,187,188,189,190,191,192],"스나이퍼":[193,194,195,196,197,198,199,200,201,202,203,204,205,206,207],"레인저":[208,209,210,211,212,213,214,215,216,217,218,219,220,221,222],"블러드로드":[223,224,225,226,227,228,229,230,231,232],"데스브링어":[233,234,235,236,237,238,239,240,241,242],"홀리나이트":[243,244,245,246,247,248,249,250,251,252],"템플러":[253,254,255,256,257,258,259,260,261,262],"대현자":[263,264,265,266,267,268,269,270,271,272],"엘레멘탈로드":[273,274,275,276,277,278,279,280,281,282],"보이드로드":[283,284,285,286,287,288,289,290,291,292],"카오스메이지":[293,294,295,296,297,298,299,300,301,302],"대주교":[303,304,305,306,307,308,309,310,311,312],"세라핌":[313,314,315,316,317,318,319,320,321,322],"빛의집행자":[323,324,325,326,327,328,329,330,331,332],"화형집행자":[333,334,335,336,337,338,339,340,341,342],"나이트블레이드":[343,344,345,346,347,348,349,350,351,352],"그림자군주":[353,354,355,356,357,358,359,360,361,362],"월영무희":[363,364,365,366,367,368,369,370,371,372],"팬텀댄서":[373,374,375,376,377,378,379,380,381,382],"데드아이":[383,384,385,386,387,388,389,390,391,392],"호크아이":[393,394,395,396,397,398,399,400,401,402],"비스트마스터":[403,404,405,406,407,408,409,410,411,412],"윈드러너":[413,414,415,416,417,418,419,420,421,422]},loaded:0,failed:0,
  loadIndex(){if(this.indexTried)return;this.indexTried=true;
   if(!/^https?:$/.test(location.protocol))return;
   fetch(this.basePath+'sprites_index.json').then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d))this.index=d}).catch(()=>{})},
@@ -12439,15 +12958,30 @@ const EffectPlayer={
   const file=found.job+'/'+String(packId).padStart(3,'0')+'_'+sk.name.replace(/ /g,'_')+'.png';
   return{id:packId,job:found.job,name:sk.name,file,frames:8};
  },
- imageFor(entry){
+ imageFor(entry){ /*ATLAS_WEBP_V1 직업별 아틀라스 1장으로 받고, 없으면 낱장 PNG로 폴백*/
   if(!entry)return null;
   let rec=this.cache.get(entry.file);
   if(rec)return rec;
-  const img=new Image();rec={img,ok:false,bad:false};
-  img.onload=()=>{rec.ok=true;this.loaded++};
-  img.onerror=()=>{rec.bad=true;this.failed++};
-  img.src=this.basePath+entry.file.split('/').map(encodeURIComponent).join('/');
-  this.cache.set(entry.file,rec);return rec;
+  const rows=this.atlasRows[entry.job];
+  const row=rows?rows.indexOf(entry.id):-1;
+  rec={img:null,ok:false,bad:false,sy:row>=0?row*84:0,atlas:row>=0};
+  this.cache.set(entry.file,rec);
+  const loadSingle=()=>{const img=new Image();rec.img=img;rec.sy=0;rec.atlas=false;
+    img.onload=()=>{rec.ok=true;this.loaded++};
+    img.onerror=()=>{rec.bad=true;this.failed++};
+    img.src=this.basePath+entry.file.split('/').map(encodeURIComponent).join('/');};
+  if(row<0){loadSingle();return rec;}
+  let arec=this.atlasCache.get(entry.job);
+  if(!arec){const img=new Image();arec={img,ok:false,bad:false,waiters:[]};
+    img.onload=()=>{arec.ok=true;arec.waiters.splice(0).forEach(w=>{w.ok=true;this.loaded++});};
+    img.onerror=()=>{arec.bad=true;arec.waiters.splice(0).forEach(w=>w._fallback&&w._fallback());};
+    img.src=this.basePath+'atlas/'+encodeURIComponent(entry.job)+'.webp';
+    this.atlasCache.set(entry.job,arec);}
+  rec.img=arec.img;rec._fallback=loadSingle;
+  if(arec.ok){rec.ok=true;}
+  else if(arec.bad){loadSingle();}
+  else arec.waiters.push(rec);
+  return rec;
  },
  play(skillOrIdOrName){this.loadIndex();return this.imageFor(this.resolve(skillOrIdOrName))},
  configData:'4162701162802182105162007485731465832485135465034455435435335405831475530425535455834405331485536485132465431435831465534475434445134485531445430708867718668728861758660738265708562758868748863788862758065748364758563728566748765718560728564758563728566748765718560788062758068748563788868758065708562758068748063788862758062718162728664718568718664768260758662728064718368718664708564748464748467748864718464708464708164748461748864718464708460a2b890a7b196a8b298a7b297a8b791a6b892a8b890a5b192a5b098a4b098a8b591a2b590a8b490a5b393a7b495a8b395a8b791a5b594a5b793a5b890a2b797a4b598a3b590a7b395a5b495a8b395a8b098a5b892a5b098a4b090a1b594a2b590a8b490a0b592a5b295a0b894a0b597a5b792a5b098a4b096a2b196a6b296a4b193a1b696a8b692a6b498a3b696a6b290a2b694a5b395a6b698a6b296a4b193a2b492a4b494a4b494a8b491a5b794a5b391a4b891a8b198a4b593a1b498a4b094a7b495a3b194a8b',active:[],preloaded:new Set(),
@@ -12468,7 +13002,7 @@ const EffectPlayer={
  readyFor(e){if(!e||!e.skillId)return false;const en=this.resolve(e.skillId);if(!en)return false;
   const r=this.cache.get(en.file);return !!(r&&r.ok&&r.img.naturalWidth);},
  spawn(key,x,y,opts={}){const meta=this.getSkill(key);if(!meta)return null;const rec=this.imageFor(meta);
-  const fx={meta,img:rec.img,x:x+(opts.offsetX??meta.offset_x??0),y:y+(opts.offsetY??meta.offset_y??0),
+  const fx={meta,img:rec.img,sy:rec.sy||0,x:x+(opts.offsetX??meta.offset_x??0),y:y+(opts.offsetY??meta.offset_y??0),
    scale:opts.scale??meta.scale??1.6,fps:opts.fps??meta.fps??12,frame:0,elapsed:0,
    frameTime:1/(opts.fps??meta.fps??12),hitTriggered:false,onHit:opts.onHit||null,onEnd:opts.onEnd||null,
    blend:opts.blend||meta.blend||'normal',angle:opts.angle||0,flipX:!!opts.flipX,layer:opts.layer||'top'};
@@ -12482,7 +13016,7 @@ const EffectPlayer={
    const dw=e.meta.frame_width*e.scale,dh=e.meta.frame_height*e.scale;
    c.globalCompositeOperation=e.blend==='lighter'?'lighter':'source-over';
    c.save();c.translate(e.x,e.y);if(e.angle)c.rotate(e.angle);if(e.flipX)c.scale(-1,1);
-   c.drawImage(e.img,e.frame*e.meta.frame_width,0,e.meta.frame_width,e.meta.frame_height,-dw/2,-dh/2,dw,dh);c.restore();}
+   c.drawImage(e.img,e.frame*e.meta.frame_width,e.sy||0,e.meta.frame_width,e.meta.frame_height,-dw/2,-dh/2,dw,dh);c.restore();}
   c.restore();},
  clear(){this.active.length=0;},
  drawForEffect(e,x,y,size,angle,frame,alpha,t,hitT,post){ /*EFFECT_KIT_V1 본체 교체, 겹침 없음*/
@@ -12499,7 +13033,7 @@ const EffectPlayer={
   if(angle&&['bolt','arrow','slash','shadow','dash','chain','beam','ground'].includes(e._packForm||''))ctx.rotate(angle);
   ctx.globalAlpha=Math.max(0.95,Math.min(1,alpha||1)) /*SKILL_OPAQUE_SFX_V1*/;ctx.imageSmoothingEnabled=false;
   ctx.globalCompositeOperation=(cfg.blend==='lighter'&&fr===hit)?'lighter':'source-over';
-  ctx.drawImage(rec.img,fr*84,0,84,84,-dw/2,-dh/2,dw,dh);ctx.restore();e._packDrawn=true;return true;},
+  ctx.drawImage(rec.img,fr*84,rec.sy||0,84,84,-dw/2,-dh/2,dw,dh);ctx.restore();e._packDrawn=true;return true;},
  audit(){const all=Object.values(JOB_SKILLS).flat();const rows=all.map(sk=>this.resolve(sk));
   return{skills:all.length,resolved:rows.filter(Boolean).length,
    uniqueIds:new Set(rows.filter(Boolean).map(r=>r.id)).size,
@@ -13294,11 +13828,11 @@ function skillSpriteOccupancy(fxIdx) {
         if (im && im.complete && im.naturalWidth) {
             const frames = _is300 ? SKILL300_FRAMES : SKILL122_FRAMES;
             const row = _is300 ? (fxIdx - 122) % 100 : fxIdx;
-            const cw = im.naturalWidth / frames, ch = im.naturalHeight / (_is300 ? 100 : 122);
+            const _cell = _skillCell(im, row, Math.min(frames - 1, Math.floor(12 * frames / 24)), frames, _is300 ? 100 : 122); const cw = _cell[2], ch = _cell[3]; /*ATLAS_WEBP_V1*/
             const fr = Math.min(frames - 1, Math.floor(12 * frames / 24)); // 피크 프레임
             const c = document.createElement('canvas'); c.width = 64; c.height = 64;
             const g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(im, fr * cw, row * ch, cw, ch, 0, 0, 64, 64);
+            g.drawImage(im, _cell[0], _cell[1], cw, ch, 0, 0, 64, 64);
             const d = g.getImageData(0, 0, 64, 64).data;
             let x0 = 64, x1 = -1;
             for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++)
@@ -13356,7 +13890,7 @@ function spawnSkillCastEffects(sk, tlKind = null) {
     const color = sk.color || '#38bdf8';
     const fx = sk.fx || 'starNova';
     if (tlKind === 'guardCounter') return; // 준비 자세 표시는 guardReady가 맡고 궤적은 반격 때만
-    if (tlKind && SKILL_TIMELINE[tlKind] && SKILL_TIMELINE[tlKind].noCastFx) return; // 직업 타임라인: 선딜엔 프리뷰/오라만, 궤적은 활성에서만
+    if (tlKind && SKILL_TIMELINE[tlKind] && SKILL_TIMELINE[tlKind].noCastFx && !(sk.granted && (sk.type === 'heal' || sk.type === 'buff'))) return; // GRANT_FX_V1 // 직업 타임라인: 선딜엔 프리뷰/오라만, 궤적은 활성에서만
     if (sk.type === 'heal' || sk.type === 'buff') {
         spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(sk), fxType: skillFxType(sk), mode: 'self', skillId: sk.id, x: p.x, y: p.y, yOff: -18, color, radius: 70, seed: Math.random() * 10, maxLife: 48, hitAt: 0, followPlayer: true });
         spawnEffect({ kind: 'bodyRing', skillId: sk.id, x: p.x, y: p.y, color, radius: 54, foot: true, seed: Math.random() * 10, maxLife: 78, followPlayer: true }); // SKILL_RANGE_BODY_V1 발밑 링에서 위로, 몸을 감싼다
@@ -15500,7 +16034,7 @@ function timelineAngleDiff(a, b) {
 function spawnSkillSprite(state, x, y, opts = {}) {
     // 스킬 전용 스프라이트(122종 각 12프레임): 피크(F7)는 판정 틱(hitAt)에 맞추고,
     // 몸 중심 그림은 캐릭터를, 머리 위 그림은 목표를 따라간다
-    const d = SKILL_DESIGN[state.skillId]; if (!d) return;
+    const d = SKILL_DESIGN[state.skillId]; if (!d && !(state.skillDef && state.skillDef.granted)) return; // GRANT_FX_V1 장비 스킬은 디자인 표에 없어도 이펙트 표시
     spawnEffect({ kind: 'fx:codeSkill', motif: skillCodeMotif(state.skillDef), fxType: skillFxType(state.skillDef),
         mode: opts.mode || 'impact', skillId: state.skillId, x, y, yOff: opts.yOff !== undefined ? opts.yOff : -26,
         tx: opts.tx, ty: opts.ty, tyOff: opts.tyOff, angle: state.angle,
@@ -15644,7 +16178,7 @@ function useDodge(){/*DODGE_SKILL_V1 모든 캐릭터 공통 회피기: 이동 �
 }
 function syncDodgeButton(){/*DODGE_SKILL_V1 쿨타임 표시*/
  const btn=document.getElementById('dodge-btn');if(!btn)return;
- const p=game.player,show=!!(gameStarted&&!game.activeUiTab);
+ const p=game.player,_scr=id=>{const e=document.getElementById(id);return !e||e.style.display==='none'},show=!!(gameStarted&&!game.activeUiTab&&_scr('title-screen')&&_scr('char-select-screen')&&_scr('intro-screen'));
  btn.style.display=show?'flex':'none';if(!show)return;
  const left=p&&p._dodgeReadyAt?Math.max(0,p._dodgeReadyAt-performance.now()):0;
  const cd=document.getElementById('dodge-cd');
@@ -17788,6 +18322,120 @@ window.addEventListener('pointerup', e => { if (e.pointerId === activePointerId)
 window.addEventListener('pointercancel', e => { if (e.pointerId === activePointerId) resetPad(); });
 
 
+// ===== WEBSOCKET_V1 실시간 멀티 통신 WebSocket 전환 =====
+// 위치·전투·채팅·파티·교환은 WebSocket 한 연결로 오간다. 기존 게임 코드는
+// EventSource + fetch POST 형태 그대로 두고, 아래 전송 계층이 그 호출을
+// WebSocket RPC로 바꿔 보낸다. WebSocket 연결이 안 되면(옛 서버 등)
+// 예전 SSE + POST 방식으로 자동 폴백하고, 끊기면 자동 재연결한다.
+// 계정·이름·농장은 빈도가 낮아 기존 HTTP를 유지한다.
+(function () {
+    if (!location.protocol.startsWith('http') || !window.WebSocket) return;
+    var RealES = window.EventSource, realFetch = window.fetch.bind(window);
+    var RT = { '/state': 1, '/world': 1, '/party': 1, '/trade': 1, '/chat': 1, '/party-effect': 1 };
+    var NAMED = ['party','partyInvite','partyMsg','partyEffect','tradeInvite','tradeStart','tradeState',
+                 'tradeDone','tradeCancel','tradeMsg','worldHost','monsterHit','monsterSync',
+                 'monsterRespawn','namedSpawn','playerAction','lootSpawn','lootTaken','chat'];
+    var cur = null;
+    window._multiTransport = 'connecting';
+    function resp(out) {
+        return { ok: true, status: 200,
+                 json: function () { return Promise.resolve(out); },
+                 text: function () { return Promise.resolve(JSON.stringify(out)); } };
+    }
+    window.fetch = function (input, init) {
+        try {
+            var url = typeof input === 'string' ? input : (input && input.url);
+            if (cur && cur._wsOpen && RT[url] && init && init.method === 'POST' && typeof init.body === 'string')
+                return cur._rpc(url, JSON.parse(init.body)).then(resp);
+        } catch (e) {}
+        return realFetch(input, init);
+    };
+    function Shim(url) {
+        this.url = url; this.listeners = {};
+        this.onopen = null; this.onerror = null; this.onmessage = null;
+        this._pending = {}; this._seq = 0; this._wsOpen = false;
+        this._openedOnce = false; this._fallback = false; this._closed = false; this._backoff = 1000;
+        var m = /[?&]id=([^&]+)/.exec(url);
+        this._id = m ? decodeURIComponent(m[1]) : '';
+        cur = this;
+        this._connect();
+    }
+    Shim.prototype.addEventListener = function (t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); };
+    Shim.prototype.removeEventListener = function (t, f) {
+        var a = this.listeners[t]; if (!a) return;
+        var i = a.indexOf(f); if (i >= 0) a.splice(i, 1);
+    };
+    Shim.prototype.close = function () {
+        this._closed = true;
+        try { this._ws && this._ws.close(); } catch (e) {}
+        try { this._es && this._es.close(); } catch (e) {}
+    };
+    Shim.prototype._dispatch = function (t, data) {
+        var ev = { data: typeof data === 'string' ? data : JSON.stringify(data) };
+        if (t === 'players') { if (this.onmessage) this.onmessage(ev); return; }
+        var a = this.listeners[t] || [];
+        for (var i = 0; i < a.length; i++) { try { a[i](ev); } catch (e) {} }
+    };
+    Shim.prototype._failPending = function () {
+        var p = this._pending; this._pending = {};
+        for (var k in p) { clearTimeout(p[k].timer); p[k].resolve(null); }
+    };
+    Shim.prototype._rpc = function (ep, d) {
+        var self = this, id = ++this._seq;
+        return new Promise(function (resolve) {
+            var timer = setTimeout(function () { delete self._pending[id]; resolve(null); }, 10000);
+            self._pending[id] = { resolve: resolve, timer: timer };
+            try { self._ws.send(JSON.stringify({ t: 'rpc', id: id, ep: ep, d: d })); }
+            catch (e) { clearTimeout(timer); delete self._pending[id]; resolve(null); }
+        });
+    };
+    Shim.prototype._startFallback = function () {
+        if (this._fallback || this._closed) return;
+        this._fallback = true; window._multiTransport = 'sse';
+        if (!RealES) { if (this.onerror) this.onerror({}); return; }
+        var self = this, es = new RealES(this.url); this._es = es;
+        es.onopen = function () { if (self.onopen) self.onopen({}); };
+        es.onerror = function () { if (self.onerror) self.onerror({}); };
+        es.onmessage = function (e) { if (self.onmessage) self.onmessage(e); };
+        NAMED.forEach(function (t) { es.addEventListener(t, function (e) { self._dispatch(t, e.data); }); });
+    };
+    Shim.prototype._connect = function () {
+        var self = this;
+        var wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
+                  + '/ws?id=' + encodeURIComponent(this._id);
+        var ws;
+        try { ws = new WebSocket(wsUrl); } catch (e) { this._startFallback(); return; }
+        this._ws = ws;
+        ws.onopen = function () {
+            self._wsOpen = true; self._openedOnce = true; self._backoff = 1000;
+            window._multiTransport = 'ws';
+            if (self.onopen) self.onopen({});
+        };
+        ws.onmessage = function (e) {
+            var msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+            if (msg.t === 'rpcRes') {
+                var p = self._pending[msg.id];
+                if (p) { delete self._pending[msg.id]; clearTimeout(p.timer); p.resolve(msg.d); }
+                return;
+            }
+            if (msg.t === 'ping') return;
+            self._dispatch(msg.t, msg.d);
+        };
+        ws.onerror = function () { try { ws.close(); } catch (e) {} };
+        ws.onclose = function () {
+            self._wsOpen = false; self._failPending();
+            if (self._closed) return;
+            if (!self._openedOnce) { self._startFallback(); return; } // 옛 서버: SSE+POST로 전환
+            window._multiTransport = 'reconnecting';
+            if (self.onerror) self.onerror({});
+            var wait = self._backoff;
+            self._backoff = Math.min(10000, self._backoff * 2);
+            setTimeout(function () { if (!self._closed) self._connect(); }, wait);
+        };
+    };
+    window.EventSource = Shim;
+})();
+
 // ===== 진짜 멀티플레이 (서버 접속 시) =====
 game.remotePlayers = [];
 game.multiOnline = false;
@@ -18483,7 +19131,7 @@ function runDevCommand(text) { // DEV_RESET_V1
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = parts[0], arg = parts[1], num = parseInt(parts[2] || parts[1], 10);
     const say = (t) => addChatMsg('🛠 개발자', t, 'dev'); // SCREEN_TALK_V1
-    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 ·/무적 · /이동 · /쿨타임 · /포인트 · /스킬해금 · /경험치 · /물약 · /재료 · /펫 · /칭호 · /퀘스트완료 · /리스폰 · /전부처치 · /농장 · /보스방 · /마을 · /시간이동 · /날씨 · /저장 · /좌표 · /스탯초기화 · /스킬초기화 · /초기화'); /*DEV_TOOLS_ALL_V1*/return true; }
+    if (cmd === '도움말' || cmd === 'help') { say('/몬스터 생성 · /보스 생성 · /던전 생성 · /아이템 생성 · /골드 10000 · /레벨 150 · /스테이지 5 · /회복 ·/무적 · /이동 · /쿨타임 · /포인트 · /스킬해금 · /호감도맥스 · /경험치 · /물약 · /재료 · /펫 · /칭호 · /퀘스트완료 · /성능 · /밸런스 · /리스폰 · /전부처치 · /농장 · /보스방 · /마을 · /시간이동 · /날씨 · /저장 · /좌표 · /스탯초기화 · /스킬초기화 · /초기화'); /*DEV_TOOLS_ALL_V1*/return true; }
     if (cmd === '스탯초기화' || (cmd === '스탯' && arg === '초기화')) { devResetStats(); say(game._devResetMsg); return true; }
     if (cmd === '스킬초기화' || (cmd === '스킬' && arg === '초기화')) { devResetSkills(); say(game._devResetMsg); return true; }
     if (cmd === '초기화') { const _a = devResetStats(); const _b = devResetSkills(); say(`스탯·스킬 초기화 완료 · 스탯 포인트 ${_a} · 스킬 포인트 ${_b} 반환`); return true; }
@@ -22092,7 +22740,7 @@ const TILEMAP_LAYERS=[
  {id:"collision",name:"Collision Layer",desc:"오브젝트별 충돌 판정·이동 가능 영역"}];
 const TILEMAP_TILE=44;
 function mapObjectColliders(){
-  const key=[game.stage,(game.trees||[]).length,(game.lamps||[]).length].join("|");
+  const key=[game.stage,(game.trees||[]).length,(game.lamps||[]).length,window.__twEditorVersion||0].join("|");
   if(game._mapColliders&&game._mapCollidersKey===key)return game._mapColliders;
   game._mapCollidersKey=key;
   const list=[];
@@ -22102,6 +22750,7 @@ function mapObjectColliders(){
   if(game.jobSanctuary)list.push({x:game.jobSanctuary.x,y:game.jobSanctuary.y+18,r:36,kind:"sanctuary"});
   if(game.warpGate)list.push({x:game.warpGate.x,y:game.warpGate.y+14,r:32,kind:"warpGate"});
   (game.lamps||[]).forEach(l=>list.push({x:l.x,y:l.y+10,r:9,kind:"lamp"}));
+  if(window.__twEditorColliders)try{window.__twEditorColliders().forEach(c=>list.push(c))}catch(e){}
   game._mapColliders=list;
   return list;
 }
@@ -22151,6 +22800,7 @@ function drawMapDecorationLayer(){
     if(drawThemeObject(2,x+sway,y,s,hash2(gx+seed,gy)>0.5))drawn++;
   }
   game._mapDecoDrawn=drawn;
+if(window.__twEditorDraw)try{window.__twEditorDraw()}catch(e){}
 }
 function mapLayerAudit(){
   const c=typeof buildMapCollisionGrid==="function"?buildMapCollisionGrid():null;
@@ -22381,17 +23031,7 @@ function _hd2dGradients(w, h, night, dungeon) {
     _hd2dGradCache[key] = g;
     return g;
 }
-/* SHADOW_SHAPE_V2 (SHADOW_ANCHOR_V2): 그림자는 타원 하나를 크기만 바꿔 찍지 않는다.
-   각 대상의 실제 스프라이트 셀 실루엣(알파 모양)을 단색으로 뽑아
-   발밑을 축으로 오른쪽 아래로 눕혀(전단+압축) 그린다.
-   V2 수정: 셀 아래·옆 여백을 추측값(baseOff)으로 맞추던 것을 버리고,
-   실루엣 캔버스의 알파 하단 중심(발·밑동 위치)을 실측해 그 점이
-   실제 스프라이트가 그려지는 사각형(drawX,drawY,drawW,drawH) 안의
-   발 위치와 정확히 겹치게 고정한다. 그래서 여백이 큰 셀(NPC·펫·시설)이나
-   규격이 다른 셀(몬스터·나무)에서도 그림자가 발밑에서 떨어지지 않는다.
-   가로등·시설은 game.lamps/fountain 좌표가 아니라 실제 마을 배치
-   (villageLayoutItems)의 밑동 좌표를 쓴다(남쪽 가로등은 52px 어긋나 있었다).
-   빈 셀(알파 없음)은 투명 실루엣으로 성공 처리하지 않고 타원으로 폴백한다. */
+/* SHADOW_SHAPE_V2: 스프라이트 실루엣을 발밑 실측 위치에 고정해 오른쪽 아래로 눕혀 그린다. 빈 셀은 타원 폴백. */
 let _hd2dShadowSprite = null;
 function _hd2dShadowImg() {
     if (_hd2dShadowSprite) return _hd2dShadowSprite;
@@ -23353,7 +23993,7 @@ function loop(now) {
     if (!_doDraw) return; // 입력 중 안 그리는 틱은 여기서 끝 (메인 스레드 양보)
     presentPixiFrame();
     if (_workMsAvg < 8 && !_typing && typeof combatLagPrewarm === 'function') combatLagPrewarm(); // COMBAT_LAG_V1
-    const _work = performance.now() - _work0;
+    const _work = performance.now() - _work0;if(window.__twPerfRecord)window.__twPerfRecord(dt,_work,_steps);
     if (_work >= 0 && _work < 250) _workMsAvg = _workMsAvg * 0.92 + _work * 0.08;
     window._workMsAvgPerf = _workMsAvg;
     if (_scaleCooldown > 0) _scaleCooldown--;
@@ -25736,7 +26376,7 @@ window.JobBalanceTable={rows(){return Object.entries(JOB_SKILLS).map(([job,list]
   skills:r.reduce((a,x)=>a+x.skills,0),passives:r.reduce((a,x)=>a+x.passives.length,0),
   byTier:[0,1,2,3].map(t=>r.filter(x=>x.tier===t).length)}}};
 /*COMBAT_LOG_V1 전투 로그: 창 없이 내부 기록만(채팅 로그 창 다시 안 넣음)*/
-window.CombatLog={items:[],add(type,msg){this.items.push({type,msg,at:Date.now()});
+window.CombatLog={items:[["🔔 농장·이벤트 알림","작물이 다 자랐을 때에 더해 텃밭 대여가 하루·1시간 안에 끝날 때, 던전 입구가 나타날 때, 네임드가 등장할 때, 다음 스테이지 포탈이 열릴 때, 파티·교환 초대가 올 때 알려줘요. 설정 맨 아래 🔔 농장·이벤트 알림에서 농장·이벤트·폰 알림을 각각 켜고 끌 수 있고, '폰 알림 허용하기'를 누르면 다른 앱을 보는 중에도 폰 알림이 와요. 채팅 /알림 으로 지금 상태도 확인할 수 있어요. 앱을 완전히 닫으면 폰 알림은 오지 않아요."],["✦ 타이틀 화면 회피 버튼 숨김","게임 시작 화면(타이틀)에 회피 버튼이 떠 있던 것을 고쳤어요. 타이틀·캐릭터 선택·인트로에서는 회피 버튼이 보이지 않고, 게임에 들어가면 원래대로 나와요."],["♿ 접근성·조작 개선","설정에 큰 글자·큰 버튼·고대비·흔들림 줄이기 토글이 생겼어요. 전부 기기에 저장되고, 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["♿ 접근성·조작 개선","설정에 접근성·조작 칸이 생겼어요. 큰 글자(창·메뉴 글씨 확대), 큰 버튼(스킬·회피·조이스틱 확대), 고대비(창과 버튼 테두리 진하게), 흔들림 줄이기(화면 흔들림·번쩍임과 움직임 효과 줄이기)를 각각 켜고 끌 수 있고 기기에 저장돼요. 기기에서 움직임 줄이기를 켜둔 경우 흔들림 줄이기가 처음부터 켜져요. 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["📱 앱 설치 수정","앱이 설치 안 되던 것을 고쳤어요. 새 앱(v1.4)은 옛 앱이 깔려 있어도 지우지 않고 나란히 설치돼요. 설치가 막히면 알 수 없는 앱 설치를 허용하고, 갤럭시 자동 차단을 끄고, Play 프로텍트 경고에서는 자세히를 눌러 무시하고 설치를 고르면 돼요. 새 앱 세이브는 비어 있으니 계정으로 로그인하거나 세이브 파일을 가져와요."],["⌨️ 게임 내 키보드 제거","채팅창에 뜨던 게임 내 한글 키보드를 없앴어요. 채팅은 시스템 키보드만 사용해요."],["✦ 장비 스킬 위치 변경","장비 스킬은 가로 화면에서 일반 스킬 위쪽에 한 줄로 나열되고, 세로 화면에서는 원래대로 일반 스킬 왼쪽 열에 있어요."],],add(type,msg){this.items.push({type,msg,at:Date.now()});
  if(this.items.length>200)this.items.shift()},
  list(n=50){return this.items.slice(-n)},clear(){this.items.length=0}};
 /*JOB_SKILLSET_MAPPING_V1 전사·궁수 스킬셋 매핑: 기존 스킬 그대로 조회만, 변경 없음*/
@@ -27055,8 +27695,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2026-12-31-32",date: "2026년 12월 31일",
-    items:[["🚀 업로드본 파일 부족 안내 수정", "업로드한 게임에서 파일을 아직 불러오는 중인데 파일이 부족하다고 뜨던 것을 고쳤어요. 이제 그림·음악 파일을 받는 동안에는 몇 개를 받았는지 보여주고, 다 받은 뒤에도 정말 없는 파일이 있을 때만 어떤 파일이 없는지 알려줘요."],["✨ 스킬 이펙트 고퀄리티 코드", "스킬 이펙트를 코드로 다시 공들여 만들었어요. 원소마다 색과 입자 모양이 다르고(얼음 결정·번개 갈래·잎사귀·물방울·바위·불꽃 혀), 맞는 순간 십자 섬광과 이중 충격 고리, 결정 파편과 궤도 입자가 터져요. 바닥에는 원소 빛이 반사되고, 폭발 뒤에는 연기와 파편이 길게 남아요. 절전모드에서는 입자가 줄어요. 피해와 판정은 그대로예요."],["⚔️ 양손 횡베기 공격모션", "검·도끼·창·메이스·낫을 쓰는 근접 직업 14종(히든 3종 포함)의 기본공격 모션을 양손 횡베기로 바꿨어요. 두 손으로 무기를 잡고 오른쪽에서 왼쪽으로 크게 베고, 이어 때리면 반대쪽으로 되돌려 베요. 궁수·마법사·사제·단검·부채 직업은 원래 모션 그대로예요. 타격 타이밍과 피해는 그대로예요."],["🦵 달리기 다리 속도 완화","달릴 때 다리가 너무 빨리 바뀌어 제대로 안 보이던 것을 고쳤어요. 달리는 이동 속도는 그대로 두고 다리 교체만 늦춰서 한 바퀴가 약 0.34초에서 약 0.50초가 됐어요. 왼발·오른발 착지와 양발이 뜨는 구간이 눈에 들어와요. 이동 속도 옵션이 붙어도 다리가 그만큼 빨라지지 않게 상한도 뒀어요."],["🏃 달리기 모션 다시 그림", "전 직업 39종(히든 3종 포함) 달리기 모션을 새로 그렸어요. 정면·후면·옆모습마다 왼발과 오른발이 번갈아 착지하고, 무릎을 높이 드는 구간과 양발이 공중에 뜨는 구간이 이어져요. 팔은 다리와 반대로 크게 흔들리고 망토·머리·옷자락이 뒤로 휘날려요. 외형과 무기는 원래 그대로예요."],["🖥️ 서버 최적화·가상 접속자 테스트", "가상 접속자 10·30·50·100명으로 서버를 테스트하고 최적화했어요. 100명 동시 접속에서 서버가 보내는 양이 초당 18.5MB에서 10.8MB로, 이동 응답 지연(p95)이 319ms에서 66ms로 줄었어요. 로그인할 때 게임이 멈추던 것도 고쳐서 동시 로그인 중 지연이 1,687ms에서 68ms가 됐고, 재방문할 때는 게임 파일을 다시 받지 않아요. 서버 파일(server.js)을 같이 올려야 적용돼요."],["🌸 치비풍 빛·그림자","빛과 그림자만 치비풍으로 다듬었어요. 가로등·시설·햇빛 빛 웅덩이가 둥글고 따뜻하게 번지고, 그림자는 짧고 통통하게 눕고 가장자리가 부드러워요. 캐릭터·맵·이펙트 그림은 그대로예요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["💡 픽셀 빛·그림자 투영","픽셀코어 방식으로 빛을 바꿨어요. 가로등·시설·햇빛을 픽셀 격자로 계산해 단계진 빛으로 번지게 했고 밤에는 더 진해요. 그림자는 sprite-gen 투영 수치로 길고 납작하게 눕고 가장자리가 부드럽게 번져요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["🌑 그림자 발밑 고정","일부 그림자가 발밑에서 떨어져 떠 보이던 것을 고쳤어요. 그림자 모양의 발·밑동 위치를 그림마다 실측해 실제 발밑에 고정했고, 가로등·시설은 실제 배치 위치를 기준으로 바꿨어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설 그림자가 전부 발밑/밑동에서 시작해 오른쪽 아래로 눕습니다."],["🌑 형태 그림자","그림자가 전부 같은 타원이던 것을 고쳤어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설마다 실제 그림 모양대로 그림자가 오른쪽 아래로 길게 눕고, 직업과 몬스터 종류에 따라 그림자 형태도 달라요."],["🌑 그림자 수정","HD-2D 긴 그림자가 캐릭터 위에 덮이고 가장자리가 딱 잘려 보이던 것을 고쳤어요. 이제 그림자는 땅에 먼저 그려져 발밑에서 오른쪽 아래로 부드럽게 번지고, NPC·다른 플레이어·펫·보스에게도 같은 그림자가 생기며, 밤에는 햇빛 그림자가 거의 사라져요."],["🌅 HD-2D 빛 효과","2D 화면 그대로 HD-2D 느낌의 빛을 얹었어요. 왼쪽 위에서 따뜻한 햇빛이 비치고 오른쪽 아래는 푸른 그늘이 지며, 나무·캐릭터 그림자가 길게 눕고, 가로등과 시설 둘레에 빛이 번져요(밤에는 더 진해요). 안개가 천천히 흐르고 화면 가장자리는 살짝 가라앉아요. 설정에서 켜고 끌 수 있어요."],["✨ 이상한 이펙트 정리","스킬 이펙트에 코드 도형 아이콘이 떠다니던 것을 빼고, 원래 그린 스프라이트 그림에 원소 빛·입자가 붙는 방식으로 되돌렸어요. 파이어볼처럼 날아가 터지는 연출은 그대로예요."],["⚔️ 공격모션 새로 뽑음","기본공격 모션을 새로 뽑았어요. 준비하며 뒷발로 몸을 틀고, 스윙에서 앞으로 실리며 타격 순간 앞발을 내딛고, 팔로스루 뒤 제자리로 돌아와요. 외형과 무기는 원래 그대로고 기울이거나 눌리는 변형 없이 몸 전체가 움직여요. 타격 타이밍과 피해는 그대로예요."],["🌈 모든 스킬 이펙트 고퀄리티","파이어볼처럼 다른 스킬도 고퀄리티로 만들었어요. 얼음은 결정 조각과 서리 반짝임, 번개는 가지 치는 전격, 바람은 휘감는 궤적, 용암은 떨어지는 덩이, 공허는 빨아들이는 소용돌이, 성빛은 룬 고리, 잎·피·강철도 각자 다른 궤적과 입자가 날아가고 타격 순간 원소마다 다르게 터져요. 마법사·궁수 투사체와 전 직업 스킬에 적용됐고 피해와 판정은 그대로예요."],["🔥 파이어볼 고퀄리티","마법사 화염 폭발탄이 진짜 파이어볼처럼 날아가요. 화염 혀가 뒤로 길게 휘날리고 불씨가 궤적을 남기며, 코어가 소용돌이치다 닿는 순간 섬광·충격 고리·파편·연기와 함께 크게 터져요. 피해와 판정은 그대로예요."],["✨ 이펙트 고퀄리티","캐릭터와 맵은 그대로 두고 스킬·보스·마법사·회전 이펙트만 고퀄리티로 올렸어요. 속성색 빛이 그림 둘레와 바닥에 번지고, 맞는 순간 가장 밝은 코어와 확산 고리, 결정 파편이 함께 터져요. 판정 범위와 피해는 그대로예요."],["⚔️ 스킬 설명에 공격 횟수·타격당 피해","스킬 설명에서 총 위력만 보이던 것을 공격이 몇 번인지, 한 번에 공격력의 몇 % 피해를 주는지로 바꿨어요. 전부 맞으면 합쳐서 얼마인지도 같이 보여요."],["🖼️ 시트 배경 투명·코드 이펙트","모든 스프라이트 시트 배경을 전수 확인해 투명으로 맞췄어요(땅·인트로·일러스트처럼 배경 자체인 그림만 그대로예요). 이펙트 그림은 코드로도 그대로 그려서 네모 배경이나 잘림 없이 보여요."],["🔥 이펙트 잘림 수정","보스·전직·히든 스킬 그림이 네모로 잘려 보이던 것을 고쳤어요. 모든 이펙트 시트 셀 여백을 확인하고 가장자리가 둥글게 사라지게 해서, 잘리거나 옆 프레임과 겹치지 않아요."],["👑 보스 스킬 이펙트 교체","ST.12부터 보스 전용 스킬이 전부 같은 흙 폭발 그림으로 나가던 것을 이름에 맞는 그림으로 바꿨어요(장미·조수·달빛·시간·심장·전쟁·봉인·창조 등). 같은 그림을 타일처럼 깔던 것도 줄이고, 찌그러짐 없이 피해 순간에 가장 크게 터져요. 이펙트는 여전히 예고 장판 밖으로 나가지 않아요."],["✨ 전직 스킬 이펙트 정리","회전·비·파동 스킬 그림이 납작하게 찌그러지던 것과, 스킬마다 겹쳐 뜨던 코드판·잔재·폭발 고리를 걷어냈어요. 스킬 본래 그림이 또렷하게 보여요."],["🌀 패시브 교체","패시브와 전직 특성에서 치명타 확률·회피가 오르던 것을 전부 다른 능력치(공격력·치명타 피해·보스 피해·이동 속도·방어력)로 바꿨어요. 찍어둔 패시브 레벨과 포인트는 그대로예요. 패시브 강화 표시 수치도 실제 효과와 맞췄어요."],["🐺 몬스터 공격력 하향","일반 몬스터·네임드·던전 몬스터와 보스 기본공격력이 전부 30% 낮아졌어요. 도감 수치도 같이 맞춰져요. 보스 예고 스킬의 최대체력 % 피해는 그대로예요."],["👑 보스 강화·ST.12부터 전용 패턴","보스 체력이 스테이지가 오를수록 크게 늘어나요(ST.30 약 3.4배). 스킬 한 번으로 깎을 수 있는 보스 체력은 최대 2.5%까지예요(추가 피해·화상·중독도 포함). ST.12부터 보스마다 전용 스킬 5개씩, 부채꼴 분열·벽·방사선·체커보드·궤도·수축 고리·추적·그리드 등 패턴이 전부 달라요."],["⚔️ 아이템 공격력 상승률 하향","등급별 공격력 배율과 보너스 스탯, 공격력%·추가 피해 옵션을 낮췄어요. 신화 장비 공격력은 예전의 절반 이하예요. 이미 가진 장비도 새 수치로 한 번 맞춰져요(방어력·체력은 그대로)."],["💨 회피율 표시·스킬 회피 불가","상태창에서 회피율을 볼 수 있어요. 회피는 기본공격만 피하고, 보스·몬스터 스킬은 회피율로 피할 수 없어요. 예고 장판을 보고 직접 움직이거나 회피 버튼으로 빠져나와야 해요."],["📖 도감 수치 맞춤","도감이 실제 밸런스와 달라진 부분을 전부 맞췄어요. 몬스터 표는 동·남·서·북 순서로, 네임드는 체력 6배·공격력/방어력 1.65배·경험치 5배로 보여줘요. 드랍 확률은 일반 4%·네임드 15%·보스 30% 두 번으로 고치고, 현재 스테이지 등급 비율도 실제 확률로 보여줘요. 아이템 상한은 실제로 떨어지는 장비 최대치로 바꿨고, 악세사리 체력 최대치와 던전 장비 표시도 실제 값에 맞췄어요."],["👻 영혼 공격 정지·장비 스킬 쿨 30초","죽어서 영혼이 되면 기본공격·스킬·자동사냥이 전부 멈춰요. 장비 스킬 쿨타임은 30초예요."],["💜 장비 퀵슬롯·펫 수정","장비 스킬 퀵슬롯이 회피 버튼과 겹치지 않게 회피 버튼 위로 올렸어요. 죽어서 영혼이 되면 펫이 공격·버프·보호막을 멈춰요."],["⚖️ 스테이지 몬스터·아이템 밸런스","스테이지별 몬스터·보스·장비 곡선을 다시 맞췄어요. 초반 스테이지에서 몬스터만 갑자기 세지던 구간을 완만하게 펼치고, 고스테이지 보스의 추가 성장에는 상한을 뒀어요. 장비는 무기·방어구·악세사리가 슬롯 수에 맞게 떨어지고 일반 몬스터 장비 드랍이 2.5%에서 4%로 올랐어요. 스테이지가 오를수록 좋은 등급이 나올 비중도 조금씩 늘고, 장비 능력치가 0에 가깝게 붙던 것도 최대치의 55% 이상으로 보장돼요. 네임드는 체력 8배에서 6배로 줄고 경험치는 5배로 늘었어요. 이미 갖고 있는 장비 수치는 그대로고 새 드랍부터 적용돼요."],["💜 회피 버튼 색·장비 퀵슬롯 옆으로","회피 버튼이 보라색으로 바뀌었어요. 금색 ✦ 장비 스킬 퀵슬롯은 스킬 줄과 같은 줄에 있지 않고 왼쪽 옆 열로 빠졌어요."],["✦ 장비 스킬 퀵슬롯","장비 스킬이 더 이상 자동으로 나가지 않아요. 스킬 퀵슬롯 옆에 금색 ✦ 장비 스킬 전용 퀵슬롯이 생겼어요. 눌러서 직접 사용하세요. 스킬창에서 넣고 뺄 수 있어요."],["👹 고스테이지 보스 강화","스테이지가 오를수록 보스가 더 세져요. ST.6부터 체력·공격력·방어력이 추가로 올라서, 장비 티어가 3단계쯤 낮으면 보스를 잡기 어려워요. 스테이지 장비로 맞춰 오세요."],["🎯 보스 스킬 이펙트 범위 맞춤","보스 스킬 이펙트가 예고 장판(판정 범위)보다 크게 번지던 것을 고쳤어요. 부채꼴·직선·십자·고리 전부 장판 안에서만 터지고, 고리 안쪽 안전지대도 이펙트가 덮지 않아요."],["👟 달리기 발 모양 수정","달릴 때 발이 뭉개져 보이던 것을 원래 부츠 모양으로 되돌렸어요. 반대쪽 다리가 앞으로 나갈 때는 앞다리가 어둡게, 뒷다리가 밝게 보여서 다리가 바뀌는 게 보여요."],["🏃 달리기 다리 확실히 교차","달릴 때 반대쪽 다리가 앞으로 나갈 때는 보폭과 발 높이가 달라져서 다리가 바뀌는 게 눈에 보여요. 착지 준비 자세도 발을 들어 올려요."],["💰 안 팔리던 장비 수정","다른 직업 스킬 해금 장비까지 전부 보호돼서 안 팔리던 것을 고쳤어요. 이제 현재 직업 해금에 필요한 개수와 잠긴 장비만 제외하고 나머지는 일괄판매·자동판매돼요."],["🏃 전 직업 달리기 다리 교차","전사만이 아니라 모든 직업이 달릴 때 왼다리와 오른다리가 번갈아 앞으로 나가요. 히든 직업도 포함해요."],["⚔️ 공격모션 자연화","기본공격 자세가 오래 멈췄다 갑자기 바뀌던 것을 고쳤어요. 올려베기가 거꾸로 재생되며 점프하던 순서와 몸이 미끄러지던 움직임도 줄였어요."],["💰 희귀 일괄판매 수정","해금 장비와 이름이 같은 장비가 전부 안 팔리던 것을 고쳤어요. 해금에 필요한 개수만 남기고 중복분은 팔려요. 잠긴 장비는 그대로 제외돼요."],["🏃 전사 달리기 다리 교차","전사가 달릴 때 오른쪽 다리만 앞으로 나가던 것을 고쳤어요. 이제 왼다리와 오른다리가 번갈아 앞으로 나가요."],["🔵 스킬 마나 소모 증가","스킬 마나 소모를 더 올렸어요. 차수가 높을수록 한 번에 더 많이 쓰고 레벨이 오르면 소모도 더 늘어요."],["📈 경험치 100%·노비스 200%","기본 경험치가 100%로 올랐고 노비스는 200%를 받아요. 도감 경험치도 실제 값으로 보여줘요."],["🏃 달리기 모션 수정","전사 옆으로 달릴 때 다리가 거의 안 바뀌어 미끄러져 보이던 것을 고쳤어요. 다리가 번갈아 크게 나가고 공중 구간에서 몸이 살짝 떠요."],["🏷️ 아이템 이름 등급 맞춤","전설·고대·신화 등급에 가죽 지팡이·흠집 난 단검 같은 이름이 붙던 것을 고쳤어요. 이름이 등급에 맞게 나와요."],["🧪 물약 퀵슬롯 위치 변경","물약 넣기/빼기를 스킬창에서 없앴어요. 가방에서 물약을 누르면 퀵슬롯에 넣기/빼기 버튼이 나와요."],["🧍 캐릭터 흰 사각형 수정","전사 캐릭터 뒤에 반투명한 흰 사각형이 따라다니던 것을 고쳤어요. 빈 무기 레이어 그림이 흰색 반투명이어서 캐릭터 크기만큼 늘어나 그려지고 있었어요."],["🍲 요리 레시피","메뉴 ▾ → 🍲 요리에 레시피 12종이 생겼어요. 당근수프는 공격력, 토마토파스타는 방어력처럼 요리마다 다른 버프가 붙고, 재료 등급이 높으면 조금 더 세져요."],["🍖 펫 먹이 가격 변경","펫 먹이 가격이 레벨마다 2,000G씩 올라요. Lv.10부터 1만G, Lv.20부터 3만G, Lv.30부터 5만G가 더 붙어요. (Lv.1 2,000G · Lv.10 3만G · Lv.20 8만G · Lv.30 15만G)"],["🌾 농장 가격 고정","텃밭 대여료(7일 5만G)와 씨앗·작물 판매가가 스테이지가 오를수록 비싸지던 것을 고정 가격으로 되돌렸어요."],["📜 전직서","2차 전직서는 ST.8 북쪽 보스, 3차 전직서는 ST.11 북쪽 보스를 잡으면 1% 확률로 떨어져요. 전직할 때 전직서가 필요하고 1개 써요."],["👻 영혼 버그 수정","보스·네임드 스킬에 죽으면 마을로 가기 버튼을 누르기 전에 마을로 가 있던 것을 고쳤어요. 이제 죽은 자리에서 영혼으로 있다가 버튼을 눌러야 마을로 가요."],["🥚 펫 알은 보스에게만","펫 알은 이제 던전 보스에게서만 1% 확률로 떨어져요. 던전 일반 몬스터와 네임드는 펫 알을 떨어뜨리지 않아요."],["👹 몬스터 도망 방지","몬스터가 자꾸 도망가던 것을 고쳤어요. 원거리·치료 몬스터가 뒤로 물러나지 않고, 싸우는 중에는 집으로 돌아가지 않아요."],["🧪 물약 퀵슬롯","물약이 마음대로 퀵슬롯에 채워지던 것을 고쳤어요. 가방에서 물약을 눌러 퀵슬롯에 넣고 뺄 수 있고, 뺀 상태가 유지돼요."],["🌟 네임드·보스 경험치","네임드와 보스를 잡아도 경험치가 거의 안 들어오던 것을 고쳤어요. 멀티 서버에 몬스터 경험치가 등록되지 않아 1만 승인되고 있었어요."],["🎯 타겟은 가장 가까운 몬스터","타겟이 항상 가장 가까운 몬스터로 계속 바뀌어요. 타겟변경 버튼도 가장 가까운 몬스터부터 잡아요."],["📈 도감 경험치 수정","도감 경험치가 실제 받는 값과 달랐던 것을 고쳤어요. 동·남·서·북·보스 전부 실제로 받는 경험치로 보여줘요."],["🔓 스킬 해금 바치기","레벨이 안 돼도 먼저 바쳐둘 수 있고 레벨이 되면 해금돼요. 착용 중인 장비도 바칠 수 있고, 해금 장비는 자동판매·일괄판매에서 팔리지 않아요."],["🏰 던전 규칙","던전 몬스터는 리젠되지 않고 전부 처치해야 보스방에 들어가요. 보물상자를 열어도 나가지 않고, 보스를 잡으면 출구 포탈로 나가요. 펫 알은 한 번에 하나만 알 모양으로 떨어져요."],["🌟 경험치 순서","경험치가 동쪽<남쪽<서쪽<북쪽 순으로 늘고, 다음 스테이지 동쪽 몬스터가 이전 스테이지 북쪽 몬스터보다 경험치를 더 줘요. 예: ST.1 북쪽 54, ST.2 동쪽 62."],["⚔️ 전사 모션 새로","전사 걷기·뛰기·공격 모션을 새로 만들었어요. 왼발·오른발이 번갈아 나가고 검은 모든 프레임에서 손에 있어요."],["🧍 스킬 시전 중 멈춤","스킬을 쓰는 동안 그 자리에 멈춰요. 차징 중에도 멈추고, 회피 버튼은 그대로 쓸 수 있어요."],["👻 죽으면 영혼","죽으면 바로 마을로 가지 않고 영혼이 돼요. 5초가 지나면 마을로 가기 버튼을 눌러 마을에서 부활해요."],["💥 보스 스킬 피해","보스 스킬에 맞으면 최대 체력의 10~15%(페이즈2에서는 16~20%)가 달아요. 여파는 그 80%예요. 방어력으로 줄일 수 있어요."],["❤️ 보스 체력 회복","보스방에 아무도 없으면 보스 체력이 1초마다 최대 체력의 1%씩 차요."],["⚡ 보스전 버벅임","보스방 바닥을 미리 구워 두고, 보스 스킬 예고 중에는 바닥 굽기를 미뤄서 보스를 만날 때 끊김이 줄었어요."],["⚔️ 전사 기본공격 사거리","전사 계열(전사·버서커·팔라딘·블러드로드·데스브링어·홀리나이트·템플러) 기본공격 사거리가 92에서 118로 늘었어요. 자동사냥으로 다가가는 거리도 같이 늘어나요."],["⚡ 최적화","새 지역 바닥이 더 빨리 완성되고 끊김이 줄었어요. 그림은 그대로예요."],["💨 회피 버튼 잘 보이게","회피 버튼을 진한 파란 배경으로 바꿔 잘 보이게 했어요. 쿨타임 5초는 그대로예요."],["✨ 스킬 버벅임 개선","스킬을 쓸 때 버벅이던 것을 줄였어요. 그림과 스킬 성능은 그대로예요."],["⚡ 오류 검사·최적화","전 직업 스킬·메뉴·스테이지·던전·농장을 전수 검사해 오류가 없는지 확인했어요. 이동할 때 바닥을 굽느라 생기던 끊김을 줄였어요. 마을·공터 바닥 경계 모양을 한 번만 만들어 재사용하고, 몬스터끼리 밀어내기와 나무·시설 충돌도 가까운 것만 검사해요. 그림과 플레이 방식은 그대로예요."],["🔮 마법사 스킬 5개 이름대로","화염 폭발탄은 둥근 불탄이 한 발씩 날아가 닿으면 둥글게 터지고, 라이트닝 노바는 번개 고리 세 겹이 사방으로 퍼져 나가요. 용암 강타는 거대한 용암 바위 하나가 한 방에 내리꽂히고, 대지 가시 파동은 바위 가시가 땅을 달려 차례로 솟아오르며, 용암 비는 작은 용암 덩이가 비처럼 우수수 쏟아져요. 그림도 다섯 스킬 모두 새로 그렸어요."],["❄️ 얼음 스킬 형태대로","아이스 스피어는 얼음창 한 발이 곧게 날아가 직선상의 적을 최대 세 명까지 꿰뚫으며 지나가요. 아이스 스톰은 떨어지는 조각 대신 얼음 토네이도가 일어나 휘몰아치고, 프로스트 웨이브는 얼음 파도가 물결처럼 퍼져 나가요. 그림도 세 스킬 모두 새로 그렸어요."],["🐢 스킬 시전 속도","모든 스킬의 시전 속도가 30% 느려졌어요. 선딜·활성·후딜, 투사체와 이펙트, 차징까지 같이 느려지고 쿨타임과 기본공격 속도는 그대로예요."],["🎚️ 배경음 덕킹","레벨업·전직·퀘스트 완료·보스 처치 같은 큰 순간과 3차 필살기, NPC와 대화할 때 배경음이 잠깐 살짝 줄었다가 천천히 돌아와요. 효과음과 대화가 또렷하게 들리고, 장소 느낌은 사라지지 않아요. 평소 타격음마다는 줄지 않아 소리가 들쑥날쑥하지 않아요."],["🔥 불·연기 퀄리티 업","불과 연기를 더 공들여 다듬었어요. 네모 칸을 없애고 해상도를 올려 불길이 부드럽게 말려 올라가며, 압력 계산으로 뭉치지 않고 퍼져요. 불씨가 튀고 연기 속까지 불빛이 비쳐요."],["🏘️ 마을·밖 연결과 보스방 벽", "마을과 밖이 자연스럽게 이어지도록 마을 땅에 스테이지 테마를 더 진하게 물들이고, 성벽 밖으로도 테마 색이 단계적으로 번지게 해서 경계가 뚝 끊기지 않게 했어요. 그리고 회피기를 쓰면 보스방 벽을 넘어가던 것을 고쳤어요. 이제 회피·후퇴·돌진으로 벽에 닿으면 벽 앞에서 멈추고, 입구로만 드나들 수 있어요."],["🗺️ 맵 레이어·충돌","맵을 배경·바닥·장식·오브젝트·전경·충돌 6개 레이어로 나눴어요. 풀·꽃·덤불 장식이 전 스테이지에 바람에 흔들리며 깔리고, 나무·시설·가로등은 오브젝트마다 충돌 판정이 생겨 몸이 통과하지 않고 옆으로 미끄러져요. 장식은 그대로 지나갈 수 있고, 캐릭터가 나무 뒤에 있으면 앞쪽 나무가 반투명해져 가려지지 않아요."],["🏹 차징 공격력","차징 화살은 오래 누를수록 공격력이 세져요. 바로 쏘면 공격력 80%, 25% 차징하면 108%, 절반 차징하면 158%, 75% 차징하면 223%, 풀차징(약 2.1초)하면 300%가 돼요. 차징하는 동안 머리 위에 지금 공격력이 몇 %인지 뜨고, 화살도 차징한 만큼 커져요. 자동사냥은 절반 차징(공격력 158%)에서 쏴요."],["🏹 직선 관통 화살","관통한 뒤 돌아오던 화살을 없앴어요. 돌풍 나선 화살·초승달 관통화살 같은 차징 관통 화살은 이제 방향을 바꾸지 않고 곧게 날아가 직선상의 적을 꿰뚫으며 지나가요. 돌아오는 타격 몫은 나가는 한 발에 합쳐서 총위력은 그대로예요."],["🏹 스킬 화살 그림","궁수 스킬 화살을 이름에 맞게 전부 다르게 그렸어요. 맹독 화살은 독이 뚝뚝 떨어지는 촉, 삼연 속사는 세 겹 깃, 바람결 관통 화살은 바람결 리본과 긴 촉, 덫줄 화살은 밧줄 올가미, 태양씨앗 연사는 해바라기 씨앗 촉, 돌풍 나선 화살은 나선 바람, 질풍 후퇴 사격은 뒤로 쓸린 깃과 속도선, 사냥꾼 표식 화살은 표식 고리와 표찰이 달렸어요. 스킬 아이콘도 같은 그림으로 바뀌었어요."],["🏹 움직이며 차징","차징 스킬(초승달 관통화살 등)은 누르고 있는 동안 조이스틱으로 움직이면서 차징할 수 있어요. 조이스틱 손을 떼도 발사되지 않고, 스킬 버튼을 누른 손을 뗄 때만 나가요. 움직이는 동안 대상을 계속 조준해요. 최대 차징 시간은 약 2.1초예요(자동사냥은 중간 차징에서 발사)."],["🦅 은빛 매 소환", "은빛 매가 소환수로 바뀌었어요. 한 마리가 10초 동안 곁을 날며 1초마다 가장 가까운 적 한 명을 습격해요(습격마다 공격력 45%, 총 위력 450%). 쿨타임은 20초이고, 적이 없어도 미리 소환할 수 있어요."],["✨ 스킬 이펙트 완성도", "도트 그림체는 그대로 두고 스킬 이펙트만 다듬었어요. 불필요한 파편을 줄이고, 예고는 살짝 어둡게·타격 순간은 가장 밝고 크게 터지게 명암을 벌렸어요. 프레임 움직임은 부드럽게 이어지고, 그림 위치와 크기를 픽셀 단위로 맞춰 실루엣이 또렷해졌어요."],["🧩 구조 개편", "전투를 Hitbox·Hurtbox와 피해 공식(치명타 확률·치명타 피해·방어 경감)으로 나누고, 아이템 데이터베이스를 JSON 구조(아이템 ID·등급·기본 능력치·랜덤 옵션·겹침 한도·장착 슬롯)로 정리했어요. 몬스터 AI는 Idle·Patrol·Detect·Chase·Attack·Return 상태로 움직이고, 캐릭터 애니메이션은 8방향·상태별로 관리해요. 멀티에서는 위치·공격·아이템·경험치를 서버가 검증해요(서버 파일도 같이 올려야 해요)."],["🧩 시스템 분리", "게임 구조를 캐릭터·전투·몬스터·아이템·월드·UI·네트워크 시스템으로 나눴어요. 각 시스템 아래에 애니메이션·이동·스킬·드랍·던전·포탈·퀘스트 같은 하위 모듈이 정리돼 있어요. 플레이 방식은 그대로예요."],["🧰 개발자모드 카테고리", "개발자 도구를 도구·캐릭터·레벨·골드·스테이지·초기화 카테고리로 나눴어요. 위에서 골라서 보면 돼서 밑으로 계속 내릴 필요가 없어요. 이동 OFF도 자동사냥까지 제대로 멈추게 고쳤어요."],["🏹 궁수 스킬 교체", "삼연 속사와 겹치던 네 발·다섯 발 스킬을 바꿨어요. 바람결 관통 화살(한 발로 직선 관통), 질풍 후퇴 사격(물러나며 한 발), 불꽃 심장탄(큰 탄 한 발+화상), 사냥꾼 표식 화살(표식이 잠시 뒤 터짐). 은빛 매도 궁수 위에 뜨지 않고 대상에게 날아가 습격해요."],["🏹 궁수 이펙트 디테일", "청뢰 사슬화살·은빛 매 소환·초승달 관통화살·불꽃 연발탄 그림을 풀컬러로 선명하게 다듬었어요. 매는 날갯짓하듯 흔들리고, 번개는 깜빡이고, 불꽃은 일렁이며 잔상이 남아요. 너무 크던 크기도 캐릭터에 맞게 줄였어요."],
+    version:"2027-01-01-09",date:"2027년 1월 1일",items:[["👤 링크 캐릭터 복구","링크 캐릭터는 그 브라우저에 저장돼 앱에서 안 보일 수 있어요. 이제 서버 계정이 비어 있으면 로그인 때 기기 캐릭터를 서버로 올려요. 같은 브라우저에서 로그인한 뒤 앱에서 같은 아이디로 로그인하면 보여요."],["🛡️ 세이브 버튼 맨 위로","설정을 열면 세이브 내보내기·가져오기 버튼이 맨 위에 바로 보여요. 아래로 내리지 않아도 돼요."],["👤 캐릭터 없음 방지","로그인과 계정 만들기를 나눴어요. 없는 아이디로는 새 계정이 몰래 생기지 않고, 캐릭터가 없는 아이디로 로그인하면 아이디 확인과 예전 앱에서 먼저 로그인하는 복구 방법을 알려줘요. 빈 캐릭터로 서버 캐릭터를 덮어쓰는 것도 막았어요."],["👤 아이디 기억","로그인 화면에 저장된 아이디를 자동으로 채워요. 아이디는 기기 백업과 세이브 내보내기 파일에도 남겨서 새 앱·새 기기에서도 되살릴 수 있어요(비밀번호는 넣지 않아요). 새 계정을 만들면 알려줘서 아이디를 잘못 쳤는지 바로 알 수 있어요."],["✦ 장비 스킬 이펙트 복구","장비 스킬 8종(화염 폭발·번개 강타·서리 폭발·그림자 일격·태양 광선·대지 분쇄·치유의 파동·여신의 가호)을 눌러도 이펙트가 안 나오던 것을 고쳤어요. 장비 스킬은 직업 스킬 디자인 표에 없어서 스프라이트 생성이 막혀 있었어요. 이제 이름에 맞는 이펙트가 몸 둘레와 맞는 적에게 나와요. 피해·쿨타임 30초는 그대로예요."],["📱 모바일 앱 패키징","안드로이드 앱(APK)을 새로 만들었어요. 아이콘을 누르면 전체화면으로 바로 게임이 열리고, 화면이 꺼지지 않으며, 세이브 파일 내보내기·가져오기도 앱 안에서 돼요. 인터넷이 끊기면 다시 연결하라는 화면이 떠요. 아이폰은 사파리에서 홈 화면에 추가하면 앱처럼 열려요."],["🎮 PixiJS 렌더러 단계적 전환","마을 시설·성벽 레이어를 PixiJS WebGL로 그리기 시작했어요. 땅·캐릭터·몬스터·이펙트는 기존 캔버스 그대로이고, 마을 레이어만 캔버스 그리기 순서 안에 합성해서 캐릭터를 가리지 않아요. 설정에서 PixiJS 마을 렌더러를 켜고 끌 수 있고 채팅 /픽시 로도 전환돼요. 절전모드이거나 합성이 느리면 자동으로 캔버스로 돌아가요."],["✦ 장비 스킬 세로 배치 원래대로","세로 화면에서는 장비 스킬이 원래대로 일반 스킬 왼쪽 열에 있고, 가로 화면에서만 일반 스킬 위쪽에 한 줄로 나열돼요."],["🗺️ 개발자모드 맵·데이터 편집 도구","개발자 도구에 편집 탭이 생겼어요. 맵 그림을 눌러 나무·수정·꽃·가로등·충돌·몬스터 스폰 지점을 놓으면 실제 게임 그림과 충돌에 바로 반영되고 기기에 저장돼요. 데이터 표에서는 스킬·몬스터·퀘스트·NPC·스테이지를 검색하고 스킬 MP·쿨타임·위력·범위를 고쳐 저장할 수 있으며, 표 검사로 중복·수치 오류를 한 번에 확인해요. JSON·CSV·Tiled(.tmj) 내보내기와 가져오기도 돼요. 채팅 /편집 으로도 열려요."],["⚖️ 개발자모드 밸런스 시뮬레이터","개발자 도구에 밸런스 탭이 생겼어요. 현재 캐릭터의 공격력·방어력·치명타·퀵슬롯 스킬로 스테이지 1~30의 동·남·서·북 몬스터, 네임드, 보스를 몇 대에 잡는지, 예상 처치 시간, 받는 피해와 버티는 시간, 경험치/시간, 마나가 몇 초 버티는지 표로 계산해요. 공격력 배율(×0.5·×1·×2·×4)로 약한/강한 빌드도 비교할 수 있고, 채팅 /밸런스 또는 /밸런스 5 로도 열려요."],["⌨️ 가로 메뉴·채팅 키보드 수정","가로 화면에서 메뉴를 열면 스킬 버튼이 메뉴 위에 겹쳐 보이던 것을 고쳤어요. 메뉴가 두 줄로 펼쳐지고 맨 위에 떠요. 채팅은 시스템 키보드가 안 열리면 게임 내 한글 키보드가 자동으로 떠서 바로 칠 수 있어요. ⌨ 버튼으로 직접 켜고 끌 수도 있어요."],["🖥️ 서버 감시·오류 수집","서버 상태를 /health 로 확인할 수 있고, 채팅에 /서버상태 를 치면 켜진 시간·접속자·메모리·오류 수를 알려줘요. 플레이 중 오류가 나면 서버에 자동으로 모여서 같은 버그를 빨리 찾을 수 있어요. server.js를 다시 올려야 적용돼요."],["🔌 WebSocket 멀티 통신","멀티플레이 통신이 WebSocket으로 바뀌었어요. 위치·전투·채팅·파티·교환이 한 연결로 오가서 더 빠르고 안정적이에요. 연결이 끊기면 자동으로 다시 붙고, 옛 서버에서는 예전 방식으로 자동 전환돼요. 계정·농장은 기존 방식을 유지해요. 서버(server.js)를 다시 올려야 적용돼요."],["🛡️ 세이브 안전장치","캐릭터가 저장될 때마다 기기 안 자동 백업(IndexedDB)에도 복사돼요. 최근 백업 5개를 남기고, 세이브가 비거나 깨지면 시작할 때 자동으로 복구해요. 설정 맨 위에서 세이브를 파일로 내보내고 가져올 수 있고, 이전 백업으로 되돌릴 수도 있어요. 계정 비밀번호는 내보내기 파일에 들어가지 않아요."],["🗂️ 텍스처 아틀라스·WebP 압축","흩어져 있던 그림을 아틀라스로 묶고 WebP로 압축했어요. 스킬 이펙트 422개는 직업별 아틀라스 36장으로 묶어 직업당 한 번만 받고, 세로로 길던 큰 스킬 시트는 2열 아틀라스로 접었으며, 남아 있던 PNG 그림은 화질 손실 없이 WebP로 바꿨어요. 그림 모습과 판정·피해는 그대로예요."],["📜 개발자모드 퀘스트 전부 완료","개발자 도구 지급 칸의 퀘스트 완료가 전부 완료로 바뀌었어요. 누르면 전 스테이지 퀘스트 120개와 얽힌 퀘스트 60개, 메인 퀘스트 현재 단계가 완료 상태가 돼요. 보상은 각 마을 사람에게 가서 받아요. 채팅 /퀘스트완료 로도 돼요."],["📊 개발자모드 성능 측정","개발자 도구 기타 칸에 성능 측정 버튼이 생겼어요. 켜면 화면 왼쪽 위에 fps, 프레임·작업 시간 평균/p95/최대, 긴 프레임 수, 몬스터·이펙트·입자 수, 메모리와 가장 무거운 장면이 보여요. 채팅 /성능 으로도 켜고 끌 수 있어요."],["💗 개발자모드 호감도 맥스", "개발자 도구 전투·성장 칸에 호감도 맥스 버튼이 생겼어요. 누르면 전 스테이지 NPC 90명 호감도가 전부 100(각별한 사이)이 돼요. 채팅 /호감도맥스 로도 돼요."],["📲 홈 화면 앱·오프라인 캐시", "이제 브라우저에서 홈 화면에 앱으로 설치할 수 있어요. 한 번 받은 그림·음악은 기기에 저장돼서 다음 접속이 빠르고, 인터넷이 끊겨도 받은 만큼은 그대로 플레이할 수 있어요(멀티·계정은 인터넷이 필요해요). 새 버전이 올라오면 화면 위에 업데이트 안내가 떠요."],["📥 단계별 불러오기", "이제 그림·음악을 전부 받을 때까지 기다리지 않아요. 마을·캐릭터·몬스터·맵처럼 꼭 필요한 파일부터 먼저 받아서 바로 플레이할 수 있고, 스킬 그림·음악·인트로·히든 직업 같은 나머지는 플레이하면서 뒤에서 받아요. 받는 동안에는 화면 아래에 몇 개를 받았는지 작게 보여주고, 다 받으면 사라져요. 아직 안 받은 그림은 도착하는 순간 자동으로 채워져요."],["🚀 업로드본 파일 부족 안내 수정", "업로드한 게임에서 파일을 아직 불러오는 중인데 파일이 부족하다고 뜨던 것을 고쳤어요. 이제 그림·음악 파일을 받는 동안에는 몇 개를 받았는지 보여주고, 다 받은 뒤에도 정말 없는 파일이 있을 때만 어떤 파일이 없는지 알려줘요."],["✨ 스킬 이펙트 고퀄리티 코드", "스킬 이펙트를 코드로 다시 공들여 만들었어요. 원소마다 색과 입자 모양이 다르고(얼음 결정·번개 갈래·잎사귀·물방울·바위·불꽃 혀), 맞는 순간 십자 섬광과 이중 충격 고리, 결정 파편과 궤도 입자가 터져요. 바닥에는 원소 빛이 반사되고, 폭발 뒤에는 연기와 파편이 길게 남아요. 절전모드에서는 입자가 줄어요. 피해와 판정은 그대로예요."],["⚔️ 양손 횡베기 공격모션", "검·도끼·창·메이스·낫을 쓰는 근접 직업 14종(히든 3종 포함)의 기본공격 모션을 양손 횡베기로 바꿨어요. 두 손으로 무기를 잡고 오른쪽에서 왼쪽으로 크게 베고, 이어 때리면 반대쪽으로 되돌려 베요. 궁수·마법사·사제·단검·부채 직업은 원래 모션 그대로예요. 타격 타이밍과 피해는 그대로예요."],["🦵 달리기 다리 속도 완화","달릴 때 다리가 너무 빨리 바뀌어 제대로 안 보이던 것을 고쳤어요. 달리는 이동 속도는 그대로 두고 다리 교체만 늦춰서 한 바퀴가 약 0.34초에서 약 0.50초가 됐어요. 왼발·오른발 착지와 양발이 뜨는 구간이 눈에 들어와요. 이동 속도 옵션이 붙어도 다리가 그만큼 빨라지지 않게 상한도 뒀어요."],["🏃 달리기 모션 다시 그림", "전 직업 39종(히든 3종 포함) 달리기 모션을 새로 그렸어요. 정면·후면·옆모습마다 왼발과 오른발이 번갈아 착지하고, 무릎을 높이 드는 구간과 양발이 공중에 뜨는 구간이 이어져요. 팔은 다리와 반대로 크게 흔들리고 망토·머리·옷자락이 뒤로 휘날려요. 외형과 무기는 원래 그대로예요."],["🖥️ 서버 최적화·가상 접속자 테스트", "가상 접속자 10·30·50·100명으로 서버를 테스트하고 최적화했어요. 100명 동시 접속에서 서버가 보내는 양이 초당 18.5MB에서 10.8MB로, 이동 응답 지연(p95)이 319ms에서 66ms로 줄었어요. 로그인할 때 게임이 멈추던 것도 고쳐서 동시 로그인 중 지연이 1,687ms에서 68ms가 됐고, 재방문할 때는 게임 파일을 다시 받지 않아요. 서버 파일(server.js)을 같이 올려야 적용돼요."],["🌸 치비풍 빛·그림자","빛과 그림자만 치비풍으로 다듬었어요. 가로등·시설·햇빛 빛 웅덩이가 둥글고 따뜻하게 번지고, 그림자는 짧고 통통하게 눕고 가장자리가 부드러워요. 캐릭터·맵·이펙트 그림은 그대로예요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["💡 픽셀 빛·그림자 투영","픽셀코어 방식으로 빛을 바꿨어요. 가로등·시설·햇빛을 픽셀 격자로 계산해 단계진 빛으로 번지게 했고 밤에는 더 진해요. 그림자는 sprite-gen 투영 수치로 길고 납작하게 눕고 가장자리가 부드럽게 번져요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["🌑 그림자 발밑 고정","일부 그림자가 발밑에서 떨어져 떠 보이던 것을 고쳤어요. 그림자 모양의 발·밑동 위치를 그림마다 실측해 실제 발밑에 고정했고, 가로등·시설은 실제 배치 위치를 기준으로 바꿨어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설 그림자가 전부 발밑/밑동에서 시작해 오른쪽 아래로 눕습니다."],["🌑 형태 그림자","그림자가 전부 같은 타원이던 것을 고쳤어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설마다 실제 그림 모양대로 그림자가 오른쪽 아래로 길게 눕고, 직업과 몬스터 종류에 따라 그림자 형태도 달라요."],["🌑 그림자 수정","HD-2D 긴 그림자가 캐릭터 위에 덮이고 가장자리가 딱 잘려 보이던 것을 고쳤어요. 이제 그림자는 땅에 먼저 그려져 발밑에서 오른쪽 아래로 부드럽게 번지고, NPC·다른 플레이어·펫·보스에게도 같은 그림자가 생기며, 밤에는 햇빛 그림자가 거의 사라져요."],["🌅 HD-2D 빛 효과","2D 화면 그대로 HD-2D 느낌의 빛을 얹었어요. 왼쪽 위에서 따뜻한 햇빛이 비치고 오른쪽 아래는 푸른 그늘이 지며, 나무·캐릭터 그림자가 길게 눕고, 가로등과 시설 둘레에 빛이 번져요(밤에는 더 진해요). 안개가 천천히 흐르고 화면 가장자리는 살짝 가라앉아요. 설정에서 켜고 끌 수 있어요."],["✨ 이상한 이펙트 정리","스킬 이펙트에 코드 도형 아이콘이 떠다니던 것을 빼고, 원래 그린 스프라이트 그림에 원소 빛·입자가 붙는 방식으로 되돌렸어요. 파이어볼처럼 날아가 터지는 연출은 그대로예요."],["⚔️ 공격모션 새로 뽑음","기본공격 모션을 새로 뽑았어요. 준비하며 뒷발로 몸을 틀고, 스윙에서 앞으로 실리며 타격 순간 앞발을 내딛고, 팔로스루 뒤 제자리로 돌아와요. 외형과 무기는 원래 그대로고 기울이거나 눌리는 변형 없이 몸 전체가 움직여요. 타격 타이밍과 피해는 그대로예요."],["🌈 모든 스킬 이펙트 고퀄리티","파이어볼처럼 다른 스킬도 고퀄리티로 만들었어요. 얼음은 결정 조각과 서리 반짝임, 번개는 가지 치는 전격, 바람은 휘감는 궤적, 용암은 떨어지는 덩이, 공허는 빨아들이는 소용돌이, 성빛은 룬 고리, 잎·피·강철도 각자 다른 궤적과 입자가 날아가고 타격 순간 원소마다 다르게 터져요. 마법사·궁수 투사체와 전 직업 스킬에 적용됐고 피해와 판정은 그대로예요."],["🔥 파이어볼 고퀄리티","마법사 화염 폭발탄이 진짜 파이어볼처럼 날아가요. 화염 혀가 뒤로 길게 휘날리고 불씨가 궤적을 남기며, 코어가 소용돌이치다 닿는 순간 섬광·충격 고리·파편·연기와 함께 크게 터져요. 피해와 판정은 그대로예요."],["✨ 이펙트 고퀄리티","캐릭터와 맵은 그대로 두고 스킬·보스·마법사·회전 이펙트만 고퀄리티로 올렸어요. 속성색 빛이 그림 둘레와 바닥에 번지고, 맞는 순간 가장 밝은 코어와 확산 고리, 결정 파편이 함께 터져요. 판정 범위와 피해는 그대로예요."],["⚔️ 스킬 설명에 공격 횟수·타격당 피해","스킬 설명에서 총 위력만 보이던 것을 공격이 몇 번인지, 한 번에 공격력의 몇 % 피해를 주는지로 바꿨어요. 전부 맞으면 합쳐서 얼마인지도 같이 보여요."],["🖼️ 시트 배경 투명·코드 이펙트","모든 스프라이트 시트 배경을 전수 확인해 투명으로 맞췄어요(땅·인트로·일러스트처럼 배경 자체인 그림만 그대로예요). 이펙트 그림은 코드로도 그대로 그려서 네모 배경이나 잘림 없이 보여요."],["🔥 이펙트 잘림 수정","보스·전직·히든 스킬 그림이 네모로 잘려 보이던 것을 고쳤어요. 모든 이펙트 시트 셀 여백을 확인하고 가장자리가 둥글게 사라지게 해서, 잘리거나 옆 프레임과 겹치지 않아요."],["👑 보스 스킬 이펙트 교체","ST.12부터 보스 전용 스킬이 전부 같은 흙 폭발 그림으로 나가던 것을 이름에 맞는 그림으로 바꿨어요(장미·조수·달빛·시간·심장·전쟁·봉인·창조 등). 같은 그림을 타일처럼 깔던 것도 줄이고, 찌그러짐 없이 피해 순간에 가장 크게 터져요. 이펙트는 여전히 예고 장판 밖으로 나가지 않아요."],["✨ 전직 스킬 이펙트 정리","회전·비·파동 스킬 그림이 납작하게 찌그러지던 것과, 스킬마다 겹쳐 뜨던 코드판·잔재·폭발 고리를 걷어냈어요. 스킬 본래 그림이 또렷하게 보여요."],["🌀 패시브 교체","패시브와 전직 특성에서 치명타 확률·회피가 오르던 것을 전부 다른 능력치(공격력·치명타 피해·보스 피해·이동 속도·방어력)로 바꿨어요. 찍어둔 패시브 레벨과 포인트는 그대로예요. 패시브 강화 표시 수치도 실제 효과와 맞췄어요."],["🐺 몬스터 공격력 하향","일반 몬스터·네임드·던전 몬스터와 보스 기본공격력이 전부 30% 낮아졌어요. 도감 수치도 같이 맞춰져요. 보스 예고 스킬의 최대체력 % 피해는 그대로예요."],["👑 보스 강화·ST.12부터 전용 패턴","보스 체력이 스테이지가 오를수록 크게 늘어나요(ST.30 약 3.4배). 스킬 한 번으로 깎을 수 있는 보스 체력은 최대 2.5%까지예요(추가 피해·화상·중독도 포함). ST.12부터 보스마다 전용 스킬 5개씩, 부채꼴 분열·벽·방사선·체커보드·궤도·수축 고리·추적·그리드 등 패턴이 전부 달라요."],["⚔️ 아이템 공격력 상승률 하향","등급별 공격력 배율과 보너스 스탯, 공격력%·추가 피해 옵션을 낮췄어요. 신화 장비 공격력은 예전의 절반 이하예요. 이미 가진 장비도 새 수치로 한 번 맞춰져요(방어력·체력은 그대로)."],["💨 회피율 표시·스킬 회피 불가","상태창에서 회피율을 볼 수 있어요. 회피는 기본공격만 피하고, 보스·몬스터 스킬은 회피율로 피할 수 없어요. 예고 장판을 보고 직접 움직이거나 회피 버튼으로 빠져나와야 해요."],["📖 도감 수치 맞춤","도감이 실제 밸런스와 달라진 부분을 전부 맞췄어요. 몬스터 표는 동·남·서·북 순서로, 네임드는 체력 6배·공격력/방어력 1.65배·경험치 5배로 보여줘요. 드랍 확률은 일반 4%·네임드 15%·보스 30% 두 번으로 고치고, 현재 스테이지 등급 비율도 실제 확률로 보여줘요. 아이템 상한은 실제로 떨어지는 장비 최대치로 바꿨고, 악세사리 체력 최대치와 던전 장비 표시도 실제 값에 맞췄어요."],["👻 영혼 공격 정지·장비 스킬 쿨 30초","죽어서 영혼이 되면 기본공격·스킬·자동사냥이 전부 멈춰요. 장비 스킬 쿨타임은 30초예요."],["💜 장비 퀵슬롯·펫 수정","장비 스킬 퀵슬롯이 회피 버튼과 겹치지 않게 회피 버튼 위로 올렸어요. 죽어서 영혼이 되면 펫이 공격·버프·보호막을 멈춰요."],["⚖️ 스테이지 몬스터·아이템 밸런스","스테이지별 몬스터·보스·장비 곡선을 다시 맞췄어요. 초반 스테이지에서 몬스터만 갑자기 세지던 구간을 완만하게 펼치고, 고스테이지 보스의 추가 성장에는 상한을 뒀어요. 장비는 무기·방어구·악세사리가 슬롯 수에 맞게 떨어지고 일반 몬스터 장비 드랍이 2.5%에서 4%로 올랐어요. 스테이지가 오를수록 좋은 등급이 나올 비중도 조금씩 늘고, 장비 능력치가 0에 가깝게 붙던 것도 최대치의 55% 이상으로 보장돼요. 네임드는 체력 8배에서 6배로 줄고 경험치는 5배로 늘었어요. 이미 갖고 있는 장비 수치는 그대로고 새 드랍부터 적용돼요."],["💜 회피 버튼 색·장비 퀵슬롯 옆으로","회피 버튼이 보라색으로 바뀌었어요. 금색 ✦ 장비 스킬 퀵슬롯은 스킬 줄과 같은 줄에 있지 않고 왼쪽 옆 열로 빠졌어요."],["✦ 장비 스킬 퀵슬롯","장비 스킬이 더 이상 자동으로 나가지 않아요. 스킬 퀵슬롯 옆에 금색 ✦ 장비 스킬 전용 퀵슬롯이 생겼어요. 눌러서 직접 사용하세요. 스킬창에서 넣고 뺄 수 있어요."],["👹 고스테이지 보스 강화","스테이지가 오를수록 보스가 더 세져요. ST.6부터 체력·공격력·방어력이 추가로 올라서, 장비 티어가 3단계쯤 낮으면 보스를 잡기 어려워요. 스테이지 장비로 맞춰 오세요."],["🎯 보스 스킬 이펙트 범위 맞춤","보스 스킬 이펙트가 예고 장판(판정 범위)보다 크게 번지던 것을 고쳤어요. 부채꼴·직선·십자·고리 전부 장판 안에서만 터지고, 고리 안쪽 안전지대도 이펙트가 덮지 않아요."],["👟 달리기 발 모양 수정","달릴 때 발이 뭉개져 보이던 것을 원래 부츠 모양으로 되돌렸어요. 반대쪽 다리가 앞으로 나갈 때는 앞다리가 어둡게, 뒷다리가 밝게 보여서 다리가 바뀌는 게 보여요."],["🏃 달리기 다리 확실히 교차","달릴 때 반대쪽 다리가 앞으로 나갈 때는 보폭과 발 높이가 달라져서 다리가 바뀌는 게 눈에 보여요. 착지 준비 자세도 발을 들어 올려요."],["💰 안 팔리던 장비 수정","다른 직업 스킬 해금 장비까지 전부 보호돼서 안 팔리던 것을 고쳤어요. 이제 현재 직업 해금에 필요한 개수와 잠긴 장비만 제외하고 나머지는 일괄판매·자동판매돼요."],["🏃 전 직업 달리기 다리 교차","전사만이 아니라 모든 직업이 달릴 때 왼다리와 오른다리가 번갈아 앞으로 나가요. 히든 직업도 포함해요."],["⚔️ 공격모션 자연화","기본공격 자세가 오래 멈췄다 갑자기 바뀌던 것을 고쳤어요. 올려베기가 거꾸로 재생되며 점프하던 순서와 몸이 미끄러지던 움직임도 줄였어요."],["💰 희귀 일괄판매 수정","해금 장비와 이름이 같은 장비가 전부 안 팔리던 것을 고쳤어요. 해금에 필요한 개수만 남기고 중복분은 팔려요. 잠긴 장비는 그대로 제외돼요."],["🏃 전사 달리기 다리 교차","전사가 달릴 때 오른쪽 다리만 앞으로 나가던 것을 고쳤어요. 이제 왼다리와 오른다리가 번갈아 앞으로 나가요."],["🔵 스킬 마나 소모 증가","스킬 마나 소모를 더 올렸어요. 차수가 높을수록 한 번에 더 많이 쓰고 레벨이 오르면 소모도 더 늘어요."],["📈 경험치 100%·노비스 200%","기본 경험치가 100%로 올랐고 노비스는 200%를 받아요. 도감 경험치도 실제 값으로 보여줘요."],["🏃 달리기 모션 수정","전사 옆으로 달릴 때 다리가 거의 안 바뀌어 미끄러져 보이던 것을 고쳤어요. 다리가 번갈아 크게 나가고 공중 구간에서 몸이 살짝 떠요."],["🏷️ 아이템 이름 등급 맞춤","전설·고대·신화 등급에 가죽 지팡이·흠집 난 단검 같은 이름이 붙던 것을 고쳤어요. 이름이 등급에 맞게 나와요."],["🧪 물약 퀵슬롯 위치 변경","물약 넣기/빼기를 스킬창에서 없앴어요. 가방에서 물약을 누르면 퀵슬롯에 넣기/빼기 버튼이 나와요."],["🧍 캐릭터 흰 사각형 수정","전사 캐릭터 뒤에 반투명한 흰 사각형이 따라다니던 것을 고쳤어요. 빈 무기 레이어 그림이 흰색 반투명이어서 캐릭터 크기만큼 늘어나 그려지고 있었어요."],["🍲 요리 레시피","메뉴 ▾ → 🍲 요리에 레시피 12종이 생겼어요. 당근수프는 공격력, 토마토파스타는 방어력처럼 요리마다 다른 버프가 붙고, 재료 등급이 높으면 조금 더 세져요."],["🍖 펫 먹이 가격 변경","펫 먹이 가격이 레벨마다 2,000G씩 올라요. Lv.10부터 1만G, Lv.20부터 3만G, Lv.30부터 5만G가 더 붙어요. (Lv.1 2,000G · Lv.10 3만G · Lv.20 8만G · Lv.30 15만G)"],["🌾 농장 가격 고정","텃밭 대여료(7일 5만G)와 씨앗·작물 판매가가 스테이지가 오를수록 비싸지던 것을 고정 가격으로 되돌렸어요."],["📜 전직서","2차 전직서는 ST.8 북쪽 보스, 3차 전직서는 ST.11 북쪽 보스를 잡으면 1% 확률로 떨어져요. 전직할 때 전직서가 필요하고 1개 써요."],["👻 영혼 버그 수정","보스·네임드 스킬에 죽으면 마을로 가기 버튼을 누르기 전에 마을로 가 있던 것을 고쳤어요. 이제 죽은 자리에서 영혼으로 있다가 버튼을 눌러야 마을로 가요."],["🥚 펫 알은 보스에게만","펫 알은 이제 던전 보스에게서만 1% 확률로 떨어져요. 던전 일반 몬스터와 네임드는 펫 알을 떨어뜨리지 않아요."],["👹 몬스터 도망 방지","몬스터가 자꾸 도망가던 것을 고쳤어요. 원거리·치료 몬스터가 뒤로 물러나지 않고, 싸우는 중에는 집으로 돌아가지 않아요."],["🧪 물약 퀵슬롯","물약이 마음대로 퀵슬롯에 채워지던 것을 고쳤어요. 가방에서 물약을 눌러 퀵슬롯에 넣고 뺄 수 있고, 뺀 상태가 유지돼요."],["🌟 네임드·보스 경험치","네임드와 보스를 잡아도 경험치가 거의 안 들어오던 것을 고쳤어요. 멀티 서버에 몬스터 경험치가 등록되지 않아 1만 승인되고 있었어요."],["🎯 타겟은 가장 가까운 몬스터","타겟이 항상 가장 가까운 몬스터로 계속 바뀌어요. 타겟변경 버튼도 가장 가까운 몬스터부터 잡아요."],["📈 도감 경험치 수정","도감 경험치가 실제 받는 값과 달랐던 것을 고쳤어요. 동·남·서·북·보스 전부 실제로 받는 경험치로 보여줘요."],["🔓 스킬 해금 바치기","레벨이 안 돼도 먼저 바쳐둘 수 있고 레벨이 되면 해금돼요. 착용 중인 장비도 바칠 수 있고, 해금 장비는 자동판매·일괄판매에서 팔리지 않아요."],["🏰 던전 규칙","던전 몬스터는 리젠되지 않고 전부 처치해야 보스방에 들어가요. 보물상자를 열어도 나가지 않고, 보스를 잡으면 출구 포탈로 나가요. 펫 알은 한 번에 하나만 알 모양으로 떨어져요."],["🌟 경험치 순서","경험치가 동쪽<남쪽<서쪽<북쪽 순으로 늘고, 다음 스테이지 동쪽 몬스터가 이전 스테이지 북쪽 몬스터보다 경험치를 더 줘요. 예: ST.1 북쪽 54, ST.2 동쪽 62."],["⚔️ 전사 모션 새로","전사 걷기·뛰기·공격 모션을 새로 만들었어요. 왼발·오른발이 번갈아 나가고 검은 모든 프레임에서 손에 있어요."],["🧍 스킬 시전 중 멈춤","스킬을 쓰는 동안 그 자리에 멈춰요. 차징 중에도 멈추고, 회피 버튼은 그대로 쓸 수 있어요."],["👻 죽으면 영혼","죽으면 바로 마을로 가지 않고 영혼이 돼요. 5초가 지나면 마을로 가기 버튼을 눌러 마을에서 부활해요."],["💥 보스 스킬 피해","보스 스킬에 맞으면 최대 체력의 10~15%(페이즈2에서는 16~20%)가 달아요. 여파는 그 80%예요. 방어력으로 줄일 수 있어요."],["❤️ 보스 체력 회복","보스방에 아무도 없으면 보스 체력이 1초마다 최대 체력의 1%씩 차요."],["⚡ 보스전 버벅임","보스방 바닥을 미리 구워 두고, 보스 스킬 예고 중에는 바닥 굽기를 미뤄서 보스를 만날 때 끊김이 줄었어요."],["⚔️ 전사 기본공격 사거리","전사 계열(전사·버서커·팔라딘·블러드로드·데스브링어·홀리나이트·템플러) 기본공격 사거리가 92에서 118로 늘었어요. 자동사냥으로 다가가는 거리도 같이 늘어나요."],["⚡ 최적화","새 지역 바닥이 더 빨리 완성되고 끊김이 줄었어요. 그림은 그대로예요."],["💨 회피 버튼 잘 보이게","회피 버튼을 진한 파란 배경으로 바꿔 잘 보이게 했어요. 쿨타임 5초는 그대로예요."],["✨ 스킬 버벅임 개선","스킬을 쓸 때 버벅이던 것을 줄였어요. 그림과 스킬 성능은 그대로예요."],["⚡ 오류 검사·최적화","전 직업 스킬·메뉴·스테이지·던전·농장을 전수 검사해 오류가 없는지 확인했어요. 이동할 때 바닥을 굽느라 생기던 끊김을 줄였어요. 마을·공터 바닥 경계 모양을 한 번만 만들어 재사용하고, 몬스터끼리 밀어내기와 나무·시설 충돌도 가까운 것만 검사해요. 그림과 플레이 방식은 그대로예요."],["🔮 마법사 스킬 5개 이름대로","화염 폭발탄은 둥근 불탄이 한 발씩 날아가 닿으면 둥글게 터지고, 라이트닝 노바는 번개 고리 세 겹이 사방으로 퍼져 나가요. 용암 강타는 거대한 용암 바위 하나가 한 방에 내리꽂히고, 대지 가시 파동은 바위 가시가 땅을 달려 차례로 솟아오르며, 용암 비는 작은 용암 덩이가 비처럼 우수수 쏟아져요. 그림도 다섯 스킬 모두 새로 그렸어요."],["❄️ 얼음 스킬 형태대로","아이스 스피어는 얼음창 한 발이 곧게 날아가 직선상의 적을 최대 세 명까지 꿰뚫으며 지나가요. 아이스 스톰은 떨어지는 조각 대신 얼음 토네이도가 일어나 휘몰아치고, 프로스트 웨이브는 얼음 파도가 물결처럼 퍼져 나가요. 그림도 세 스킬 모두 새로 그렸어요."],["🐢 스킬 시전 속도","모든 스킬의 시전 속도가 30% 느려졌어요. 선딜·활성·후딜, 투사체와 이펙트, 차징까지 같이 느려지고 쿨타임과 기본공격 속도는 그대로예요."],["🎚️ 배경음 덕킹","레벨업·전직·퀘스트 완료·보스 처치 같은 큰 순간과 3차 필살기, NPC와 대화할 때 배경음이 잠깐 살짝 줄었다가 천천히 돌아와요. 효과음과 대화가 또렷하게 들리고, 장소 느낌은 사라지지 않아요. 평소 타격음마다는 줄지 않아 소리가 들쑥날쑥하지 않아요."],["🔥 불·연기 퀄리티 업","불과 연기를 더 공들여 다듬었어요. 네모 칸을 없애고 해상도를 올려 불길이 부드럽게 말려 올라가며, 압력 계산으로 뭉치지 않고 퍼져요. 불씨가 튀고 연기 속까지 불빛이 비쳐요."],["🏘️ 마을·밖 연결과 보스방 벽", "마을과 밖이 자연스럽게 이어지도록 마을 땅에 스테이지 테마를 더 진하게 물들이고, 성벽 밖으로도 테마 색이 단계적으로 번지게 해서 경계가 뚝 끊기지 않게 했어요. 그리고 회피기를 쓰면 보스방 벽을 넘어가던 것을 고쳤어요. 이제 회피·후퇴·돌진으로 벽에 닿으면 벽 앞에서 멈추고, 입구로만 드나들 수 있어요."],["🗺️ 맵 레이어·충돌","맵을 배경·바닥·장식·오브젝트·전경·충돌 6개 레이어로 나눴어요. 풀·꽃·덤불 장식이 전 스테이지에 바람에 흔들리며 깔리고, 나무·시설·가로등은 오브젝트마다 충돌 판정이 생겨 몸이 통과하지 않고 옆으로 미끄러져요. 장식은 그대로 지나갈 수 있고, 캐릭터가 나무 뒤에 있으면 앞쪽 나무가 반투명해져 가려지지 않아요."],["🏹 차징 공격력","차징 화살은 오래 누를수록 공격력이 세져요. 바로 쏘면 공격력 80%, 25% 차징하면 108%, 절반 차징하면 158%, 75% 차징하면 223%, 풀차징(약 2.1초)하면 300%가 돼요. 차징하는 동안 머리 위에 지금 공격력이 몇 %인지 뜨고, 화살도 차징한 만큼 커져요. 자동사냥은 절반 차징(공격력 158%)에서 쏴요."],["🏹 직선 관통 화살","관통한 뒤 돌아오던 화살을 없앴어요. 돌풍 나선 화살·초승달 관통화살 같은 차징 관통 화살은 이제 방향을 바꾸지 않고 곧게 날아가 직선상의 적을 꿰뚫으며 지나가요. 돌아오는 타격 몫은 나가는 한 발에 합쳐서 총위력은 그대로예요."],["🏹 스킬 화살 그림","궁수 스킬 화살을 이름에 맞게 전부 다르게 그렸어요. 맹독 화살은 독이 뚝뚝 떨어지는 촉, 삼연 속사는 세 겹 깃, 바람결 관통 화살은 바람결 리본과 긴 촉, 덫줄 화살은 밧줄 올가미, 태양씨앗 연사는 해바라기 씨앗 촉, 돌풍 나선 화살은 나선 바람, 질풍 후퇴 사격은 뒤로 쓸린 깃과 속도선, 사냥꾼 표식 화살은 표식 고리와 표찰이 달렸어요. 스킬 아이콘도 같은 그림으로 바뀌었어요."],["🏹 움직이며 차징","차징 스킬(초승달 관통화살 등)은 누르고 있는 동안 조이스틱으로 움직이면서 차징할 수 있어요. 조이스틱 손을 떼도 발사되지 않고, 스킬 버튼을 누른 손을 뗄 때만 나가요. 움직이는 동안 대상을 계속 조준해요. 최대 차징 시간은 약 2.1초예요(자동사냥은 중간 차징에서 발사)."],["🦅 은빛 매 소환", "은빛 매가 소환수로 바뀌었어요. 한 마리가 10초 동안 곁을 날며 1초마다 가장 가까운 적 한 명을 습격해요(습격마다 공격력 45%, 총 위력 450%). 쿨타임은 20초이고, 적이 없어도 미리 소환할 수 있어요."],["✨ 스킬 이펙트 완성도", "도트 그림체는 그대로 두고 스킬 이펙트만 다듬었어요. 불필요한 파편을 줄이고, 예고는 살짝 어둡게·타격 순간은 가장 밝고 크게 터지게 명암을 벌렸어요. 프레임 움직임은 부드럽게 이어지고, 그림 위치와 크기를 픽셀 단위로 맞춰 실루엣이 또렷해졌어요."],["🧩 구조 개편", "전투를 Hitbox·Hurtbox와 피해 공식(치명타 확률·치명타 피해·방어 경감)으로 나누고, 아이템 데이터베이스를 JSON 구조(아이템 ID·등급·기본 능력치·랜덤 옵션·겹침 한도·장착 슬롯)로 정리했어요. 몬스터 AI는 Idle·Patrol·Detect·Chase·Attack·Return 상태로 움직이고, 캐릭터 애니메이션은 8방향·상태별로 관리해요. 멀티에서는 위치·공격·아이템·경험치를 서버가 검증해요(서버 파일도 같이 올려야 해요)."],["🧩 시스템 분리", "게임 구조를 캐릭터·전투·몬스터·아이템·월드·UI·네트워크 시스템으로 나눴어요. 각 시스템 아래에 애니메이션·이동·스킬·드랍·던전·포탈·퀘스트 같은 하위 모듈이 정리돼 있어요. 플레이 방식은 그대로예요."],["🧰 개발자모드 카테고리", "개발자 도구를 도구·캐릭터·레벨·골드·스테이지·초기화 카테고리로 나눴어요. 위에서 골라서 보면 돼서 밑으로 계속 내릴 필요가 없어요. 이동 OFF도 자동사냥까지 제대로 멈추게 고쳤어요."],["🏹 궁수 스킬 교체", "삼연 속사와 겹치던 네 발·다섯 발 스킬을 바꿨어요. 바람결 관통 화살(한 발로 직선 관통), 질풍 후퇴 사격(물러나며 한 발), 불꽃 심장탄(큰 탄 한 발+화상), 사냥꾼 표식 화살(표식이 잠시 뒤 터짐). 은빛 매도 궁수 위에 뜨지 않고 대상에게 날아가 습격해요."],["🏹 궁수 이펙트 디테일", "청뢰 사슬화살·은빛 매 소환·초승달 관통화살·불꽃 연발탄 그림을 풀컬러로 선명하게 다듬었어요. 매는 날갯짓하듯 흔들리고, 번개는 깜빡이고, 불꽃은 일렁이며 잔상이 남아요. 너무 크던 크기도 캐릭터에 맞게 줄였어요."],
       ["🏹 궁수 스킬 이펙트 교체", "청뢰 사슬화살은 번개 사슬화살, 은빛 매 소환은 은빛 매, 초승달 관통화살은 초승달 화살, 불꽃 연발탄은 불꽃탄 그림으로 각각 다르게 바꿨어요. 아이콘도 같이 바꿨어요."],
       ["🔓 스킬 해금 유지", "개발자모드 스킬 전부 해금으로 연 스킬을 한 번 쓰면 다시 잠기던 것을 고쳤어요. 이제 써도, 강화해도, 저장하고 다시 들어와도 해금이 유지돼요. 잠긴 스킬이 퀵슬롯에 남아 있어도 뺄 수 있어요."],
       ["🧰 개발자 도구 통합·👣 이동 ON/OFF", "개발자 메뉴가 도구 하나로 합쳐졌어요. 캐릭터·레벨·골드·스테이지·초기화가 전부 개발자 도구 안에 있어요. 도구에서 이동을 ON/OFF할 수 있고, OFF면 조이스틱·자동사냥·회피로 움직이지 않아요. 개발자모드를 끄면 이동은 다시 켜져요."],
@@ -27448,7 +28087,7 @@ try{
 })();
 </script>
 
-<script>/*CROP_ALARM_V1 작물 다 크면 알람*/(function(){var seen=[];try{seen=JSON.parse(localStorage.getItem('the_world_crop_alarm')||'[]')}catch(e){}async function check(){try{if(typeof gameStarted==='undefined'||!gameStarted||typeof game==='undefined'||!game||!game.player)return;if(typeof farmSync==='function')await farmSync();var plots=(game._farm&&game._farm.plots)||[],now=Date.now(),ready=[];plots.forEach(function(pl,pi){if(!pl||pl.ownerId!==MULTI_ID)return;(pl.crops||[]).forEach(function(sc,si){if(!sc||!sc.readyAt||sc.readyAt>now)return;var k=pi+'|'+si+'|'+sc.crop+'|'+sc.readyAt;if(seen.indexOf(k)<0){seen.push(k);var c=(typeof FARM_CROPS!=='undefined'?FARM_CROPS:[]).find(function(x){return x.id===sc.crop});ready.push(c?c.icon+' '+c.name:sc.crop);}});});if(ready.length){seen=seen.slice(-100);try{localStorage.setItem('the_world_crop_alarm',JSON.stringify(seen))}catch(e){}var msg=ready.join(', ')+' 다 자랐어요! 농장에서 수확해요 🌾';if(typeof showScreenTalk==='function')showScreenTalk('🌾 농장 알람',msg);try{playSound('questDone')}catch(e){}try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}try{if(window.Notification&&Notification.permission==='granted')new Notification('🌾 작물 다 자랐어요',{body:msg})}catch(e){}}}catch(e){}}setInterval(check,15000);setTimeout(check,6000);window.__cropAlarmCheck=check;})();</script>
+<script>/*CROP_ALARM_V1 작물 다 크면 알람*/(function(){var seen=[];try{seen=JSON.parse(localStorage.getItem('the_world_crop_alarm')||'[]')}catch(e){}async function check(){try{if(window.__twNotify&&!window.__twNotify.state.farm)return;if(typeof gameStarted==='undefined'||!gameStarted||typeof game==='undefined'||!game||!game.player)return;if(typeof farmSync==='function')await farmSync();var plots=(game._farm&&game._farm.plots)||[],now=Date.now(),ready=[];plots.forEach(function(pl,pi){if(!pl||pl.ownerId!==MULTI_ID)return;(pl.crops||[]).forEach(function(sc,si){if(!sc||!sc.readyAt||sc.readyAt>now)return;var k=pi+'|'+si+'|'+sc.crop+'|'+sc.readyAt;if(seen.indexOf(k)<0){seen.push(k);var c=(typeof FARM_CROPS!=='undefined'?FARM_CROPS:[]).find(function(x){return x.id===sc.crop});ready.push(c?c.icon+' '+c.name:sc.crop);}});});if(ready.length){seen=seen.slice(-100);try{localStorage.setItem('the_world_crop_alarm',JSON.stringify(seen))}catch(e){}var msg=ready.join(', ')+' 다 자랐어요! 농장에서 수확해요 🌾';if(typeof showScreenTalk==='function')showScreenTalk('🌾 농장 알람',msg);try{playSound('questDone')}catch(e){}try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}try{if(window.__twNotify)window.__twNotify.system('🌾 작물 다 자랐어요',msg,'tw-crop');else if(window.Notification&&Notification.permission==='granted')new Notification('🌾 작물 다 자랐어요',{body:msg})}catch(e){}}}catch(e){}}setInterval(check,15000);setTimeout(check,6000);window.__cropAlarmCheck=check;})();</script>
 <script>
 /* MENU_FULLSCREEN_V1: 메뉴에서만 전체화면 켜기/끄기 */
 (function(){
@@ -30102,7 +30741,857 @@ window.__elemBoom=function(c,x,y,t,tail,alpha,seed,kind,size){
 })();
 </script>
 
+<script>
+/* SAVE_GUARD_V1 세이브 안전장치: IndexedDB 자동 백업 + 내보내기/가져오기 + 버전 복구.
+   계정 아이디/비밀번호는 내보내기 파일에 넣지 않는다. */
+(function(){
+  if(window.__saveGuard)return;
+  var DB_NAME='the_world_save_guard_v1',STORE='kv';
+  var ACC='the_world_accounts_v1',LEG='the_world_save_v1';
+  var lastSnapAt=0,mirrorTimer=0,dbPromise=null;
+  function idb(){
+    if(dbPromise)return dbPromise;
+    dbPromise=new Promise(function(res,rej){
+      if(!window.indexedDB)return rej(new Error('indexedDB 없음'));
+      var rq=indexedDB.open(DB_NAME,1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore(STORE)};
+      rq.onsuccess=function(){res(rq.result)};
+      rq.onerror=function(){rej(rq.error)};
+    });
+    return dbPromise;
+  }
+  function kv(op,key,val){
+    return idb().then(function(db){return new Promise(function(res,rej){
+      var tx=db.transaction(STORE,op==='get'?'readonly':'readwrite');
+      var rq=op==='get'?tx.objectStore(STORE).get(key):tx.objectStore(STORE).put(val,key);
+      rq.onsuccess=function(){res(rq.result)};
+      rq.onerror=function(){rej(rq.error)};
+    })});
+  }
+  function parseSlots(raw){
+    try{var a=JSON.parse(raw);if(Array.isArray(a)&&a.length===3)return a}catch(e){}
+    return null;
+  }
+  function hasSave(slots){return !!(slots&&slots.some(function(s){return s&&s.save&&s.save.player}))}
+  function currentRaw(){
+    var slotsRaw=null,legacyRaw=null;
+    try{slotsRaw=localStorage.getItem(ACC);legacyRaw=localStorage.getItem(LEG)}catch(e){}
+    return {slotsRaw:slotsRaw,legacyRaw:legacyRaw};
+  }
+  function validRaw(r){return !!(r&&(hasSave(parseSlots(r.slotsRaw))||(function(){try{var p=JSON.parse(r.legacyRaw);return !!(p&&p.player)}catch(e){return false}})()))}
+  function summary(r){
+    var slots=parseSlots(r&&r.slotsRaw),out=[];
+    if(slots)slots.forEach(function(s){if(s&&s.save)out.push((s.name||s.save.player&&s.save.player.name||'?')+' Lv.'+((s.save.player&&s.save.player.level)||1)+' '+(s.save.player&&s.save.player.job||''))});
+    return out.join(' · ')||'캐릭터 없음';
+  }
+  function checksum(str){var h=5381;for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(16)}
+  function mirror(forceSnap){
+    clearTimeout(mirrorTimer);
+    mirrorTimer=setTimeout(function(){
+      var r=currentRaw();
+      if(!validRaw(r))return; /* 빈/깨진 값으로 좋은 백업을 덮지 않음 */
+      var rec={at:Date.now(),slotsRaw:r.slotsRaw,legacyRaw:r.legacyRaw};
+      kv('put','latest',rec).catch(function(){});
+      var now=Date.now();
+      if(forceSnap||now-lastSnapAt>5*60*1000){
+        lastSnapAt=now;
+        kv('get','snapshots').then(function(list){
+          list=Array.isArray(list)?list:[];
+          if(list.length&&list[0].slotsRaw===rec.slotsRaw&&!forceSnap)return;
+          list.unshift(rec);list=list.slice(0,5);
+          return kv('put','snapshots',list);
+        }).catch(function(){});
+      }
+    },forceSnap?0:600);
+  }
+  function applyRaw(r){
+    if(r.slotsRaw)localStorage.setItem(ACC,r.slotsRaw);
+    if(r.legacyRaw)localStorage.setItem(LEG,r.legacyRaw);
+  }
+  function banner(msg){
+    try{
+      var d=document.createElement('div');
+      d.textContent=msg;
+      d.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:rgba(20,24,40,.92);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:99px;border:1.5px solid #4ade80;max-width:92vw;text-align:center';
+      document.body.appendChild(d);setTimeout(function(){d.remove()},4200);
+    }catch(e){}
+  }
+  /* 부팅 복구: localStorage가 비었거나 깨졌으면 IndexedDB 최신 백업으로 되살림 */
+  function bootRestore(){
+    var r=currentRaw();
+    if(validRaw(r)){mirror(false);return Promise.resolve(false)}
+    return kv('get','latest').then(function(latest){
+      if(validRaw(latest)){applyRaw(latest);return true}
+      return kv('get','snapshots').then(function(list){
+        var hit=(Array.isArray(list)?list:[]).find(validRaw);
+        if(hit){applyRaw(hit);return true}
+        return false;
+      });
+    }).then(function(restored){
+      if(restored){
+        banner('🛡️ 세이브 백업에서 캐릭터를 복구했어요');
+        try{if(typeof renderCharSlots==='function')renderCharSlots()}catch(e){}
+      }
+      return restored;
+    }).catch(function(){return false});
+  }
+  function exportData(){
+    var r=currentRaw();
+    if(!validRaw(r)){alert('내보낼 캐릭터가 없어요.');return null}
+    var data={app:'the-world-save',version:1,exportedAt:new Date().toISOString(),
+      accountId:(function(){try{return (JSON.parse(localStorage.getItem('the_world_account')||'null')||{}).id||localStorage.getItem('the_world_account_id')||null}catch(e){return null}})(),slots:parseSlots(r.slotsRaw),legacy:r.legacyRaw?JSON.parse(r.legacyRaw):null};
+    data.checksum=checksum(JSON.stringify(data.slots||data.legacy));
+    var blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+    var a=document.createElement('a'),d=new Date(),pad=function(n){return String(n).padStart(2,'0')};
+    a.href=URL.createObjectURL(blob);
+    a.download='the_world_save_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+    return data;
+  }
+  function importData(data){
+    var slots=null,legacy=null;
+    if(data&&data.app==='the-world-save'){slots=data.slots;legacy=data.legacy;
+      if(data.checksum&&data.checksum!==checksum(JSON.stringify(slots||legacy)))throw new Error('파일이 손상됐어요 (체크섬 불일치)');}
+    else if(Array.isArray(data))slots=data;
+    else if(data&&data.player)legacy=data;
+    if(slots&&!(Array.isArray(slots)&&slots.length===3))throw new Error('캐릭터 슬롯 형식이 아니에요');
+    var r={slotsRaw:slots?JSON.stringify(slots):null,legacyRaw:legacy?JSON.stringify(legacy):null};
+    if(!validRaw(r))throw new Error('캐릭터가 들어 있지 않은 파일이에요');
+    return r;
+  }
+  window.__saveGuardImport=function(input){
+    var f=input&&input.files&&input.files[0];if(!f)return;
+    f.text().then(function(text){
+      var data=JSON.parse(text);var r=importData(data);
+      if(!confirm('가져온 세이브로 현재 캐릭터를 덮어쓸까요?\n'+summary(r)+'\n지금 캐릭터는 자동 백업에 남겨둬요.'))return;
+      mirror(true);
+      setTimeout(function(){applyRaw(r);try{if(data.accountId)localStorage.setItem('the_world_account_id',data.accountId)}catch(e){}alert('세이브를 가져왔어요. 게임을 다시 불러올게요.');location.reload()},350);
+    }).catch(function(e){alert('세이브를 가져오지 못했어요: '+(e&&e.message||e))});
+    input.value='';
+  };
+  window.__saveGuardRestore=function(idx){
+    kv('get','snapshots').then(function(list){
+      var rec=(Array.isArray(list)?list:[])[idx];
+      if(!validRaw(rec)){alert('복구할 백업이 없어요.');return}
+      if(!confirm(new Date(rec.at).toLocaleString()+' 백업으로 되돌릴까요?\n'+summary(rec)+'\n지금 캐릭터는 자동 백업에 남겨둬요.'))return;
+      mirror(true);
+      setTimeout(function(){applyRaw(rec);alert('백업으로 복구했어요. 게임을 다시 불러올게요.');location.reload()},350);
+    }).catch(function(){alert('백업을 읽지 못했어요.')});
+  };
+  function fillList(){
+    var el=document.getElementById('save-guard-list');if(!el)return;
+    Promise.all([kv('get','latest'),kv('get','snapshots')]).then(function(v){
+      var latest=v[0],list=Array.isArray(v[1])?v[1]:[];
+      var html='<div class="ref-desc" style="margin:4px 0">자동 백업: '+(validRaw(latest)?new Date(latest.at).toLocaleString()+' · '+summary(latest):'아직 없음')+'</div>';
+      if(list.length){
+        html+='<div class="ref-desc" style="margin:8px 0 4px">🕘 이전 백업으로 복구 (최근 '+list.length+'개)</div>';
+        list.forEach(function(rec,i){
+          html+='<button class="action-btn skill" style="width:100%;margin-top:6px;text-align:left" onclick="__saveGuardRestore('+i+')">'+new Date(rec.at).toLocaleString()+' · '+summary(rec)+'</button>';
+        });
+      }
+      el.innerHTML=html;
+    }).catch(function(){el.innerHTML='<div class="ref-desc">이 브라우저에서는 자동 백업(IndexedDB)을 쓸 수 없어요. 세이브 내보내기를 써주세요.</div>'});
+  }
+  /* 저장할 때마다 백업 거울 */
+  try{
+    if(typeof saveGame==='function'){var _save=saveGame;saveGame=function(t){var r=_save(t);mirror(false);return r}}
+    if(typeof setSlotsData==='function'){var _set=setSlotsData;setSlotsData=function(s){var r=_set(s);mirror(false);return r}}
+  }catch(e){}
+  /* 설정창에 세이브 안전장치 칸 추가 */
+  try{
+    if(typeof renderSettingsHtml==='function'){
+      var _settings=renderSettingsHtml;
+      renderSettingsHtml=function(){
+        var html=_settings();
+        setTimeout(fillList,30);
+        /* SETTINGS_TOP_V1 세이브 내보내기·가져오기는 설정 맨 위 (스크롤 없이 바로) */
+        return '<div class="ref-card" style="display:block;padding:16px;margin-bottom:10px">'
+          +'<div class="ref-name">🛡️ 세이브 내보내기·가져오기</div>'
+          +'<div style="display:flex;gap:8px;margin-top:10px">'
+          +'<button class="action-btn skill" style="flex:1" onclick="__saveGuard.exportData()">📤 세이브 내보내기</button>'
+          +'<label class="action-btn skill" style="flex:1;text-align:center;cursor:pointer">📥 세이브 가져오기<input type="file" accept=".json,application/json" style="display:none" onchange="__saveGuardImport(this)"></label>'
+          +'</div>'
+          +'<div class="ref-desc" style="margin:8px 0 0">저장할 때마다 기기 자동 백업에도 복사돼요(최근 5개). 비거나 깨지면 시작할 때 자동 복구해요. 비밀번호는 파일에 안 들어가요.</div>'
+          +'<div id="save-guard-list"><div class="ref-desc">백업 확인 중…</div></div>'
+          +'</div>'+html;
+      };
+    }
+  }catch(e){}
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden'){try{if(typeof gameStarted!=='undefined'&&gameStarted&&typeof saveGame==='function')saveGame(false)}catch(e){}mirror(true)}
+  });
+  window.addEventListener('pagehide',function(){mirror(true)});
+  window.__saveGuard={exportData:exportData,importData:importData,mirror:mirror,bootRestore:bootRestore,
+    list:function(){return Promise.all([kv('get','latest'),kv('get','snapshots')])},summary:summary};
+  bootRestore();
+})();
+</script>
+<style id="landscape-chat-menu-fix-v1">
+/* LANDSCAPE_MENU_CHAT_V1 가로 메뉴 겹침 (게임 내 키보드 제거됨) */
+#menu-bar:has(.tool-popover.open){z-index:10010!important}
+.tool-popover{z-index:10011!important;max-height:calc(100dvh - 130px);overflow-y:auto}
+#modal-panel{z-index:65!important}
+body.landscape .tool-popover.open{display:grid!important;grid-template-columns:1fr 1fr;width:292px;max-height:none}
+body.landscape .tool-popover-item{padding:8px 10px!important;font-size:12.5px!important}
+body.landscape #dev-menu-items{grid-column:1/-1}
+body.landscape #dev-menu-items.open{display:grid!important;grid-template-columns:1fr 1fr;gap:4px}
+#chat-box{height:auto!important;max-height:calc(100dvh - 16px)!important;overflow-y:auto!important}
+#chat-diag{display:none!important}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__landscapeChatMenuV1)return;window.__landscapeChatMenuV1=1;
+var box=document.getElementById("chat-box"),input=document.getElementById("chat-input"),
+    toggle=document.getElementById("chat-toggle"),row=document.getElementById("chat-row");
+if(!box||!input||!toggle||!row)return;
+if(box.parentNode!==document.body)document.body.appendChild(box);
+/* 게임 내 키보드 제거: 채팅은 시스템 키보드만 사용 */
+var lastPointerToggle=0;
+function doToggle(){toggleChat();}
+toggle.removeAttribute("onclick");
+toggle.addEventListener("pointerdown",function(e){
+  e.preventDefault();e.stopPropagation();
+  lastPointerToggle=Date.now();doToggle();
+});
+toggle.addEventListener("click",function(e){
+  e.preventDefault();e.stopPropagation();
+  if(Date.now()-lastPointerToggle>500)doToggle();
+});
+/* ===== /서버상태 ===== */
+var _sendChat0=sendChat;
+sendChat=window.sendChat=function(){
+  var t=(input.value||"").trim();
+  if(t==="/서버상태"){
+    input.value="";
+    if(!/^https?:$/.test(location.protocol)){addChatMsg("🖥️ 서버","서버에 접속한 상태에서만 확인할 수 있어요","dev");return;}
+    fetch("/health").then(function(r){return r.json();}).then(function(h){
+      addChatMsg("🖥️ 서버","켜진 지 "+Math.floor(h.uptimeSec/60)+"분 · 접속 "+h.connections+"명 · 플레이어 "+h.players+
+        "명 · 메모리 "+h.memoryMB+"MB · 오류 클라이언트 "+h.errors.client+" / 서버 "+h.errors.server,"dev");
+    }).catch(function(){addChatMsg("🖥️ 서버","상태를 가져오지 못했어요","dev");});
+    return;
+  }
+  return _sendChat0.apply(this,arguments);
+};
+/* ===== 클라이언트 오류 수집 (MONITOR_V1) ===== */
+var errSeen={},errCount=0,lastErrAt=0;
+function reportError(kind,msg,stack){
+  try{
+    if(!/^https?:$/.test(location.protocol)||errCount>=20)return;
+    msg=String(msg||"").slice(0,300);if(!msg)return;
+    var now=Date.now(),key=kind+"|"+msg;
+    if(errSeen[key]&&now-errSeen[key]<60000)return;
+    if(now-lastErrAt<2000)return;
+    errSeen[key]=now;lastErrAt=now;errCount++;
+    var g=(typeof game!=="undefined"&&game)?game:{};
+    var payload=JSON.stringify({kind:kind,msg:msg,stack:String(stack||"").slice(0,800),
+      version:"2027-01-01-02",stage:g.stage||0,
+      job:g.player?String(g.player.job||"").slice(0,30):"",
+      level:g.player?(g.player.level||0):0,
+      vw:window.innerWidth,vh:window.innerHeight,rot:window._rotDir||0,
+      ua:String(navigator.userAgent||"").slice(0,120)});
+    if(navigator.sendBeacon)navigator.sendBeacon("/client-error",new Blob([payload],{type:"application/json"}));
+    else fetch("/client-error",{method:"POST",headers:{"Content-Type":"application/json"},body:payload,keepalive:true}).catch(function(){});
+  }catch(e){}
+}
+window.addEventListener("error",function(e){reportError("error",e.message,e.error&&e.error.stack);});
+window.addEventListener("unhandledrejection",function(e){
+  var r=e.reason;reportError("rejection",r&&r.message?r.message:String(r),r&&r.stack);});
+window.__reportClientError=reportError;
+})();
+</script>
+
+<script>
+/* PIXI_STAGE_V1 PixiJS 렌더러 단계적 전환 1단계: 마을 시설·성벽 레이어만 WebGL로 그린다.
+   - PixiJS가 그린 마을 레이어를 캔버스 그리기 순서(땅 위·캐릭터 아래) 안에 합성해
+     캐릭터·NPC·몬스터를 가리지 않는다. 나머지(땅·캐릭터·이펙트·UI)는 기존 캔버스 그대로다.
+   - 마을 배치는 캔버스와 같은 castleWallItems()+villageLayoutItems()를 써서 위치가 어긋나지 않고,
+     스테이지 테마·마을 중심이 바뀌면 씬을 다시 만든다.
+   - PixiJS가 없거나(미리보기) 꺼져 있거나 절전/최고 버벅임 티어면 기존 캔버스 그리기로 자동 폴백한다.
+   - 설정에서 켜고 끌 수 있고 기기에 저장된다. 채팅 /픽시 로도 전환된다. */
+(function () {
+  if (window.__pixiStage) return;
+  var stats = { active: false, renders: 0, lastMs: 0, avgMs: 0, sprites: 0, key: '', fallback: '' };
+  window.__pixiStageStats = stats;
+  window._pixiStage = true;
+  try { window._pixiStage = localStorage.getItem('the_world_pixi_stage') !== '0'; } catch (e) {}
+  window.setPixiStage = function (v) {
+    window._pixiStage = !!v;
+    try { localStorage.setItem('the_world_pixi_stage', v ? '1' : '0'); } catch (e) {}
+    try {
+      if (typeof game !== 'undefined' && game && game.player && typeof addText === 'function')
+        addText(game.player.x, game.player.y - 90, v ? '🎮 PixiJS 마을 렌더러 켜짐' : '🎮 PixiJS 마을 렌더러 꺼짐', '#7dd3fc');
+    } catch (e) {}
+  };
+
+  var container = null, builtKey = '', spriteList = [], texCache = {};
+
+  function engine() { return window.__pixiEngine || null; }
+  function usable() {
+    if (!window._pixiStage) { stats.fallback = '꺼짐'; return false; }
+    if (!window.PIXI || !engine() || !engine().app) { stats.fallback = 'PixiJS 없음'; return false; }
+    if (window._powerSave) { stats.fallback = '절전모드'; return false; }
+    if (stats.autoOff) { stats.fallback = '느려서 자동 꺼짐'; return false; }
+    stats.fallback = '';
+    return true;
+  }
+
+  function destroyScene() {
+    // 내장 PixiJS는 축소본(Application/Sprite/Texture만)이라 Container가 없다. stage 자체를 쓴다.
+    spriteList.forEach(function (s) {
+      try { s.parent && s.parent.removeChild(s); } catch (e) {}
+      try { s.destroy(); } catch (e) {}
+    });
+    if (container) { try { container.scale.set(1, 1); container.position.set(0, 0); } catch (e) {} }
+    container = null; spriteList = []; builtKey = '';
+    Object.keys(texCache).forEach(function (k) { try { texCache[k].destroy(true); } catch (e) {} });
+    texCache = {};
+  }
+
+  function buildScene(app) {
+    var key = (Number(game.stage) || 1) + '|' + CENTER_X + '|' + CENTER_Y;
+    if (container && builtKey === key) return true;
+    destroyScene();
+    // 예전 숨은 마을 스프라이트·캔버스 텍스처 스프라이트는 화면에 나오지 않게 끈다
+    try { if (engine().sprite) engine().sprite.visible = false; } catch (e) {}
+    try {
+      var old = engine().village;
+      if (old && old.sprites) old.sprites.forEach(function (s) { s.visible = false; });
+    } catch (e) {}
+    container = app.stage;
+    container.sortableChildren = true;
+    var items = [];
+    castleWallItems().forEach(function (it) { items.push([it[0], it[1], it[2], it[3], it[4], it[5], it[6] || 0, '']); });
+    villageLayoutItems().forEach(function (it) { items.push(it); });
+    items.sort(function (a, b) { return a[3] - b[3]; });
+    var baseAlpha = (Number(game.stage) || 1) >= 22 ? 0.92 : 1;
+    items.forEach(function (it) {
+      var sheet = it[0], cell = it[1], dx = it[2], dy = it[3], w = it[4], h = it[5], rot = it[6] || 0, anim = it[7] || '';
+      if (sheet === 'decor' || cell === 12) return; // 테마 장식은 캔버스가 그대로 그린다 (그림이 다름)
+      var tk = sheet + ':' + cell;
+      if (!texCache[tk]) texCache[tk] = PIXI.Texture.from(villageCellCanvas(sheet, cell));
+      var s = new PIXI.Sprite(texCache[tk]);
+      s.anchor.set(0.5, rot ? 0.5 : 1);
+      s.width = w; s.height = h; s.rotation = rot;
+      s.alpha = baseAlpha;
+      s.zIndex = dy + (sheet === 'theme' && cell === 9 ? 10000 : 0); // 탑은 성벽 위
+      s.position.set(CENTER_X + dx, CENTER_Y + dy - (rot ? h / 2 : 0));
+      s._dx = dx; s._dy = dy; s._w = w; s._h = h; s._rot = rot; s._anim = anim; s._baseAlpha = baseAlpha;
+      container.addChild(s);
+      spriteList.push(s);
+    });
+    builtKey = key;
+    stats.key = key; stats.sprites = spriteList.length;
+    return spriteList.length > 0;
+  }
+
+  function renderVillageLayer() {
+    var e = engine(), app = e.app, t0 = performance.now();
+    if (!buildScene(app)) return false;
+    // 렌더러 크기를 게임 캔버스와 맞추고 배경은 투명하게
+    var prs = Math.min((typeof RENDER_SCALE !== 'undefined' ? RENDER_SCALE : 1), 1.3);
+    var rw = Math.max(2, Math.round(VIEW_W * prs)), rh = Math.max(2, Math.round(VIEW_H * prs));
+    if (app.renderer.width !== rw || app.renderer.height !== rh)
+      app.renderer.resize(rw, rh);
+    try { if (app.renderer.background) app.renderer.background.alpha = 0; } catch (err) {}
+    try { app.renderer.backgroundAlpha = 0; } catch (err) {}
+    // 애니메이션 동기화 (캔버스 drawOne과 같은 식)
+    var t = game.frame || 0;
+    for (var i = 0; i < spriteList.length; i++) {
+      var s = spriteList[i], alpha = s._baseAlpha, pulse = 1, yOff = 0;
+      if (s._anim === 'fountain') pulse = 1 + Math.sin(t * 0.06) * 0.015;
+      else if (s._anim === 'warp') alpha *= 0.92 + Math.sin(t * 0.08) * 0.08;
+      else if (s._anim === 'sanctuary') yOff = Math.sin(t * 0.045) * 3;
+      else if (s._anim === 'lamp') alpha *= 0.94 + Math.sin(t * 0.1 + s._dx) * 0.06;
+      s.alpha = alpha;
+      s.width = s._w * pulse; s.height = s._h * pulse;
+      s.position.set(CENTER_X + s._dx, CENTER_Y + s._dy + yOff - (s._rot ? s._h / 2 : 0));
+    }
+    // 캔버스 draw()와 같은 카메라 변환: scale(zoom, zoom*TILT) 후 translate(-cam+shake)
+    var zoom = game.zoom || 1, rs = prs;
+    var tilt = (typeof TILT_25D !== 'undefined' ? TILT_25D : 1);
+    var shT = (game.frame || 0) * 1.9;
+    var shakeX = (game.shake > 0 ? Math.sin(shT) * game.shake * 0.5 : 0) + (game._camKickX || 0);
+    var shakeY = (game.shake > 0 ? Math.cos(shT * 1.3) * game.shake * 0.35 : 0) + (game._camKickY || 0);
+    container.scale.set(zoom * rs, zoom * tilt * rs);
+    container.position.set((-game.camX + shakeX) * zoom * rs, (-game.camY + shakeY) * zoom * tilt * rs);
+    app.renderer.render(app.stage);
+    // 그리기 순서 안에 합성 (장치 픽셀 그대로)
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(app.view, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    var ms = performance.now() - t0;
+    stats.renders++; stats.lastMs = ms;
+    stats.avgMs = stats.renders === 1 ? ms : stats.avgMs * 0.92 + ms * 0.08;
+    if (stats.renders > 180 && stats.avgMs > 8) stats.autoOff = true; // 합성까지 느리면 이번 접속은 캔버스로
+    stats.active = true;
+    return true;
+  }
+
+  try {
+    if (typeof drawVillageCanvas === 'function') {
+      var _drawVillageCanvas = drawVillageCanvas;
+      drawVillageCanvas = function () {
+        stats.active = false;
+        if (!usable() || game.dungeon || game.farmMap || !villageSpritesReady())
+          return _drawVillageCanvas();
+        // 마을이 화면 밖이면 Pixi 렌더도 생략 (기존 캔버스 경로와 같은 조건)
+        if (!nmVisible(CENTER_X, CENTER_Y, 1250)) return true;
+        try {
+          var vs = villageShape(), vw = VIEW_W / (game.zoom || 1), vh = VIEW_H / (game.zoom || 1);
+          if (game.camX > CENTER_X + vs.hx + 360 || game.camX + vw < CENTER_X - vs.hx - 360 ||
+              game.camY > CENTER_Y + vs.hy + 360 || game.camY + vh < CENTER_Y - vs.hy - 360) return true;
+        } catch (e) {}
+        try {
+          // 접지 그림자는 Pixi 레이어 아래에 캔버스로 먼저 깐다
+          var items = [];
+          villageLayoutItems().forEach(function (it) { items.push(it); });
+          var t = game.frame || 0;
+          items.forEach(function (it) {
+            var sheet = it[0], cell = it[1], dx = it[2], dy = it[3], w = it[4], h = it[5], anim = it[7] || '';
+            var x = CENTER_X + dx, y = CENTER_Y + dy;
+            if (!nmVisible(x, y, 340)) return;
+            if (sheet === 'decor') { drawThemeObject(cell, x, y, 0.9, dx > 0); return; }
+            if (cell === 12) { drawThemeObject(2, x, y + 8, 0.95, dx > 0); return; }
+            if (sheet !== 'theme')
+              drawContactShadow(x, y - 4 - (anim && anim !== 'fountain' ? h * 0.11 : 0), w * 0.36, Math.max(6, h * 0.07), 0.20);
+          });
+          if (!renderVillageLayer()) return _drawVillageCanvas();
+          drawVillageLabels();
+          return true;
+        } catch (err) {
+          stats.fallback = '오류: ' + (err && err.message || err);
+          destroyScene();
+          return _drawVillageCanvas();
+        }
+      };
+    }
+  } catch (e) {}
+
+  /* 설정창에 PixiJS 마을 렌더러 토글 추가 */
+  try {
+    if (typeof renderSettingsHtml === 'function') {
+      var _settings = renderSettingsHtml;
+      renderSettingsHtml = function () {
+        var html = _settings();
+        var has = !!window.PIXI;
+        var btn = '<div style="display:flex;gap:8px;margin-top:8px"><button class="action-btn skill" style="flex:1" onclick="setPixiStage(!window._pixiStage);renderModal()">'
+          + (window._pixiStage ? '🎮 PixiJS 마을 렌더러 켜짐' : '🎮 PixiJS 마을 렌더러 꺼짐')
+          + (has ? '' : ' (이 파일은 캔버스)') + '</button></div>';
+        var anchor = 'HD-2D 빛 효과';
+        var i = html.indexOf(anchor);
+        if (i >= 0) {
+          var end = html.indexOf('</div>', i);
+          if (end >= 0) return html.slice(0, end + 6) + btn + html.slice(end + 6);
+        }
+        return html + btn;
+      };
+    }
+  } catch (e) {}
+
+  /* 채팅 /픽시 전환 */
+  try {
+    if (typeof sendChat === 'function') {
+      var _sendChat = sendChat;
+      sendChat = window.sendChat = function () {
+        var input = document.getElementById('chat-input');
+        var t = input ? (input.value || '').trim() : '';
+        if (t === '/픽시' || t === '/pixi') {
+          if (input) input.value = '';
+          setPixiStage(!window._pixiStage);
+          if (typeof addChatMsg === 'function')
+            addChatMsg('🎮 렌더러', window._pixiStage
+              ? 'PixiJS 마을 렌더러를 켰어요 (마을 시설·성벽만 WebGL, 나머지는 캔버스)'
+              : 'PixiJS 마을 렌더러를 껐어요 (전부 캔버스)', 'dev');
+          return;
+        }
+        return _sendChat.apply(this, arguments);
+      };
+    }
+  } catch (e) {}
+
+  window.__pixiStage = { stats: stats, destroy: destroyScene };
+})();
+</script>
+
+<script>
+/* ACCESS_V1 접근성·조작 개선 (14번) */
+(function(){
+  var KEY='tw_access_v1';
+  var st={bigText:false,bigBtn:false,contrast:false,calm:false};
+  try{var saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)for(var k in st)st[k]=!!saved[k];
+    else if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)st.calm=true;}catch(e){}
+  var css=document.createElement('style');css.id='tw-access-v1';
+  css.textContent=
+   'body.tw-big-text #modal-panel{zoom:1.16}body.tw-big-text #menu-bar,body.tw-big-text #chat-box,body.tw-big-text #quest-tracker{zoom:1.12}'
+  +'body.tw-big-btn button{min-height:52px}body.tw-big-btn #skill-quickslot{transform:scale(1.14);transform-origin:bottom right}'
+  +'body.tw-big-btn #dodge-btn{transform:scale(1.18)}body.tw-big-btn #joystick-area{transform:scale(1.15);transform-origin:bottom left}'
+  +'body.tw-contrast #modal-panel,body.tw-contrast #chat-box,body.tw-contrast #quest-tracker{filter:contrast(1.18)}'
+  +'body.tw-contrast button{outline:2px solid rgba(255,255,255,.85);outline-offset:1px}'
+  +'body.tw-calm *,body.tw-calm *::before,body.tw-calm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}'
+  +'button:focus-visible,input:focus-visible{outline:3px solid #ffd36a!important;outline-offset:2px}';
+  document.head.appendChild(css);
+  function apply(){
+    document.body.classList.toggle('tw-big-text',st.bigText);
+    document.body.classList.toggle('tw-big-btn',st.bigBtn);
+    document.body.classList.toggle('tw-contrast',st.contrast);
+    document.body.classList.toggle('tw-calm',st.calm);
+    try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+  }
+  window.setAccessOption=function(name){
+    if(!(name in st))return;
+    st[name]=!st[name];apply();
+    try{if(typeof addText==='function'&&typeof game!=='undefined'&&game.player)
+      addText(game.player.x,game.player.y-90,'♿ 접근성 '+(st[name]?'켜짐':'꺼짐'),'#7dd3fc');}catch(e){}
+  };
+  window.__access={state:st,apply:apply};
+  /* 흔들림·번쩍임 줄이기: 켜져 있을 때만 rAF로 눌러준다 */
+  (function calmLoop(){
+    requestAnimationFrame(calmLoop);
+    if(!st.calm)return;
+    try{if(typeof game!=='undefined'&&game){game.shake=0;game._impactDim=0;game._camKickX=0;game._camKickY=0;}}catch(e){}
+  })();
+  /* 주요 버튼에 이름표(스크린리더·키보드 포커스) */
+  try{
+    var labels={'dodge-btn':'회피','auto-btn':'자동사냥','target-btn':'타겟 변경','chat-toggle':'채팅 열기',
+      'toolbar-toggle-btn':'메뉴 열기','talk-btn':'말 걸기','heal-btn':'회복의 샘','pray-btn':'엘라에게 기도',
+      'warp-btn':'차원전이','home-btn':'마을로','dungeon-btn':'던전','farm-btn':'농장'};
+    for(var id in labels){var el=document.getElementById(id);
+      if(el&&!el.getAttribute('aria-label'))el.setAttribute('aria-label',labels[id]);}
+    var cv=document.getElementById('gameCanvas');
+    if(cv){cv.setAttribute('role','img');cv.setAttribute('aria-label','더월드 게임 화면');}
+  }catch(e){}
+  /* 설정창에 접근성 토글 4개 추가 */
+  try{
+    if(typeof renderSettingsHtml==='function'){
+      var _settings=renderSettingsHtml;
+      renderSettingsHtml=function(){
+        var html=_settings();
+        function btn(name,label){return '<button class="action-btn skill" style="flex:1" aria-pressed="'+(!!st[name])+'" onclick="setAccessOption(\''+name+'\');renderModal()">'+label+' '+(st[name]?'켜짐':'꺼짐')+'</button>';}
+        var block='<div style="margin-top:10px;font-weight:900">♿ 접근성·조작</div>'
+          +'<div style="display:flex;gap:8px;margin-top:8px">'+btn('bigText','🔠 큰 글자')+btn('bigBtn','🖐️ 큰 버튼')+'</div>'
+          +'<div style="display:flex;gap:8px;margin-top:8px">'+btn('contrast','◐ 고대비')+btn('calm','🌿 흔들림 줄이기')+'</div>';
+        var anchor='PixiJS 마을 렌더러';
+        var i=html.indexOf(anchor);
+        if(i>=0){var end=html.indexOf('</div>',i);
+          if(end>=0)return html.slice(0,end+6)+block+html.slice(end+6);}
+        return html+block;
+      };
+    }
+  }catch(e){}
+  /* 채팅 /접근성 으로 설정 열기 안내 */
+  try{
+    if(typeof sendChat==='function'){
+      var _sendChat=sendChat;
+      sendChat=window.sendChat=function(){
+        var input=document.getElementById('chat-input');
+        var t=input?(input.value||'').trim():'';
+        if(t==='/접근성'||t==='/access'){
+          if(input)input.value='';
+          if(typeof addChatMsg==='function')
+            addChatMsg('♿ 접근성','설정에서 큰 글자·큰 버튼·고대비·흔들림 줄이기를 켜고 끌 수 있어요. 지금: 큰 글자 '+(st.bigText?'켜짐':'꺼짐')+', 큰 버튼 '+(st.bigBtn?'켜짐':'꺼짐')+', 고대비 '+(st.contrast?'켜짐':'꺼짐')+', 흔들림 줄이기 '+(st.calm?'켜짐':'꺼짐'),'dev');
+          return;
+        }
+        return _sendChat.apply(this,arguments);
+      };
+    }
+  }catch(e){}
+  apply();
+})();
+</script>
+
+<script>
+/* NOTIFY_V1 15번 농장·이벤트 알림 + TITLE_HUD_V1 타이틀에서 회피 버튼 숨김 */
+(function(){
+  var KEY='tw_notify_v1', SEEN_KEY='tw_notify_seen_v1';
+  var st={farm:true,event:true,system:true};
+  try{var saved=JSON.parse(localStorage.getItem(KEY)||'{}');
+    ['farm','event','system'].forEach(function(k){if(typeof saved[k]==='boolean')st[k]=saved[k];});}catch(e){}
+  var seen=[];
+  try{seen=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');if(!Array.isArray(seen))seen=[];}catch(e){seen=[];}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+  function saveSeen(){seen=seen.slice(-200);try{localStorage.setItem(SEEN_KEY,JSON.stringify(seen));}catch(e){}}
+  function perm(){try{return ('Notification' in window)?Notification.permission:'unsupported';}catch(e){return 'unsupported';}}
+  /* 폰 알림: 안드로이드 크롬은 new Notification이 막혀 있어 서비스워커로 띄운다 */
+  function system(title,body,tag){
+    if(!st.system||perm()!=='granted')return Promise.resolve(false);
+    var opts={body:String(body||''),tag:tag||'the-world',renotify:true};
+    if(location.protocol.indexOf('http')===0){opts.icon='icon-192.png';opts.badge='icon-192.png';}
+    function fallback(){try{new Notification(title,opts);return true;}catch(e){return false;}}
+    try{
+      if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistration){
+        return navigator.serviceWorker.getRegistration().then(function(reg){
+          if(reg&&reg.showNotification)return reg.showNotification(title,opts).then(function(){return true;}).catch(fallback);
+          return fallback();
+        }).catch(fallback);
+      }
+    }catch(e){}
+    return Promise.resolve(fallback());
+  }
+  function notify(kind,title,body,opts){
+    opts=opts||{};
+    if(kind==='farm'&&!st.farm)return false;
+    if(kind==='event'&&!st.event)return false;
+    if(document.hidden){system(title,body,opts.tag);return true;}
+    if(opts.hiddenOnly)return false;
+    try{if(typeof showScreenTalk==='function')showScreenTalk(title,body);}catch(e){}
+    try{if(typeof playSound==='function')playSound('questDone');}catch(e){}
+    try{if(navigator.vibrate)navigator.vibrate([120,60,120]);}catch(e){}
+    return true;
+  }
+  window.setNotifyOption=function(name){
+    if(!(name in st))return;
+    st[name]=!st[name];save();
+    try{if(typeof renderModal==='function')renderModal();}catch(e){}
+  };
+  window.requestNotifyPermission=function(){
+    function done(p){
+      try{if(typeof addChatMsg==='function')addChatMsg('🔔 알림',
+        p==='granted'?'폰 알림이 켜졌어요. 작물이 다 자라거나 이벤트가 생기면 알려드려요.'
+        :p==='denied'?'폰 알림이 막혀 있어요. 브라우저·앱 설정에서 알림을 허용해 주세요.'
+        :'이 화면에서는 폰 알림을 쓸 수 없어요. 게임 안 알림은 그대로 와요.','dev');}catch(e){}
+      if(p==='granted')system('🔔 더월드 알림','폰 알림이 켜졌어요. 농장·이벤트 소식을 알려드려요.','tw-test');
+      try{if(typeof renderModal==='function')renderModal();}catch(e){}
+    }
+    try{
+      if(!('Notification' in window)){done('unsupported');return;}
+      if(Notification.permission==='granted'){done('granted');return;}
+      var r=Notification.requestPermission();
+      if(r&&r.then)r.then(done).catch(function(){done(perm());});
+      else done(perm());
+    }catch(e){done(perm());}
+  };
+  window.testNotify=function(){
+    if(perm()!=='granted'){window.requestNotifyPermission();return;}
+    system('🔔 더월드 시험 알림','이렇게 폰 알림이 와요.','tw-test').then(function(ok){
+      try{if(typeof addChatMsg==='function')addChatMsg('🔔 알림',ok?'시험 알림을 보냈어요.':'시험 알림을 보내지 못했어요.','dev');}catch(e){}
+    });
+  };
+  /* 설정창에 알림 칸 추가 */
+  try{
+    if(typeof renderSettingsHtml==='function'){
+      var _settings=renderSettingsHtml;
+      renderSettingsHtml=function(){
+        var html=_settings();
+        function btn(name,label){return '<button class="action-btn skill" style="flex:1" aria-pressed="'+(!!st[name])+'" onclick="setNotifyOption(\''+name+'\')">'+label+' '+(st[name]?'켜짐':'꺼짐')+'</button>';}
+        var p=perm();
+        var ptxt=p==='granted'?'폰 알림 허용됨':p==='denied'?'폰 알림 막힘 (브라우저·앱 설정에서 허용)':p==='default'?'폰 알림 아직 허용 안 함':'이 화면은 폰 알림 미지원';
+        var block='<div style="margin-top:10px;font-weight:900">🔔 농장·이벤트 알림</div>'
+          +'<div style="display:flex;gap:8px;margin-top:8px">'+btn('farm','🌾 농장 알림')+btn('event','✦ 이벤트 알림')+'</div>'
+          +'<div style="display:flex;gap:8px;margin-top:8px">'+btn('system','📱 폰 알림')
+          +'<button class="action-btn skill" style="flex:1" onclick="requestNotifyPermission()">폰 알림 허용하기</button></div>'
+          +'<div style="display:flex;gap:8px;margin-top:8px"><button class="action-btn skill" style="flex:1" onclick="testNotify()">시험 알림 보내기</button></div>'
+          +'<div style="margin-top:6px;font-size:12px;opacity:.75">'+ptxt+' · 작물 다 자람·텃밭 대여 만료 임박·던전 입구·네임드·포탈·파티/교환 초대를 알려줘요. 앱을 완전히 닫으면 폰 알림은 오지 않아요.</div>';
+        return html+block;
+      };
+    }
+  }catch(e){}
+  /* 채팅 /알림 */
+  try{
+    if(typeof sendChat==='function'){
+      var _sendChat=sendChat;
+      sendChat=window.sendChat=function(){
+        var input=document.getElementById('chat-input');
+        var t=input?(input.value||'').trim():'';
+        if(t==='/알림'||t==='/notify'){
+          if(input)input.value='';
+          try{if(typeof addChatMsg==='function')addChatMsg('🔔 알림',
+            '농장 알림 '+(st.farm?'켜짐':'꺼짐')+', 이벤트 알림 '+(st.event?'켜짐':'꺼짐')
+            +', 폰 알림 '+(st.system?'켜짐':'꺼짐')+' (권한: '+perm()+'). 설정 맨 아래에서 바꿀 수 있어요.','dev');}catch(e){}
+          return;
+        }
+        return _sendChat.apply(this,arguments);
+      };
+    }
+  }catch(e){}
+  /* 이벤트 감지: 상태가 바뀌는 순간만 알린다 (처음 본 상태는 기준선으로만 잡는다) */
+  var base=null;
+  function snapshot(){
+    var named={};
+    try{(game.golems||[]).forEach(function(g){if(g&&g.elite&&g.namedSpawn&&g.hp>0)named[g.id]=g.name||'네임드';});}catch(e){}
+    return {
+      stage:(typeof game!=='undefined'&&game)?game.stage:null,
+      portal:(typeof game!=='undefined'&&game&&game.dungeonPortal)?(game.dungeonPortal.stage+'|'+Math.round(game.dungeonPortal.x)+'|'+Math.round(game.dungeonPortal.y)):null,
+      stagePortal:!!(typeof game!=='undefined'&&game&&game.stagePortal&&game.stagePortal.active),
+      named:named,
+      party:(typeof game!=='undefined'&&game)?game.partyInvite||null:null,
+      trade:(typeof game!=='undefined'&&game)?game.tradeInvite||null:null
+    };
+  }
+  function checkEvents(){
+    try{
+      if(typeof gameStarted==='undefined'||!gameStarted||typeof game==='undefined'||!game||!game.player)return;
+      var cur=snapshot();
+      if(!base||base.stage!==cur.stage){base=cur;return;}
+      if(cur.portal&&cur.portal!==base.portal&&!game.dungeon)
+        notify('event','🏰 던전 입구','던전 입구가 나타났어요. 사냥터에서 찾아보세요.',{tag:'tw-dungeon'});
+      if(cur.stagePortal&&!base.stagePortal)
+        notify('event','🌀 포탈이 열렸어요','마을에 다음 스테이지 포탈이 열렸어요.',{tag:'tw-portal'});
+      Object.keys(cur.named).forEach(function(id){
+        if(!(id in base.named)&&!game.dungeon&&!game.farmMap)
+          notify('event','⭐ 네임드 등장',cur.named[id]+'이(가) 나타났어요!',{tag:'tw-named'});
+      });
+      if(cur.party&&cur.party!==base.party)
+        notify('event','👥 파티 초대',(cur.party.fromName||'누군가')+'님이 파티에 초대했어요.',{tag:'tw-party',hiddenOnly:true});
+      if(cur.trade&&cur.trade!==base.trade)
+        notify('event','🔁 교환 신청',(cur.trade.fromName||'누군가')+'님이 교환을 신청했어요.',{tag:'tw-trade',hiddenOnly:true});
+      base=cur;
+    }catch(e){}
+  }
+  /* 텃밭 대여 만료 임박 (24시간·1시간 전, 한 번씩만) */
+  var lastFarmSync=0;
+  async function checkFarmRent(){
+    try{
+      if(!st.farm)return;
+      if(typeof gameStarted==='undefined'||!gameStarted||typeof game==='undefined'||!game||!game.player)return;
+      if(Date.now()-lastFarmSync>60000&&typeof farmSync==='function'){lastFarmSync=Date.now();await farmSync();}
+      var plots=(game._farm&&game._farm.plots)||[],now=Date.now(),changed=false;
+      plots.forEach(function(pl,pi){
+        if(!pl||pl.ownerId!==MULTI_ID||!pl.rentUntil)return;
+        var left=pl.rentUntil-now;
+        [[86400000,'하루'],[3600000,'1시간']].forEach(function(th){
+          if(left>0&&left<=th[0]){
+            var k='rent|'+pi+'|'+pl.rentUntil+'|'+th[0];
+            if(seen.indexOf(k)<0){seen.push(k);changed=true;
+              notify('farm','🌾 텃밭 대여 만료 임박',(pi+1)+'번 텃밭 대여가 '+th[1]+' 안에 끝나요. 작물을 수확해 두세요.',{tag:'tw-rent'});}
+          }
+        });
+      });
+      if(changed)saveSeen();
+    }catch(e){}
+  }
+  setInterval(checkEvents,2500);
+  setInterval(checkFarmRent,30000);
+  setTimeout(checkFarmRent,8000);
+  /* TITLE_HUD_V1: 타이틀·캐릭터 선택·인트로에서는 회피 버튼을 확실히 숨긴다 */
+  function guardDodge(){
+    try{
+      var btn=document.getElementById('dodge-btn');if(!btn)return;
+      var scr=function(id){var e=document.getElementById(id);return e&&e.style.display!=='none';};
+      if(typeof gameStarted==='undefined'||!gameStarted||scr('title-screen')||scr('char-select-screen')||scr('intro-screen'))
+        btn.style.display='none';
+    }catch(e){}
+  }
+  guardDodge();
+  setInterval(guardDodge,250);
+  window.__twNotify={state:st,system:system,notify:notify,permission:perm,
+    checkEvents:checkEvents,checkFarmRent:checkFarmRent,guardDodge:guardDodge};
+})();
+</script>
+
+<script>
+/* ACCOUNT_REMEMBER_V1 아이디 기억 */
+(function(){
+  if(window.__accRemember)return;
+  var KEY='the_world_account_id';
+  function savedId(){try{var a=JSON.parse(localStorage.getItem('the_world_account')||'null');return (a&&a.id)||localStorage.getItem(KEY)||''}catch(e){return ''}}
+  function idb(op,val){return new Promise(function(res){try{
+    var rq=indexedDB.open('the_world_save_guard_v1',1);
+    rq.onupgradeneeded=function(){rq.result.createObjectStore('kv')};
+    rq.onsuccess=function(){try{
+      var tx=rq.result.transaction('kv',op==='get'?'readonly':'readwrite');
+      var r=op==='get'?tx.objectStore('kv').get('accountId'):tx.objectStore('kv').put(val,'accountId');
+      r.onsuccess=function(){res(r.result)};r.onerror=function(){res(null)};
+    }catch(e){res(null)}};
+    rq.onerror=function(){res(null)};
+  }catch(e){res(null)}})}
+  function remember(id){if(!id)return;try{localStorage.setItem(KEY,id)}catch(e){}idb('put',id)}
+  function fill(){
+    var el=document.getElementById('acc-id');if(!el)return;
+    var id=savedId();
+    if(id&&!el.value)el.value=id;
+    var hint=document.getElementById('acc-hint');
+    if(!hint){
+      hint=document.createElement('div');hint.id='acc-hint';
+      hint.style.cssText='color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);font-size:13px;font-weight:700;text-align:center;z-index:1;max-width:88vw';
+      var err=document.getElementById('acc-err');
+      if(err&&err.parentNode)err.parentNode.insertBefore(hint,err);else el.parentNode.appendChild(hint);
+    }
+    hint.textContent=id?'저장된 아이디예요. 비밀번호만 입력하면 캐릭터를 불러와요.'
+      :'예전 아이디를 그대로 입력하면 캐릭터를 불러와요. 새 앱·새 기기에서는 아이디를 다시 입력해야 하고, 캐릭터는 서버에 그대로 있어요.';
+  }
+  function restore(){
+    var cur=savedId();
+    if(cur){remember(cur);fill();return Promise.resolve(cur)}
+    return idb('get').then(function(id){
+      if(id){try{localStorage.setItem(KEY,id)}catch(e){}fill()}
+      return id||'';
+    });
+  }
+  try{
+    if(typeof showAccountScreen==='function'){
+      var _show=showAccountScreen;
+      showAccountScreen=function(f){var r=_show(f);fill();return r};
+    }
+  }catch(e){}
+  try{
+    if(typeof accountLoginScreen==='function'){
+      var _login=accountLoginScreen;
+      accountLoginScreen=function(){
+        var p=_login();
+        var done=function(){var id=savedId();if(id)remember(id)};
+        if(p&&p.then)p.then(done,done);else done();
+        return p;
+      };
+    }
+  }catch(e){}
+  window.__accRemember={fill:fill,remember:remember,restore:restore,savedId:savedId};
+  restore();
+  window.addEventListener('load',function(){restore();fill()});
+})();
+</script>
+<script>
+/* ACCOUNT_LINK_V1 빈 서버 계정이 기기 캐릭터를 덮지 않음 */
+(function(){
+if(window.__accRecover)return;
+function has(s){return Array.isArray(s)&&s.some(function(x){return x&&x.save})}
+accountSync=async function(force,allowEmpty){var acc=accountInfo();if(!acc||location.protocol==='file:')return;var slots=getSlotsData();if(!has(slots)&&!allowEmpty)return;var now=Date.now();if(!force&&now-(window.__accSyncAt||0)<15000)return;window.__accSyncAt=now;try{await accountRequest({action:'save',id:acc.id,pw:acc.pw,data:slots,allowEmpty:!!allowEmpty})}catch(e){}};
+try{var _del=deleteSlot;deleteSlot=function(i){var had=!!getSlotsData()[i];_del(i);if(had&&!getSlotsData()[i])accountSync(true,true)}}catch(e){}
+function proceed(id,pw,res){
+ var local=getSlotsData(),localHas=has(local),srvHas=has(res.data);
+ if(srvHas&&localHas&&JSON.stringify(local)!==JSON.stringify(res.data)&&!confirm('서버 캐릭터를 불러오면 이 기기 캐릭터는 교체돼요. 계속할까요?'))return;
+ localStorage.setItem('the_world_account',JSON.stringify({id:id,pw:pw}));
+ localStorage.setItem('the_world_account_id',id);
+ if(window.__accRemember)__accRemember.remember(id);
+ if(srvHas)setSlotsData(res.data);
+ if(res.saveFailed)alert('서버 저장에 실패했어요. 잠시 뒤 다시 로그인해요.');
+ document.getElementById('account-screen').style.display='none';
+ if(window._accountFromSettings){window._accountFromSettings=false;
+  if(srvHas){loadGame();alert('계정을 불러왔어요. 캐릭터 선택 화면으로 이동해요.');returnToTitle();openCharSelect()}
+  else alert(localHas?'이 기기 캐릭터를 계정에 올렸어요.':'계정을 만들었어요. 이제 이 아이디로 어디서든 같은 캐릭터를 쓸 수 있어요.')}
+ renderCharSlots();
+ if(has(getSlotsData()))accountSync(true);
+}
+accountLoginScreen=async function(mode){
+ var id=document.getElementById('acc-id').value.trim(),pw=document.getElementById('acc-pw').value,err=document.getElementById('acc-err');
+ if(!id||!pw){err.textContent='아이디와 비밀번호를 입력하세요.';return}
+ if(location.protocol==='file:'){err.textContent='계정은 Render 링크나 앱에서만 쓸 수 있어요.';return}
+ try{
+  var res=await accountRequest({action:'login',id:id,pw:pw,data:getSlotsData(),create:mode==='create'});
+  if(!res.ok){err.textContent=res.msg||'로그인에 실패했어요.';return}
+  if(mode!=='create'&&!has(res.data)&&!has(getSlotsData())){
+   err.innerHTML='이 아이디에 캐릭터가 없어요. 아이디가 맞는지 확인해요.<br>링크로 플레이하던 같은 브라우저에서 링크를 열어 로그인하면 그 캐릭터가 서버로 올라와요.';
+   err.style.cssText='color:#fecaca;background:rgba(0,0,0,.55);padding:10px 14px;border-radius:12px;font-size:14px;font-weight:700;text-align:center;z-index:1;max-width:88vw';
+   var b=document.getElementById('acc-proceed');
+   if(!b){b=document.createElement('button');b.id='acc-proceed';b.textContent='이 아이디로 시작';b.style.cssText='width:80%;max-width:320px;padding:12px;border-radius:14px;border:2px solid #fff;background:transparent;color:#fff;font-weight:900;cursor:pointer;z-index:1';err.parentNode.insertBefore(b,err.nextSibling)}
+   b.style.display='block';b.onclick=function(){b.style.display='none';proceed(id,pw,res)};
+   if(res.backupName){err.innerHTML+='<br>백업 캐릭터('+String(res.backupName).replace(/[<>&]/g,'')+')가 있어요.';
+    var rb=document.getElementById('acc-restore');
+    if(!rb){rb=document.createElement('button');rb.id='acc-restore';rb.style.cssText=b.style.cssText;err.parentNode.insertBefore(rb,b)}
+    rb.textContent='백업 캐릭터 복구';rb.style.display='block';
+    rb.onclick=async function(){rb.style.display='none';b.style.display='none';var r=await accountRequest({action:'restore',id:id,pw:pw});if(r.ok)proceed(id,pw,r);else err.textContent=r.msg||'복구에 실패했어요.'};}
+   return;
+  }
+  if(res.created)alert('새 계정을 만들었어요.');
+  proceed(id,pw,res);
+ }catch(e){err.textContent='서버에 연결하지 못했어요.'}
+};
+window.__accRecover={has:has};
+})();
+</script>
 </body>
-
-
 </html>

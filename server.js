@@ -12,19 +12,75 @@ const players = new Map();
 const clients = new Set();
 const takenNames = new Map(); // name -> owner id
 const accounts = new Map(); // id -> { pw, data }
+const accountBackups = new Map(); // ACCOUNT_LINK_V1 id -> 덮기 전 캐릭터 슬롯 (DB에도 저장)
 // 무료 데이터베이스(Upstash Redis) 연결: 환경변수 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN
 const DB_URL = process.env.UPSTASH_REDIS_REST_URL || '';
 const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+// ===== MONITOR_V1 서버 감시·오류 수집 =====
+// /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
+// 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
+// 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
+const SERVER_VERSION = '2027-01-01-09';
+const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
+                  serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+const ALERT_WEBHOOK_URL = process.env.ALERT_WEBHOOK_URL || '';
+function recordError(kind, msg, extra) {
+    try {
+        msg = String(msg || '').slice(0, 300);
+        if (!msg) return;
+        const now = Date.now(), key = kind + '|' + msg;
+        const prev = monitor.seen.get(key);
+        if (prev && now - prev < 60000) return; // 같은 오류 1분 중복 제거
+        monitor.seen.set(key, now);
+        if (monitor.seen.size > 500) monitor.seen.delete(monitor.seen.keys().next().value);
+        if (kind === 'client' || kind === 'rejection-client') monitor.clientErrors++;
+        else monitor.serverErrors++;
+        const entry = Object.assign({ t: new Date(now).toISOString(), kind, msg }, extra || {});
+        monitor.recent.unshift(entry);
+        if (monitor.recent.length > 100) monitor.recent.length = 100;
+        console.error('[monitor]', kind, msg);
+        if (ALERT_WEBHOOK_URL && now - monitor.lastAlertAt > 300000) {
+            monitor.lastAlertAt = now;
+            fetch(ALERT_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: '더월드 서버 오류 (' + kind + '): ' + msg }),
+                signal: AbortSignal.timeout(5000) }).catch(() => {});
+        }
+    } catch (e) {}
+}
+process.on('unhandledRejection', (r) => recordError('rejection', r && r.message ? r.message : String(r),
+    { stack: r && r.stack ? String(r.stack).slice(0, 800) : '' }));
+process.on('uncaughtException', (e) => {
+    recordError('uncaught', e && e.message ? e.message : String(e),
+        { stack: e && e.stack ? String(e.stack).slice(0, 800) : '' });
+    setTimeout(() => process.exit(1), 500); // Render가 자동으로 다시 띄운다
+});
+const clientErrRate = new Map(); // ip -> [timestamps]
+function healthInfo() {
+    let ws = 0;
+    clients.forEach(c => { if (c.kind === 'ws') ws++; });
+    const mem = process.memoryUsage();
+    return { ok: true, version: SERVER_VERSION,
+             startedAt: new Date(monitor.startedAt).toISOString(),
+             uptimeSec: Math.floor((Date.now() - monitor.startedAt) / 1000),
+             players: players.size, connections: clients.size, ws,
+             memoryMB: Math.round(mem.rss / 1048576), heapMB: Math.round(mem.heapUsed / 1048576),
+             requests: monitor.requests, db: !!(DB_URL && DB_TOKEN),
+             errors: { client: monitor.clientErrors, server: monitor.serverErrors, http5xx: monitor.http5xx },
+             recentErrorCount: monitor.recent.length };
+}
 async function dbCmd(cmd) {
     if (!DB_URL || !DB_TOKEN) return null;
     try {
         const r = await fetch(DB_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + DB_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(5000) }); // SERVER_OPT_V1 DB 지연이 로그인을 무기한 막지 않게
         const j = await r.json();
+        if (!r.ok || !('result' in j)) { recordError('db', 'HTTP ' + r.status); return undefined; }
         return j.result;
-    } catch (e) { return null; }
+    } catch (e) { recordError('db', e && e.message ? e.message : String(e)); return undefined; }
 }
-async function dbGet(key) { const v = await dbCmd(['GET', key]); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-async function dbSet(key, val) { await dbCmd(['SET', key, JSON.stringify(val)]); }
+async function dbGet(key) { const v = await dbCmd(['GET', key]); if (v === undefined) return undefined; try { return v ? JSON.parse(v) : null; } catch (e) { return undefined; } } // ACCOUNT_RECOVER_V1 undefined=DB 실패, null=없음
+async function dbSet(key, val) { const v = await dbCmd(['SET', key, JSON.stringify(val)]); return v !== undefined; } // ACCOUNT_LINK_V1 저장 실패를 알 수 있게
 // SERVER_OPT_V1 scrypt 동기 실행은 로그인 한 번에 이벤트 루프를 수십 ms 멈춰 전원의 게임 트래픽을 막는다 -> 비동기
 const scryptAsync = require('util').promisify(crypto.scrypt);
 async function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); const hash = (await scryptAsync(pw, salt, 64)).toString('hex'); return salt + ':' + hash; }
@@ -43,21 +99,107 @@ function readBody(req, res, limit, cb) {
     });
     req.on('error', () => { try { res.writeHead(400); res.end(); } catch (e) {} });
 }
+// ===== WEBSOCKET_V1 실시간 통신은 WebSocket, 옛 클라이언트용 SSE(/events)도 유지 =====
+// 연결(conn)은 {kind:'ws'|'sse', id, raw} 형태다. 프레임은 한 번만 직렬화해
+// SSE 문자열과 WebSocket 문자열을 함께 들고 다닌다(SERVER_OPT_V1 직렬화 재사용 유지).
+function makeFrame(event, obj) {
+    const json = JSON.stringify(obj);
+    return { sse: event ? `event: ${event}\ndata: ${json}\n\n` : `data: ${json}\n\n`,
+             ws: `{"t":${JSON.stringify(event || 'players')},"d":${json}}` };
+}
+function makeFrameJson(event, json) { // 이미 직렬화된 조각(플레이어 목록)용
+    return { sse: `data: ${json}\n\n`, ws: `{"t":${JSON.stringify(event || 'players')},"d":${json}}` };
+}
+const WS_PING_FRAME = { sse: ': ping\n\n', wsPing: true };
 // SERVER_OPT_V1 droppable 프레임(플레이어 목록·몬스터 동기화)은 느린 클라이언트에서 건너뛰어
 // 다음 프레임이 최신 상태를 대신한다. 채팅·파티·교환 같은 필수 프레임은 버리지 않되,
-// 버퍼가 4MB 넘게 쌓인 연결은 끊어(EventSource가 자동 재연결) 서버 메모리를 지킨다.
-function writeFrame(res, frame, droppable) {
+// 버퍼가 4MB 넘게 쌓인 연결은 끊어(클라이언트가 자동 재연결) 서버 메모리를 지킨다.
+function writeFrame(conn, frame, droppable) {
     try {
-        if (res.writableLength > (droppable ? 262144 : 4194304)) {
+        const raw = conn.raw;
+        if (raw.writableLength > (droppable ? 262144 : 4194304)) {
             if (droppable) return;
-            clients.delete(res); try { res.destroy(); } catch (e) {}
+            dropConn(conn);
             return;
         }
-        res.write(frame);
-    } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} }
+        if (conn.kind === 'ws') raw.write(frame.wsPing ? wsEncodeFrame(9, Buffer.alloc(0)) : wsEncodeFrame(1, Buffer.from(frame.ws, 'utf8')));
+        else raw.write(frame.sse);
+    } catch (e) { dropConn(conn); }
 }
-function sendToClients(data, droppable) {
-    for (const res of clients) writeFrame(res, data, droppable);
+function unregisterConn(conn) {
+    clients.delete(conn);
+    if (conn.id && clientsById.has(conn.id)) {
+        clientsById.get(conn.id).delete(conn);
+        if (!clientsById.get(conn.id).size) clientsById.delete(conn.id);
+    }
+}
+function dropConn(conn) {
+    unregisterConn(conn);
+    try { conn.raw.destroy(); } catch (e) {}
+}
+function registerConn(conn) {
+    clients.add(conn);
+    if (conn.id) {
+        if (!clientsById.has(conn.id)) clientsById.set(conn.id, new Set());
+        clientsById.get(conn.id).add(conn);
+        const party = parties.get(playerParty.get(conn.id));
+        if (party) sendToPlayer(conn.id, 'party', partyStateOf(party));
+    }
+}
+function sendToClients(frame, droppable) {
+    for (const conn of clients) writeFrame(conn, frame, droppable);
+}
+// --- WebSocket 프레임 코덱 (의존성 없음, RFC 6455) ---
+function wsEncodeFrame(opcode, payload) {
+    const len = payload.length;
+    let head;
+    if (len < 126) { head = Buffer.alloc(2); head[1] = len; }
+    else if (len < 65536) { head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
+    else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+    head[0] = 0x80 | opcode;
+    return Buffer.concat([head, payload]);
+}
+const WS_MAX_PAYLOAD = 1048576; // 월드 씨앗(262144)보다 넉넉하게, 그 이상은 끊는다
+function wsHandleData(conn, chunk) {
+    conn.buf = conn.buf.length ? Buffer.concat([conn.buf, chunk]) : chunk;
+    for (;;) {
+        const buf = conn.buf;
+        if (buf.length < 2) return;
+        const fin = !!(buf[0] & 0x80), opcode = buf[0] & 0x0f;
+        const masked = !!(buf[1] & 0x80);
+        let len = buf[1] & 0x7f, off = 2;
+        if (len === 126) { if (buf.length < off + 2) return; len = buf.readUInt16BE(off); off += 2; }
+        else if (len === 127) {
+            if (buf.length < off + 8) return;
+            const big = buf.readBigUInt64BE(off); off += 8;
+            if (big > BigInt(WS_MAX_PAYLOAD)) { dropConn(conn); return; }
+            len = Number(big);
+        }
+        if (len > WS_MAX_PAYLOAD) { dropConn(conn); return; }
+        let mask = null;
+        if (masked) { if (buf.length < off + 4) return; mask = buf.slice(off, off + 4); off += 4; }
+        if (buf.length < off + len) return;
+        let payload = buf.slice(off, off + len);
+        conn.buf = buf.slice(off + len);
+        if (mask) { payload = Buffer.from(payload); for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3]; }
+        if (opcode === 8) { // close
+            try { conn.raw.write(wsEncodeFrame(8, Buffer.alloc(0))); } catch (e) {}
+            dropConn(conn); try { conn.raw.end(); } catch (e) {}
+            return;
+        } else if (opcode === 9) { // ping -> pong
+            try { conn.raw.write(wsEncodeFrame(10, payload)); } catch (e) { dropConn(conn); return; }
+        } else if (opcode === 10) { conn.alive = true; }
+        else if (opcode === 1 || opcode === 0) { // text / continuation
+            conn.frags.push(payload);
+            if (fin) {
+                const text = Buffer.concat(conn.frags).toString('utf8');
+                conn.frags = [];
+                wsHandleMessage(conn, text);
+                if (!clients.has(conn)) return;
+            }
+        }
+        // binary(2)는 쓰지 않는다: 무시
+    }
 }
 // 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
 const FARM_CROP_GROW = { carrot:10, tomato:20, corn:30, pumpkin:50, strawberry:80, watermelon:120, wheat:10, potato:20, cabbage:40, garlic:60, grape:100, peach:150 }; // CROP_TIME_X10_V1 // LEARN15_V1 작물 12종
@@ -84,14 +226,14 @@ function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random
 const parties = new Map();       // partyId -> {id, leader, members:Set}
 const playerParty = new Map();   // playerId -> partyId
 const partyInvites = new Map();  // targetId -> {fromId, fromName, partyId, expires}
-const clientsById = new Map();   // playerId -> Set(res)
+const clientsById = new Map();   // playerId -> Set(conn) // WEBSOCKET_V1
 let partySeq = 0;
 function sendFrameToPlayer(id, frame, droppable) {
     const set = clientsById.get(id); if (!set) return;
-    for (const res of set) writeFrame(res, frame, droppable);
+    for (const conn of set) writeFrame(conn, frame, droppable);
 }
 function sendToPlayer(id, event, obj) {
-    sendFrameToPlayer(id, `event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`);
+    sendFrameToPlayer(id, makeFrame(event, obj));
 }
 function markListDirty(id) { const p = players.get(id); if (p) p._dirty = true; listDirty = true; } // SERVER_OPT_V1
 function partyStateOf(party) {
@@ -104,9 +246,9 @@ function partyStateOf(party) {
     }) };
 }
 function broadcastParty(party) {
-    const frame = `event: party\ndata: ${JSON.stringify(partyStateOf(party))}\n\n`; // SERVER_OPT_V1 멤버마다 다시 직렬화하지 않는다
-    if (party._lastFrame === frame) return; // SERVER_OPT_V1 바뀐 게 없으면 방송 생략
-    party._lastFrame = frame;
+    const frame = makeFrame('party', partyStateOf(party)); // SERVER_OPT_V1 멤버마다 다시 직렬화하지 않는다
+    if (party._lastFrame === frame.sse) return; // SERVER_OPT_V1 바뀐 게 없으면 방송 생략
+    party._lastFrame = frame.sse;
     for (const id of party.members) sendFrameToPlayer(id, frame);
 }
 function dissolveParty(party, msg) {
@@ -284,7 +426,7 @@ function stagePlayers(stage) {
 const DROPPABLE_EVENTS = new Set(['monsterSync']); // SERVER_OPT_V1 밀리면 건너뛰어도 다음 동기화가 덮는다
 function sendToStage(stage, event, obj, exceptId) {
     const set = stageMembers.get(stage); if (!set || !set.size) return;
-    const frame = `event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`; // SERVER_OPT_V1 수신자마다 다시 직렬화하지 않는다
+    const frame = makeFrame(event, obj); // SERVER_OPT_V1 수신자마다 다시 직렬화하지 않는다
     const droppable = DROPPABLE_EVENTS.has(event);
     for (const id of set) {
         if (exceptId && id === exceptId) continue;
@@ -382,22 +524,425 @@ function broadcast() {
             if (p._dirty || !p._frag) { p._frag = playerFragment(p); p._dirty = false; }
             parts.push(p._frag);
         }
-        sendToClients('data: [' + parts.join(',') + ']\n\n', true);
+        sendToClients(makeFrameJson('players', '[' + parts.join(',') + ']'), true); // WEBSOCKET_V1
         listDirty = false; lastListAt = now;
     }
     if (++broadcastTick % 4 === 0) for (const party of parties.values()) broadcastParty(party);
     if (broadcastTick % 250 === 0) for (const [cid, at] of chatLastAt) if (now - at > 60000) chatLastAt.delete(cid); // SERVER_OPT_V1 채팅 기록 정리
 }
 setInterval(broadcast, 120);
-setInterval(() => sendToClients(': ping\n\n'), 25000);
+setInterval(() => { // WEBSOCKET_V1 25초마다 ping, pong 없는 WebSocket 연결은 끊는다
+    for (const conn of [...clients]) {
+        if (conn.kind === 'ws') {
+            if (!conn.alive) { dropConn(conn); continue; }
+            conn.alive = false;
+        }
+        writeFrame(conn, WS_PING_FRAME);
+    }
+}, 25000);
 const chatLastAt = new Map();
 
 const DIR_SET = new Set(['up', 'down', 'left', 'right']); // SERVER_OPT_V1 요청마다 배열 생성 방지
 const DIR16_SET = new Set(['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft']);
 const AREA_SET = new Set(['world', 'dungeon', 'farm']);
 const SKILL_SHAPE_SET = new Set(['circle','cone','line','ring','cross','target','multi']);
+
+// ===== WEBSOCKET_V1 실시간 핸들러 (HTTP POST와 WebSocket RPC가 같은 코드를 쓴다) =====
+// 계정(/account, 비밀번호 포함)·이름·농장은 빈도가 낮아 기존 HTTP를 유지한다.
+function handleState(s) {
+    let authOut = { ok: true }; // WEBSOCKET_V1 위치 보정 응답이 실제로 나가게 범위 수정
+    try {
+            if (s && typeof s.id === 'string') {
+            const _id = s.id.slice(0, 40);
+            const _stage = Math.max(1, Math.min(30, +s.stage || 1));
+            const _area = AREA_SET.has(s.area) ? s.area : 'world';
+            const _v = validatePosition(_id, _stage, _area, +s.x || 0, +s.y || 0); // SERVER_AUTHORITY_V1
+            authOut = { ok: true, x: _v.x, y: _v.y, corrected: _v.corrected };
+            // SERVER_OPT_V1 플레이어 객체를 재사용하고, 목록에 보이는 값이 바뀔 때만 방송 대상으로 표시
+            let pl = players.get(_id);
+            if (!pl) { pl = { lastSeen: 0, state: { id: _id }, _frag: null, _dirty: true }; players.set(_id, pl); listDirty = true; }
+            const st = pl.state;
+            const nv = {
+                name: String(s.name || '플레이어').slice(0, 16),
+                job: String(s.job || '노비스').slice(0, 12),
+                level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
+                stage: _stage, area: _area,
+                x: Math.max(-1000, Math.min(11000, _v.x)), y: Math.max(-1000, Math.min(11000, _v.y)),
+                dir: DIR_SET.has(s.dir) ? s.dir : 'down',
+                dir16: DIR16_SET.has(s.dir16) ? s.dir16 : (DIR_SET.has(s.dir) ? s.dir : 'down'),
+                moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
+                hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
+                mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
+                buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
+            };
+            const buffKey = nv.buffs.join(',');
+            if (st.name !== nv.name || st.job !== nv.job || st.level !== nv.level || st.stage !== nv.stage ||
+                st.area !== nv.area || st.x !== nv.x || st.y !== nv.y || st.dir16 !== nv.dir16 ||
+                st.moving !== nv.moving || st.hp !== nv.hp || st.maxHp !== nv.maxHp || st._buffKey !== buffKey) {
+                pl._dirty = true; listDirty = true;
+            }
+            if (st.stage !== nv.stage || st.area !== nv.area) { // SERVER_OPT_V1 스테이지 인덱스 이동
+                if (st.stage != null && (st.area || 'world') === 'world') stageIndexRemove(st.stage, _id);
+                if (nv.area === 'world') stageIndexAdd(nv.stage, _id);
+            }
+            Object.assign(st, nv); st._buffKey = buffKey;
+            pl.lastSeen = Date.now();
+        }
+    } catch (e) {}
+    return authOut;
+}
+function handleParty(m) {
+    let out = { ok: false, msg: '잘못된 요청이에요' };
+    try {
+            const id = String(m.id || '').slice(0, 40);
+        const name = String(m.name || '플레이어').slice(0, 16);
+        const targetId = String(m.targetId || '').slice(0, 40);
+        if (id && m.action === 'invite' && targetId && targetId !== id) {
+            if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+            else if (playerParty.has(targetId)) out = { ok: false, msg: '상대는 이미 파티 중이에요' };
+            else {
+                let party = parties.get(playerParty.get(id));
+                if (party && party.members.size >= 4) out = { ok: false, msg: '파티는 최대 4명까지예요' };
+                else {
+                    if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); markListDirty(id); }
+                    partyInvites.set(targetId, { fromId: id, fromName: name, partyId: party.id, expires: Date.now() + 30000 });
+                    sendToPlayer(targetId, 'partyInvite', { fromId: id, fromName: name });
+                    broadcastParty(party);
+                    out = { ok: true };
+                }
+            }
+        } else if (id && m.action === 'accept') {
+            const inv = partyInvites.get(id);
+            const party = inv && parties.get(inv.partyId);
+            if (!inv || inv.expires < Date.now() || !party) out = { ok: false, msg: '초대가 만료됐어요' };
+            else if (playerParty.has(id)) out = { ok: false, msg: '이미 파티 중이에요' };
+            else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
+            else {
+                partyInvites.delete(id);
+                party.members.add(id); playerParty.set(id, party.id); markListDirty(id);
+                broadcastParty(party);
+                for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyMsg', { text: name + '님이 파티에 들어왔어요' });
+                out = { ok: true, msg: '파티에 들어갔어요' };
+            }
+        } else if (id && m.action === 'decline') {
+            const inv = partyInvites.get(id);
+            if (inv) { partyInvites.delete(id); sendToPlayer(inv.fromId, 'partyMsg', { text: name + '님이 초대를 거절했어요' });
+                const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
+            out = { ok: true };
+        } else if (id && m.action === 'leave') {
+            removeFromParty(id, name + '님이 파티를 나갔어요');
+            out = { ok: true, msg: '파티를 나갔어요' };
+        } else if (id && m.action === 'kick' && targetId) {
+            const party = parties.get(playerParty.get(id));
+            if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 내보낼 수 있어요' };
+            else if (!party.members.has(targetId)) out = { ok: false, msg: '파티원이 아니에요' };
+            else { sendToPlayer(targetId, 'partyMsg', { text: '파티에서 내보내졌어요' }); removeFromParty(targetId, '파티원이 내보내졌어요'); out = { ok: true }; }
+        }
+    } catch (e) {}
+    return out;
+}
+function handleTrade(m) {
+    let out = { ok: false, msg: '잘못된 요청이에요' };
+    try {
+            const id = String(m.id || '').slice(0, 40);
+        const name = String(m.name || '플레이어').slice(0, 16);
+        const targetId = String(m.targetId || '').slice(0, 40);
+        const session = tradeSessions.get(tradeByPlayer.get(id));
+        if (id && m.action === 'invite' && targetId && targetId !== id) {
+            if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+            else if (tradeByPlayer.has(id)) out = { ok: false, msg: '이미 교환 중이에요' };
+            else if (tradeByPlayer.has(targetId)) out = { ok: false, msg: '상대는 이미 교환 중이에요' };
+            else {
+                tradeInvites.set(targetId, { fromId: id, fromName: name, expires: Date.now() + 30000 });
+                sendToPlayer(targetId, 'tradeInvite', { fromId: id, fromName: name });
+                out = { ok: true };
+            }
+        } else if (id && m.action === 'accept') {
+            const inv = tradeInvites.get(id);
+            if (!inv || inv.expires < Date.now()) out = { ok: false, msg: '교환 신청이 만료됐어요' };
+            else if (!players.has(inv.fromId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
+            else if (tradeByPlayer.has(id) || tradeByPlayer.has(inv.fromId)) out = { ok: false, msg: '이미 교환 중이에요' };
+            else {
+                tradeInvites.delete(id);
+                const s = { id: 'trade' + (++tradeSeq), a: inv.fromId, b: id,
+                    names: { [inv.fromId]: inv.fromName, [id]: name },
+                    offers: { [inv.fromId]: { items: [], gold: 0 }, [id]: { items: [], gold: 0 } },
+                    ready: {}, confirm: {}, phase: 'offer', seq: 0, lastAt: Date.now() };
+                tradeSessions.set(s.id, s);
+                tradeByPlayer.set(s.a, s.id); tradeByPlayer.set(s.b, s.id);
+                sendToPlayer(s.a, 'tradeStart', { tradeId: s.id, partnerId: s.b, partnerName: name });
+                sendToPlayer(s.b, 'tradeStart', { tradeId: s.id, partnerId: s.a, partnerName: inv.fromName });
+                out = { ok: true };
+            }
+        } else if (id && m.action === 'decline') {
+            const inv = tradeInvites.get(id);
+            if (inv) { tradeInvites.delete(id); sendToPlayer(inv.fromId, 'tradeMsg', { text: name + '님이 교환을 거절했어요' }); }
+            out = { ok: true };
+        } else if (session && m.tradeId === session.id && m.action === 'offer') {
+            if (session.phase !== 'offer' || session.ready[id]) out = { ok: false, msg: '준비 완료를 해제해야 내용을 바꿀 수 있어요' };
+            else {
+                session.offers[id] = sanitizeTradeOffer(m.offer);
+                session.ready = {}; session.confirm = {}; session.seq++; session.lastAt = Date.now();
+                broadcastTrade(session);
+                out = { ok: true, state: tradeStateOf(session) };
+            }
+        } else if (session && m.tradeId === session.id && m.action === 'ready') {
+            if (session.phase !== 'offer') out = { ok: false, msg: '이미 최종 확인 단계예요' };
+            else {
+                session.ready[id] = !!m.ready; session.seq++; session.lastAt = Date.now();
+                if (session.ready[session.a] && session.ready[session.b]) {
+                    session.phase = 'confirm'; session.confirm = {};
+                }
+                broadcastTrade(session);
+                out = { ok: true, state: tradeStateOf(session) };
+            }
+        } else if (session && m.tradeId === session.id && m.action === 'confirm') {
+            if (session.phase !== 'confirm') out = { ok: false, msg: '아직 최종 확인 단계가 아니에요' };
+            else {
+                session.confirm[id] = true; session.seq++; session.lastAt = Date.now();
+                if (session.confirm[session.a] && session.confirm[session.b]) {
+                    const doneA = { tradeId: session.id, partnerName: session.names[session.b], receive: session.offers[session.b] };
+                    const doneB = { tradeId: session.id, partnerName: session.names[session.a], receive: session.offers[session.a] };
+                    endTradeSession(session);
+                    sendToPlayer(session.a, 'tradeDone', doneA);
+                    sendToPlayer(session.b, 'tradeDone', doneB);
+                    out = { ok: true };
+                } else {
+                    broadcastTrade(session);
+                    out = { ok: true, state: tradeStateOf(session) };
+                }
+            }
+        } else if (session && m.tradeId === session.id && m.action === 'cancel') {
+            cancelTradeSession(session, name + '님이 교환을 취소했어요. 올린 아이템은 돌려받았어요', id);
+            out = { ok: true };
+        } else if (id && ['offer', 'ready', 'confirm', 'cancel'].includes(m.action)) {
+            out = { ok: false, msg: '교환이 이미 끝났거나 취소됐어요' };
+        }
+    } catch (e) {}
+    return out;
+}
+function handleWorld(m) {
+    let out = { ok: false };
+    try {
+            const id = String(m.id || '').slice(0, 40);
+        const stage = Math.max(1, Math.min(30, Math.floor(+m.stage) || 1));
+        if (id && m.action === 'seed') {
+            let world = worlds.get(stage);
+            if (!world) {
+                world = { monsters: new Map(), drops: new Map(), hostId: null, lastPlayerAt: Date.now() };
+                for (const raw of (Array.isArray(m.monsters) ? m.monsters.slice(0, 130) : [])) {
+                    const mon = sanitizeMonsterSeed(raw);
+                    if (mon) world.monsters.set(mon.id, mon);
+                }
+                worlds.set(stage, world);
+            }
+            ensureWorldHost(stage, world, id);
+            out = { ok: true, snapshot: worldSnapshot(stage, world) };
+        } else if (id && worlds.has(stage)) {
+            const world = worlds.get(stage);
+            ensureWorldHost(stage, world, id);
+            if (m.action === 'named') { // NAMED_V1 일반 처치 2% 네임드 등록, 같은 id는 한 번만
+                const mon = sanitizeMonsterSeed(m.monster);
+                if (mon && mon.named && !world.monsters.has(mon.id)) {
+                    world.monsters.set(mon.id, mon);
+                    sendToStage(stage, 'namedSpawn', { stage, monster: { id: mon.id, x: Math.round(mon.x), y: Math.round(mon.y),
+                        hp: mon.hp, maxHp: mon.maxHp, name: mon.name, elite: true, named: true, speciesIdx: mon.speciesIdx,
+                        zone: mon.zone, size: mon.size, atk: mon.atk, def: mon.def, exp: mon.exp } }, id);
+                    out = { ok: true };
+                } else out = { ok: false, msg: 'dup-or-bad' };
+            } else if (m.action === 'hit') {
+                const mon = world.monsters.get(Math.floor(+m.monsterId));
+                const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
+                const _hitErr = (mon && dmg > 0 && !mon.dead) ? validateHit(id, stage, mon, m, dmg) : null; // SERVER_AUTHORITY_V1
+                if (_hitErr) out = { ok: false, reason: _hitErr, hp: mon.hp, dead: !!mon.dead };
+                else if (mon && dmg > 0 && !mon.dead) {
+                    mon.hp = Math.max(0, mon.hp - dmg); mon.ver++;
+                    let died = false;
+                    if (mon.hp <= 0) {
+                        mon.dead = true; died = true; mon.killerId = id; mon.deathVer++;
+                        mon.respawnAt = Date.now() + (mon.boss ? 30000 : 3500); // BOSS_RESPAWN_30S_V1 보스 30초 리스폰
+                    }
+                    const msg = { stage, monsterId: mon.id, dmg, crit: !!m.crit, kind: String(m.kind || 'basic').slice(0, 12),
+                        byId: id, byName: String(m.name || '플레이어').slice(0, 16),
+                        hp: mon.hp, maxHp: mon.maxHp, dead: died, killerId: died ? id : null,
+                        deathVer: mon.deathVer, x: Math.round(mon.x), y: Math.round(mon.y) };
+                    sendToStage(stage, 'monsterHit', msg);
+                    out = { ok: true, hp: mon.hp, dead: died, deathVer: mon.deathVer };
+                } else out = { ok: false, dead: !!(mon && mon.dead), killerId: mon ? mon.killerId : null };
+            } else if (m.action === 'action') {
+                // 기본공격·스킬 모션과 이펙트를 같은 스테이지 다른 사람들에게 보여준다
+                sendToStage(stage, 'playerAction', { stage, id, at: Date.now(), name: String(m.name || '플레이어').slice(0, 16),
+                    job: String(m.job || '노비스').slice(0, 12), kind: ['skill', 'mskill'].includes(m.kind) ? m.kind : 'basic',
+                    combo: Math.max(0, Math.min(3, Math.floor(+m.combo) || 0)),
+                    skillId: String(m.skillId || '').slice(0, 48), skillName: String(m.skillName || '').slice(0, 32),
+                    color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#38bdf8',
+                    x: Math.max(-1000, Math.min(12000, +m.x || 0)), y: Math.max(-1000, Math.min(12000, +m.y || 0)),
+                    tx: Math.max(-1000, Math.min(12000, +m.tx || 0)), ty: Math.max(-1000, Math.min(12000, +m.ty || 0)),
+                    dir16: String(m.dir16 || 'down').slice(0, 20),
+                    monsterId: Math.floor(+m.monsterId) || 0,
+                    skill: (m.skill && typeof m.skill === 'object') ? {
+                        name: String(m.skill.name || '스킬').slice(0, 32),
+                        shape: SKILL_SHAPE_SET.has(m.skill.shape) ? m.skill.shape : 'circle',
+                        r: Math.max(10, Math.min(500, +m.skill.r || 90)), len: Math.max(10, Math.min(600, +m.skill.len || 220)),
+                        width: Math.max(10, Math.min(300, +m.skill.width || 56)), inner: Math.max(0, Math.min(300, +m.skill.inner || 0)),
+                        mult: Math.max(0.1, Math.min(5, +m.skill.mult || 1.5)), cast: Math.max(20, Math.min(140, Math.floor(+m.skill.cast) || 50)),
+                        color: /^#[0-9a-fA-F]{6}$/.test(m.skill.color || '') ? m.skill.color : null,
+                        fx: String(m.skill.fx || '').slice(0, 24) || null } : null }, id);
+                out = { ok: true };
+            } else if (m.action === 'sync') {
+                // 호스트만 몬스터 위치를 동기화한다
+                if (world.hostId === id && Array.isArray(m.monsters)) {
+                    const rows = [];
+                    for (const r of m.monsters.slice(0, 130)) {
+                        if (!Array.isArray(r)) continue;
+                        const mon = world.monsters.get(Math.floor(+r[0]));
+                        if (!mon) continue;
+                        mon.x = Math.max(-1000, Math.min(12000, +r[1] || mon.x));
+                        mon.y = Math.max(-1000, Math.min(12000, +r[2] || mon.y));
+                        const hp = Math.max(0, Math.min(mon.maxHp, +r[3]));
+                        if (!mon.dead && hp < mon.hp) mon.hp = hp; // 호스트 도트 피해 등 반영, 체력 부활은 리스폰만
+                        rows.push([mon.id, Math.round(mon.x), Math.round(mon.y), mon.hp, r[4] ? 1 : 0, r[5] ? 1 : 0]);
+                    }
+                    if (rows.length) sendToStage(stage, 'monsterSync', { stage, monsters: rows }, id);
+                }
+                out = { ok: true, hostId: world.hostId };
+            } else if (m.action === 'expClaim') { // SERVER_AUTHORITY_V1 경험치는 처치자만 1회 승인
+                const mon = world.monsters.get(Math.floor(+m.monsterId));
+                if (mon && mon.dead && mon.killerId === id && mon.expClaimedVer !== mon.deathVer) {
+                    mon.expClaimedVer = mon.deathVer;
+                    const cap = mon.exp > 0 ? Math.round(mon.exp * 8) /*EXP_RATE_V2 노비스 200%+보너스 여유*/ : Math.max(1, Math.round(+m.exp) || 0); // EXP_SEED_V1 경험치 미등록 몬스터(옛 시드)는 청구값 승인, 보너스 여유 3배
+                    out = { ok: true, grantedExp: Math.max(0, Math.min(cap, Math.round(+m.exp) || 0)) };
+                } else out = { ok: false, reason: 'exp-not-approved' };
+            } else if (m.action === 'loot') {
+                // 처치한 사람만 그 죽음의 드랍을 등록할 수 있다 (파티여도 드랍은 하나)
+                const mon = world.monsters.get(Math.floor(+m.monsterId));
+                if (mon && mon.dead && mon.killerId === id && mon.deathVer === Math.floor(+m.deathVer)
+                    && playerDistTo(id, mon.x, mon.y) <= 900) { // SERVER_AUTHORITY_V1
+                    const partyId = playerParty.get(id) || null;
+                    const made = [];
+                    for (const raw of (Array.isArray(m.drops) ? m.drops.slice(0, 4) : [])) {
+                        const item = validateItemDb(sanitizeTradeItem(raw && raw.item)); // SERVER_AUTHORITY_V1 Item DB 검증
+                        if (!item) continue;
+                        const drop = { dropId: 'd' + (++dropSeq),
+                            x: Math.max(-1000, Math.min(12000, +raw.x || 0)), y: Math.max(-1000, Math.min(12000, +raw.y || 0)),
+                            category: String(raw.category || 'equipment').slice(0, 20),
+                            rarity: String(raw.rarity || 'common').slice(0, 16),
+                            rarityLabel: String(raw.rarityLabel || '일반').slice(0, 16),
+                            color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#cbd5e1',
+                            beam: String(raw.beam || '').slice(0, 40), item,
+                            ownerId: id, partyId, freeAt: Date.now() + 40000, expiresAt: Date.now() + 90000 };
+                        world.drops.set(drop.dropId, drop);
+                        made.push({ dropId: drop.dropId, x: drop.x, y: drop.y, category: drop.category,
+                            rarity: drop.rarity, rarityLabel: drop.rarityLabel, color: drop.color, beam: drop.beam,
+                            item: drop.item, ownerId: id, partyId, freeAt: drop.freeAt });
+                    }
+                    if (made.length) sendToStage(stage, 'lootSpawn', { stage, drops: made }, id);
+                    out = { ok: true, drops: made.map(d => ({ dropId: d.dropId, freeAt: d.freeAt })) };
+                } else out = { ok: false, msg: 'not-killer' };
+            } else if (m.action === 'pickup') {
+                const drop = world.drops.get(String(m.dropId || ''));
+                if (!drop) out = { ok: false, msg: 'gone' };
+                else {
+                    const myParty = playerParty.get(id) || null;
+                    const allowed = (Date.now() >= drop.freeAt || drop.ownerId === id
+                        || (drop.partyId && myParty && drop.partyId === myParty))
+                        && playerDistTo(id, drop.x, drop.y) <= 320; // SERVER_AUTHORITY_V1 획득 거리
+                    if (!allowed) out = { ok: false, msg: 'locked', freeAt: drop.freeAt };
+                    else {
+                        world.drops.delete(drop.dropId);
+                        sendToStage(stage, 'lootTaken', { stage, dropId: drop.dropId, byId: id }, id);
+                        out = { ok: true };
+                    }
+                }
+            }
+        }
+    } catch (e) {}
+    return out;
+}
+function handlePartyEffect(m) {
+    try {
+            const id = String(m.id || '').slice(0, 40);
+        const party = parties.get(playerParty.get(id));
+        if (party) {
+            const msg = { id, name: String(m.name || '플레이어').slice(0, 16),
+                skillName: String(m.skillName || '스킬').slice(0, 24),
+                heal: Math.max(0, Math.min(1e7, +m.heal || 0)),
+                mpRestore: Math.max(0, Math.min(1e5, +m.mpRestore || 0)),
+                invincible: Math.max(0, Math.min(600, +m.invincible || 0)),
+                buff: (m.buff === 'priestBell' || m.buff === 'dawnSongHot') ? m.buff : '', /*PRIEST_PARTY_HEAL_V1*/
+                hotPer: Math.max(0, Math.min(1e6, +m.hotPer || 0)),
+                color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#4ade80' };
+            if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0 || msg.buff)
+                for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyEffect', msg);
+        }
+    } catch (e) {}
+}
+function handleChat(m) {
+    try {
+            const text = String(m.text || '').trim().slice(0, 80);
+        const chatId = String(m.id || '').slice(0, 40);
+        const nowMs = Date.now();
+        if (text && nowMs - (chatLastAt.get(chatId) || 0) >= 400) {
+            chatLastAt.set(chatId, nowMs);
+            const msg = { id: chatId, name: String(m.name || '플레이어').slice(0, 16), text };
+            sendToClients(makeFrame('chat', msg)); // WEBSOCKET_V1
+        }
+    } catch (e) {}
+}
+const WS_RPC = {
+    '/state': [4096, handleState], '/party': [2048, handleParty],
+    '/trade': [65536, handleTrade], '/world': [262144, handleWorld],
+    '/party-effect': [2048, handlePartyEffect], '/chat': [2048, handleChat]
+};
+function wsHandleMessage(conn, text) {
+    let msg; try { msg = JSON.parse(text); } catch (e) { return; }
+    if (!msg || msg.t !== 'rpc') return;
+    const entry = WS_RPC[msg.ep];
+    if (!entry || text.length > entry[0] + 512) return;
+    const d = (msg.d && typeof msg.d === 'object') ? msg.d : {};
+    if (conn.id) d.id = conn.id; // 연결 주인으로 고정해 남의 id로 보낼 수 없게
+    let out = null;
+    try { out = entry[1](d); } catch (e) { recordError('rpc', e && e.message ? e.message : String(e)); }
+    try {
+        conn.raw.write(wsEncodeFrame(1, Buffer.from(
+            JSON.stringify({ t: 'rpcRes', id: msg.id, d: out === undefined ? null : out }), 'utf8')));
+    } catch (e) { dropConn(conn); }
+}
 const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
+    monitor.requests++;
+    res.on('finish', () => { if (res.statusCode >= 500) { monitor.http5xx++; recordError('http5xx', req.method + ' ' + url + ' -> ' + res.statusCode); } });
+    if (url === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        return res.end(req.method === 'HEAD' ? '' : JSON.stringify(healthInfo()));
+    } else if (url === '/client-error' && req.method === 'POST') {
+        const ip = String(req.socket.remoteAddress || '').slice(0, 60), now = Date.now();
+        const arr = (clientErrRate.get(ip) || []).filter(t => now - t < 60000);
+        if (arr.length >= 30) { res.writeHead(429); return res.end(); }
+        arr.push(now); clientErrRate.set(ip, arr);
+        if (clientErrRate.size > 1000) clientErrRate.delete(clientErrRate.keys().next().value);
+        readBody(req, res, 4096, (body) => {
+            try {
+                const m = JSON.parse(body || '{}');
+                recordError('client', String(m.msg || '').slice(0, 300), {
+                    stack: String(m.stack || '').slice(0, 800),
+                    clientVersion: String(m.version || '').slice(0, 30),
+                    stage: Math.floor(+m.stage) || 0, job: String(m.job || '').slice(0, 30),
+                    level: Math.floor(+m.level) || 0,
+                    ua: String(m.ua || '').slice(0, 120) });
+            } catch (e) {}
+            res.writeHead(204); res.end();
+        });
+        return;
+    } else if (url === '/errors' && req.method === 'GET') {
+        if (!ADMIN_TOKEN) { res.writeHead(404); return res.end(); }
+        const given = String(req.headers['x-admin-token'] || new URLSearchParams(req.url.split('?')[1] || '').get('token') || '');
+        if (given.length !== ADMIN_TOKEN.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(ADMIN_TOKEN))) {
+            res.writeHead(403); return res.end();
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify({ ok: true, health: healthInfo(), recent: monitor.recent }));
+    }
     if (url === '/' || url === '/game.html' || url === '/index.html') {
         // SERVER_OPT_V1 109MB 파일을 요청마다 통째로 메모리에 읽지 않고 스트리밍한다.
         // Cache-Control: no-cache는 그대로라 매번 재검증하고, 파일이 바뀐 경우에만 새로 받는다(BOOT_GUARD_V1 유지).
@@ -409,50 +954,11 @@ const server = http.createServer((req, res) => {
             if (req.method === 'HEAD') return res.end();
             fs.createReadStream(GAME_FILE).pipe(res);
         });
-    } else if (url === '/state' && req.method === 'POST') {
+    } else if (url === '/state' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 4096, (body) => {
-            try {
-                const s = JSON.parse(body);
-                let authOut = { ok: true };
-                if (s && typeof s.id === 'string') {
-                    const _id = s.id.slice(0, 40);
-                    const _stage = Math.max(1, Math.min(30, +s.stage || 1));
-                    const _area = AREA_SET.has(s.area) ? s.area : 'world';
-                    const _v = validatePosition(_id, _stage, _area, +s.x || 0, +s.y || 0); // SERVER_AUTHORITY_V1
-                    authOut = { ok: true, x: _v.x, y: _v.y, corrected: _v.corrected };
-                    // SERVER_OPT_V1 플레이어 객체를 재사용하고, 목록에 보이는 값이 바뀔 때만 방송 대상으로 표시
-                    let pl = players.get(_id);
-                    if (!pl) { pl = { lastSeen: 0, state: { id: _id }, _frag: null, _dirty: true }; players.set(_id, pl); listDirty = true; }
-                    const st = pl.state;
-                    const nv = {
-                        name: String(s.name || '플레이어').slice(0, 16),
-                        job: String(s.job || '노비스').slice(0, 12),
-                        level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
-                        stage: _stage, area: _area,
-                        x: Math.max(-1000, Math.min(11000, _v.x)), y: Math.max(-1000, Math.min(11000, _v.y)),
-                        dir: DIR_SET.has(s.dir) ? s.dir : 'down',
-                        dir16: DIR16_SET.has(s.dir16) ? s.dir16 : (DIR_SET.has(s.dir) ? s.dir : 'down'),
-                        moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
-                        hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
-                        mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
-                        buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
-                    };
-                    const buffKey = nv.buffs.join(',');
-                    if (st.name !== nv.name || st.job !== nv.job || st.level !== nv.level || st.stage !== nv.stage ||
-                        st.area !== nv.area || st.x !== nv.x || st.y !== nv.y || st.dir16 !== nv.dir16 ||
-                        st.moving !== nv.moving || st.hp !== nv.hp || st.maxHp !== nv.maxHp || st._buffKey !== buffKey) {
-                        pl._dirty = true; listDirty = true;
-                    }
-                    if (st.stage !== nv.stage || st.area !== nv.area) { // SERVER_OPT_V1 스테이지 인덱스 이동
-                        if (st.stage != null && (st.area || 'world') === 'world') stageIndexRemove(st.stage, _id);
-                        if (nv.area === 'world') stageIndexAdd(nv.stage, _id);
-                    }
-                    Object.assign(st, nv); st._buffKey = buffKey;
-                    pl.lastSeen = Date.now();
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(typeof authOut !== 'undefined' ? authOut : { ok: true }));
+            res.end(JSON.stringify(handleState(m)));
         });
     } else if (url === '/name' && req.method === 'POST') {
         readBody(req, res, 1024, async (body) => { await farmReady;
@@ -470,317 +976,34 @@ const server = http.createServer((req, res) => {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok }));
         });
-    } else if (url === '/party' && req.method === 'POST') {
+    } else if (url === '/party' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 2048, (body) => {
-            let out = { ok: false, msg: '잘못된 요청이에요' };
-            try {
-                const m = JSON.parse(body || '{}');
-                const id = String(m.id || '').slice(0, 40);
-                const name = String(m.name || '플레이어').slice(0, 16);
-                const targetId = String(m.targetId || '').slice(0, 40);
-                if (id && m.action === 'invite' && targetId && targetId !== id) {
-                    if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
-                    else if (playerParty.has(targetId)) out = { ok: false, msg: '상대는 이미 파티 중이에요' };
-                    else {
-                        let party = parties.get(playerParty.get(id));
-                        if (party && party.members.size >= 4) out = { ok: false, msg: '파티는 최대 4명까지예요' };
-                        else {
-                            if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); markListDirty(id); }
-                            partyInvites.set(targetId, { fromId: id, fromName: name, partyId: party.id, expires: Date.now() + 30000 });
-                            sendToPlayer(targetId, 'partyInvite', { fromId: id, fromName: name });
-                            broadcastParty(party);
-                            out = { ok: true };
-                        }
-                    }
-                } else if (id && m.action === 'accept') {
-                    const inv = partyInvites.get(id);
-                    const party = inv && parties.get(inv.partyId);
-                    if (!inv || inv.expires < Date.now() || !party) out = { ok: false, msg: '초대가 만료됐어요' };
-                    else if (playerParty.has(id)) out = { ok: false, msg: '이미 파티 중이에요' };
-                    else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
-                    else {
-                        partyInvites.delete(id);
-                        party.members.add(id); playerParty.set(id, party.id); markListDirty(id);
-                        broadcastParty(party);
-                        for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyMsg', { text: name + '님이 파티에 들어왔어요' });
-                        out = { ok: true, msg: '파티에 들어갔어요' };
-                    }
-                } else if (id && m.action === 'decline') {
-                    const inv = partyInvites.get(id);
-                    if (inv) { partyInvites.delete(id); sendToPlayer(inv.fromId, 'partyMsg', { text: name + '님이 초대를 거절했어요' });
-                        const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
-                    out = { ok: true };
-                } else if (id && m.action === 'leave') {
-                    removeFromParty(id, name + '님이 파티를 나갔어요');
-                    out = { ok: true, msg: '파티를 나갔어요' };
-                } else if (id && m.action === 'kick' && targetId) {
-                    const party = parties.get(playerParty.get(id));
-                    if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 내보낼 수 있어요' };
-                    else if (!party.members.has(targetId)) out = { ok: false, msg: '파티원이 아니에요' };
-                    else { sendToPlayer(targetId, 'partyMsg', { text: '파티에서 내보내졌어요' }); removeFromParty(targetId, '파티원이 내보내졌어요'); out = { ok: true }; }
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(out));
+            res.end(JSON.stringify(handleParty(m)));
         });
-    } else if (url === '/trade' && req.method === 'POST') { // TRADE_V1
+    } else if (url === '/trade' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 65536, (body) => {
-            let out = { ok: false, msg: '잘못된 요청이에요' };
-            try {
-                const m = JSON.parse(body || '{}');
-                const id = String(m.id || '').slice(0, 40);
-                const name = String(m.name || '플레이어').slice(0, 16);
-                const targetId = String(m.targetId || '').slice(0, 40);
-                const session = tradeSessions.get(tradeByPlayer.get(id));
-                if (id && m.action === 'invite' && targetId && targetId !== id) {
-                    if (!players.has(targetId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
-                    else if (tradeByPlayer.has(id)) out = { ok: false, msg: '이미 교환 중이에요' };
-                    else if (tradeByPlayer.has(targetId)) out = { ok: false, msg: '상대는 이미 교환 중이에요' };
-                    else {
-                        tradeInvites.set(targetId, { fromId: id, fromName: name, expires: Date.now() + 30000 });
-                        sendToPlayer(targetId, 'tradeInvite', { fromId: id, fromName: name });
-                        out = { ok: true };
-                    }
-                } else if (id && m.action === 'accept') {
-                    const inv = tradeInvites.get(id);
-                    if (!inv || inv.expires < Date.now()) out = { ok: false, msg: '교환 신청이 만료됐어요' };
-                    else if (!players.has(inv.fromId)) out = { ok: false, msg: '상대가 접속 중이 아니에요' };
-                    else if (tradeByPlayer.has(id) || tradeByPlayer.has(inv.fromId)) out = { ok: false, msg: '이미 교환 중이에요' };
-                    else {
-                        tradeInvites.delete(id);
-                        const s = { id: 'trade' + (++tradeSeq), a: inv.fromId, b: id,
-                            names: { [inv.fromId]: inv.fromName, [id]: name },
-                            offers: { [inv.fromId]: { items: [], gold: 0 }, [id]: { items: [], gold: 0 } },
-                            ready: {}, confirm: {}, phase: 'offer', seq: 0, lastAt: Date.now() };
-                        tradeSessions.set(s.id, s);
-                        tradeByPlayer.set(s.a, s.id); tradeByPlayer.set(s.b, s.id);
-                        sendToPlayer(s.a, 'tradeStart', { tradeId: s.id, partnerId: s.b, partnerName: name });
-                        sendToPlayer(s.b, 'tradeStart', { tradeId: s.id, partnerId: s.a, partnerName: inv.fromName });
-                        out = { ok: true };
-                    }
-                } else if (id && m.action === 'decline') {
-                    const inv = tradeInvites.get(id);
-                    if (inv) { tradeInvites.delete(id); sendToPlayer(inv.fromId, 'tradeMsg', { text: name + '님이 교환을 거절했어요' }); }
-                    out = { ok: true };
-                } else if (session && m.tradeId === session.id && m.action === 'offer') {
-                    if (session.phase !== 'offer' || session.ready[id]) out = { ok: false, msg: '준비 완료를 해제해야 내용을 바꿀 수 있어요' };
-                    else {
-                        session.offers[id] = sanitizeTradeOffer(m.offer);
-                        session.ready = {}; session.confirm = {}; session.seq++; session.lastAt = Date.now();
-                        broadcastTrade(session);
-                        out = { ok: true, state: tradeStateOf(session) };
-                    }
-                } else if (session && m.tradeId === session.id && m.action === 'ready') {
-                    if (session.phase !== 'offer') out = { ok: false, msg: '이미 최종 확인 단계예요' };
-                    else {
-                        session.ready[id] = !!m.ready; session.seq++; session.lastAt = Date.now();
-                        if (session.ready[session.a] && session.ready[session.b]) {
-                            session.phase = 'confirm'; session.confirm = {};
-                        }
-                        broadcastTrade(session);
-                        out = { ok: true, state: tradeStateOf(session) };
-                    }
-                } else if (session && m.tradeId === session.id && m.action === 'confirm') {
-                    if (session.phase !== 'confirm') out = { ok: false, msg: '아직 최종 확인 단계가 아니에요' };
-                    else {
-                        session.confirm[id] = true; session.seq++; session.lastAt = Date.now();
-                        if (session.confirm[session.a] && session.confirm[session.b]) {
-                            const doneA = { tradeId: session.id, partnerName: session.names[session.b], receive: session.offers[session.b] };
-                            const doneB = { tradeId: session.id, partnerName: session.names[session.a], receive: session.offers[session.a] };
-                            endTradeSession(session);
-                            sendToPlayer(session.a, 'tradeDone', doneA);
-                            sendToPlayer(session.b, 'tradeDone', doneB);
-                            out = { ok: true };
-                        } else {
-                            broadcastTrade(session);
-                            out = { ok: true, state: tradeStateOf(session) };
-                        }
-                    }
-                } else if (session && m.tradeId === session.id && m.action === 'cancel') {
-                    cancelTradeSession(session, name + '님이 교환을 취소했어요. 올린 아이템은 돌려받았어요', id);
-                    out = { ok: true };
-                } else if (id && ['offer', 'ready', 'confirm', 'cancel'].includes(m.action)) {
-                    out = { ok: false, msg: '교환이 이미 끝났거나 취소됐어요' };
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(out));
+            res.end(JSON.stringify(handleTrade(m)));
         });
-    } else if (url === '/world' && req.method === 'POST') { // MULTI_MERGE_V1
+    } else if (url === '/world' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 262144, (body) => {
-            let out = { ok: false };
-            try {
-                const m = JSON.parse(body || '{}');
-                const id = String(m.id || '').slice(0, 40);
-                const stage = Math.max(1, Math.min(30, Math.floor(+m.stage) || 1));
-                if (id && m.action === 'seed') {
-                    let world = worlds.get(stage);
-                    if (!world) {
-                        world = { monsters: new Map(), drops: new Map(), hostId: null, lastPlayerAt: Date.now() };
-                        for (const raw of (Array.isArray(m.monsters) ? m.monsters.slice(0, 130) : [])) {
-                            const mon = sanitizeMonsterSeed(raw);
-                            if (mon) world.monsters.set(mon.id, mon);
-                        }
-                        worlds.set(stage, world);
-                    }
-                    ensureWorldHost(stage, world, id);
-                    out = { ok: true, snapshot: worldSnapshot(stage, world) };
-                } else if (id && worlds.has(stage)) {
-                    const world = worlds.get(stage);
-                    ensureWorldHost(stage, world, id);
-                    if (m.action === 'named') { // NAMED_V1 일반 처치 2% 네임드 등록, 같은 id는 한 번만
-                        const mon = sanitizeMonsterSeed(m.monster);
-                        if (mon && mon.named && !world.monsters.has(mon.id)) {
-                            world.monsters.set(mon.id, mon);
-                            sendToStage(stage, 'namedSpawn', { stage, monster: { id: mon.id, x: Math.round(mon.x), y: Math.round(mon.y),
-                                hp: mon.hp, maxHp: mon.maxHp, name: mon.name, elite: true, named: true, speciesIdx: mon.speciesIdx,
-                                zone: mon.zone, size: mon.size, atk: mon.atk, def: mon.def, exp: mon.exp } }, id);
-                            out = { ok: true };
-                        } else out = { ok: false, msg: 'dup-or-bad' };
-                    } else if (m.action === 'hit') {
-                        const mon = world.monsters.get(Math.floor(+m.monsterId));
-                        const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
-                        const _hitErr = (mon && dmg > 0 && !mon.dead) ? validateHit(id, stage, mon, m, dmg) : null; // SERVER_AUTHORITY_V1
-                        if (_hitErr) out = { ok: false, reason: _hitErr, hp: mon.hp, dead: !!mon.dead };
-                        else if (mon && dmg > 0 && !mon.dead) {
-                            mon.hp = Math.max(0, mon.hp - dmg); mon.ver++;
-                            let died = false;
-                            if (mon.hp <= 0) {
-                                mon.dead = true; died = true; mon.killerId = id; mon.deathVer++;
-                                mon.respawnAt = Date.now() + (mon.boss ? 30000 : 3500); // BOSS_RESPAWN_30S_V1 보스 30초 리스폰
-                            }
-                            const msg = { stage, monsterId: mon.id, dmg, crit: !!m.crit, kind: String(m.kind || 'basic').slice(0, 12),
-                                byId: id, byName: String(m.name || '플레이어').slice(0, 16),
-                                hp: mon.hp, maxHp: mon.maxHp, dead: died, killerId: died ? id : null,
-                                deathVer: mon.deathVer, x: Math.round(mon.x), y: Math.round(mon.y) };
-                            sendToStage(stage, 'monsterHit', msg);
-                            out = { ok: true, hp: mon.hp, dead: died, deathVer: mon.deathVer };
-                        } else out = { ok: false, dead: !!(mon && mon.dead), killerId: mon ? mon.killerId : null };
-                    } else if (m.action === 'action') {
-                        // 기본공격·스킬 모션과 이펙트를 같은 스테이지 다른 사람들에게 보여준다
-                        sendToStage(stage, 'playerAction', { stage, id, at: Date.now(), name: String(m.name || '플레이어').slice(0, 16),
-                            job: String(m.job || '노비스').slice(0, 12), kind: ['skill', 'mskill'].includes(m.kind) ? m.kind : 'basic',
-                            combo: Math.max(0, Math.min(3, Math.floor(+m.combo) || 0)),
-                            skillId: String(m.skillId || '').slice(0, 48), skillName: String(m.skillName || '').slice(0, 32),
-                            color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#38bdf8',
-                            x: Math.max(-1000, Math.min(12000, +m.x || 0)), y: Math.max(-1000, Math.min(12000, +m.y || 0)),
-                            tx: Math.max(-1000, Math.min(12000, +m.tx || 0)), ty: Math.max(-1000, Math.min(12000, +m.ty || 0)),
-                            dir16: String(m.dir16 || 'down').slice(0, 20),
-                            monsterId: Math.floor(+m.monsterId) || 0,
-                            skill: (m.skill && typeof m.skill === 'object') ? {
-                                name: String(m.skill.name || '스킬').slice(0, 32),
-                                shape: SKILL_SHAPE_SET.has(m.skill.shape) ? m.skill.shape : 'circle',
-                                r: Math.max(10, Math.min(500, +m.skill.r || 90)), len: Math.max(10, Math.min(600, +m.skill.len || 220)),
-                                width: Math.max(10, Math.min(300, +m.skill.width || 56)), inner: Math.max(0, Math.min(300, +m.skill.inner || 0)),
-                                mult: Math.max(0.1, Math.min(5, +m.skill.mult || 1.5)), cast: Math.max(20, Math.min(140, Math.floor(+m.skill.cast) || 50)),
-                                color: /^#[0-9a-fA-F]{6}$/.test(m.skill.color || '') ? m.skill.color : null,
-                                fx: String(m.skill.fx || '').slice(0, 24) || null } : null }, id);
-                        out = { ok: true };
-                    } else if (m.action === 'sync') {
-                        // 호스트만 몬스터 위치를 동기화한다
-                        if (world.hostId === id && Array.isArray(m.monsters)) {
-                            const rows = [];
-                            for (const r of m.monsters.slice(0, 130)) {
-                                if (!Array.isArray(r)) continue;
-                                const mon = world.monsters.get(Math.floor(+r[0]));
-                                if (!mon) continue;
-                                mon.x = Math.max(-1000, Math.min(12000, +r[1] || mon.x));
-                                mon.y = Math.max(-1000, Math.min(12000, +r[2] || mon.y));
-                                const hp = Math.max(0, Math.min(mon.maxHp, +r[3]));
-                                if (!mon.dead && hp < mon.hp) mon.hp = hp; // 호스트 도트 피해 등 반영, 체력 부활은 리스폰만
-                                rows.push([mon.id, Math.round(mon.x), Math.round(mon.y), mon.hp, r[4] ? 1 : 0, r[5] ? 1 : 0]);
-                            }
-                            if (rows.length) sendToStage(stage, 'monsterSync', { stage, monsters: rows }, id);
-                        }
-                        out = { ok: true, hostId: world.hostId };
-                    } else if (m.action === 'expClaim') { // SERVER_AUTHORITY_V1 경험치는 처치자만 1회 승인
-                        const mon = world.monsters.get(Math.floor(+m.monsterId));
-                        if (mon && mon.dead && mon.killerId === id && mon.expClaimedVer !== mon.deathVer) {
-                            mon.expClaimedVer = mon.deathVer;
-                            const cap = mon.exp > 0 ? Math.round(mon.exp * 8) /*EXP_RATE_V2 노비스 200%+보너스 여유*/ : Math.max(1, Math.round(+m.exp) || 0); // EXP_SEED_V1 경험치 미등록 몬스터(옛 시드)는 청구값 승인, 보너스 여유 3배
-                            out = { ok: true, grantedExp: Math.max(0, Math.min(cap, Math.round(+m.exp) || 0)) };
-                        } else out = { ok: false, reason: 'exp-not-approved' };
-                    } else if (m.action === 'loot') {
-                        // 처치한 사람만 그 죽음의 드랍을 등록할 수 있다 (파티여도 드랍은 하나)
-                        const mon = world.monsters.get(Math.floor(+m.monsterId));
-                        if (mon && mon.dead && mon.killerId === id && mon.deathVer === Math.floor(+m.deathVer)
-                            && playerDistTo(id, mon.x, mon.y) <= 900) { // SERVER_AUTHORITY_V1
-                            const partyId = playerParty.get(id) || null;
-                            const made = [];
-                            for (const raw of (Array.isArray(m.drops) ? m.drops.slice(0, 4) : [])) {
-                                const item = validateItemDb(sanitizeTradeItem(raw && raw.item)); // SERVER_AUTHORITY_V1 Item DB 검증
-                                if (!item) continue;
-                                const drop = { dropId: 'd' + (++dropSeq),
-                                    x: Math.max(-1000, Math.min(12000, +raw.x || 0)), y: Math.max(-1000, Math.min(12000, +raw.y || 0)),
-                                    category: String(raw.category || 'equipment').slice(0, 20),
-                                    rarity: String(raw.rarity || 'common').slice(0, 16),
-                                    rarityLabel: String(raw.rarityLabel || '일반').slice(0, 16),
-                                    color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color : '#cbd5e1',
-                                    beam: String(raw.beam || '').slice(0, 40), item,
-                                    ownerId: id, partyId, freeAt: Date.now() + 40000, expiresAt: Date.now() + 90000 };
-                                world.drops.set(drop.dropId, drop);
-                                made.push({ dropId: drop.dropId, x: drop.x, y: drop.y, category: drop.category,
-                                    rarity: drop.rarity, rarityLabel: drop.rarityLabel, color: drop.color, beam: drop.beam,
-                                    item: drop.item, ownerId: id, partyId, freeAt: drop.freeAt });
-                            }
-                            if (made.length) sendToStage(stage, 'lootSpawn', { stage, drops: made }, id);
-                            out = { ok: true, drops: made.map(d => ({ dropId: d.dropId, freeAt: d.freeAt })) };
-                        } else out = { ok: false, msg: 'not-killer' };
-                    } else if (m.action === 'pickup') {
-                        const drop = world.drops.get(String(m.dropId || ''));
-                        if (!drop) out = { ok: false, msg: 'gone' };
-                        else {
-                            const myParty = playerParty.get(id) || null;
-                            const allowed = (Date.now() >= drop.freeAt || drop.ownerId === id
-                                || (drop.partyId && myParty && drop.partyId === myParty))
-                                && playerDistTo(id, drop.x, drop.y) <= 320; // SERVER_AUTHORITY_V1 획득 거리
-                            if (!allowed) out = { ok: false, msg: 'locked', freeAt: drop.freeAt };
-                            else {
-                                world.drops.delete(drop.dropId);
-                                sendToStage(stage, 'lootTaken', { stage, dropId: drop.dropId, byId: id }, id);
-                                out = { ok: true };
-                            }
-                        }
-                    }
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(out));
+            res.end(JSON.stringify(handleWorld(m)));
         });
-    } else if (url === '/party-effect' && req.method === 'POST') {
+    } else if (url === '/party-effect' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 2048, (body) => {
-            try {
-                const m = JSON.parse(body || '{}');
-                const id = String(m.id || '').slice(0, 40);
-                const party = parties.get(playerParty.get(id));
-                if (party) {
-                    const msg = { id, name: String(m.name || '플레이어').slice(0, 16),
-                        skillName: String(m.skillName || '스킬').slice(0, 24),
-                        heal: Math.max(0, Math.min(1e7, +m.heal || 0)),
-                        mpRestore: Math.max(0, Math.min(1e5, +m.mpRestore || 0)),
-                        invincible: Math.max(0, Math.min(600, +m.invincible || 0)),
-                        buff: (m.buff === 'priestBell' || m.buff === 'dawnSongHot') ? m.buff : '', /*PRIEST_PARTY_HEAL_V1*/
-                        hotPer: Math.max(0, Math.min(1e6, +m.hotPer || 0)),
-                        color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#4ade80' };
-                    if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0 || msg.buff)
-                        for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyEffect', msg);
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
+            handlePartyEffect(m);
             res.writeHead(204); res.end();
         });
-    } else if (url === '/chat' && req.method === 'POST') {
+    } else if (url === '/chat' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 2048, (body) => {
-            try {
-                const m = JSON.parse(body);
-                const text = String(m.text || '').trim().slice(0, 80);
-                const chatId = String(m.id || '').slice(0, 40);
-                const nowMs = Date.now();
-                if (text && nowMs - (chatLastAt.get(chatId) || 0) >= 400) {
-                    chatLastAt.set(chatId, nowMs);
-                    const msg = { id: chatId, name: String(m.name || '플레이어').slice(0, 16), text };
-                    sendToClients(`event: chat\ndata: ${JSON.stringify(msg)}\n\n`);
-                }
-            } catch (e) {}
+            let m = null; try { m = JSON.parse(body); } catch (e) {}
+            handleChat(m);
             res.writeHead(204); res.end();
         });
     } else if (url === '/account' && req.method === 'POST') {
@@ -791,19 +1014,49 @@ const server = http.createServer((req, res) => {
                 const id = String(m.id || '').trim().slice(0, 32);
                 const pw = String(m.pw || '').slice(0, 64);
                 if (id && pw) {
-                    let acc = accounts.get(id) || await dbGet('account:' + id);
+                    let acc = accounts.get(id);
+                    if (!acc) acc = await dbGet('account:' + id);
+                    const hasChar = (d) => Array.isArray(d) && d.some(x => x && x.save); // ACCOUNT_RECOVER_V1
+                    const bakGet = async () => { if (accountBackups.has(id)) return accountBackups.get(id); const b = await dbGet('account:' + id + ':bak'); if (b) accountBackups.set(id, b); return b; };
+                    const bakSet = async (d) => { accountBackups.set(id, d); return dbSet('account:' + id + ':bak', d); };
+                    if (acc === undefined) out = { ok: false, msg: '서버 저장소에 연결하지 못했어요. 잠시 뒤 다시 시도해요.' };
+                    else {
                     const validData = Array.isArray(m.data) && m.data.length <= 3 ? m.data : null;
                     const cacheAcc = () => { // SERVER_OPT_V1 DB가 있을 때만 오래된 캐시를 비워 메모리 상한 유지
                         accounts.delete(id); accounts.set(id, acc);
                         if (DB_URL && DB_TOKEN) while (accounts.size > 500) accounts.delete(accounts.keys().next().value);
                     };
                     if (m.action === 'login') {
-                        if (!acc) { acc = { pwHash: await hashPw(pw), data: validData }; cacheAcc(); await dbSet('account:' + id, acc); out = { ok: true, data: null }; }
+                        if (!acc && m.create === false) out = { ok: false, notFound: true, msg: '없는 아이디예요. 아이디가 맞는지 확인해요. 처음이면 계정 만들기를 눌러요.' }; // ACCOUNT_RECOVER_V1
+                        else if (!acc) { acc = { pwHash: await hashPw(pw), data: validData }; cacheAcc(); const saved = await dbSet('account:' + id, acc); out = { ok: true, data: null, created: true, saveFailed: !saved }; }
                         else if (!(await checkPw(acc, pw))) out = { ok: false, msg: '비밀번호가 달라요.' };
-                        else { if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; await dbSet('account:' + id, acc); } cacheAcc(); out = { ok: true, data: acc.data }; }
+                        else if (m.create === true) out = { ok: false, exists: true, msg: '이미 있는 아이디예요. 로그인으로 들어가요.' };
+                        else { // ACCOUNT_LINK_V1 서버 계정이 비어 있으면 기기·브라우저 캐릭터를 받아들인다(링크 캐릭터 복구)
+                            let adopted = false, saveFailed = false, backupName = null;
+                            if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; }
+                            if (!hasChar(acc.data) && hasChar(validData)) { acc.data = validData; adopted = true; }
+                            saveFailed = !(await dbSet('account:' + id, acc));
+                            if (!hasChar(acc.data)) { const bak = await bakGet(); const first = Array.isArray(bak) && bak.find(x => x && x.save); if (first) backupName = first.name || '캐릭터'; }
+                            cacheAcc(); out = { ok: true, data: acc.data, adopted, saveFailed, backupName }; }
                     } else if (m.action === 'save') {
-                        if (acc && (await checkPw(acc, pw)) && validData) { acc.data = validData; if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; } cacheAcc(); await dbSet('account:' + id, acc); out = { ok: true }; }
+                        if (acc && (await checkPw(acc, pw)) && validData && hasChar(acc.data) && !hasChar(validData) && m.allowEmpty !== true)
+                            out = { ok: false, msg: '빈 캐릭터로는 서버 캐릭터를 지울 수 없어요.' }; // ACCOUNT_RECOVER_V1 빈 슬롯 덮어쓰기 방지
+                        else if (acc && (await checkPw(acc, pw)) && validData) { // ACCOUNT_LINK_V1 다른 캐릭터로 덮거나 비우기 전에는 백업을 남긴다
+                            const names = (d) => (Array.isArray(d) ? d.filter(x => x && x.save).map(x => x.name).join('|') : '');
+                            if (hasChar(acc.data) && names(acc.data) !== names(validData)) await bakSet(acc.data);
+                            acc.data = validData; if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; } cacheAcc();
+                            const saved = await dbSet('account:' + id, acc); out = saved ? { ok: true } : { ok: false, saveFailed: true, msg: '서버 저장에 실패했어요.' }; }
                         else out = { ok: false, msg: '계정을 확인하지 못했어요.' };
+                    } else if (m.action === 'restore') { // ACCOUNT_LINK_V1 백업 캐릭터 복구(현재 캐릭터와 맞바꾼다)
+                        if (acc && (await checkPw(acc, pw))) {
+                            const bak = await bakGet();
+                            if (hasChar(bak)) { const cur = acc.data; acc.data = bak; cacheAcc();
+                                const saved = await dbSet('account:' + id, acc);
+                                if (hasChar(cur)) await bakSet(cur);
+                                out = { ok: true, data: acc.data, saveFailed: !saved }; }
+                            else out = { ok: false, msg: '복구할 백업 캐릭터가 없어요.' };
+                        } else out = { ok: false, msg: '계정을 확인하지 못했어요.' };
+                    }
                     }
                 }
             } catch (e) {}
@@ -848,7 +1101,7 @@ const server = http.createServer((req, res) => {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify(out));
         });
-    } else if (url === '/events') {
+    } else if (url === '/events') { // WEBSOCKET_V1 옛 클라이언트·폴백용 SSE 유지
         res.writeHead(200, {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',
@@ -856,14 +1109,13 @@ const server = http.createServer((req, res) => {
         });
         if (res.socket) res.socket.setNoDelay(true); // SERVER_OPT_V1 작은 프레임 지연 방지
         res.write('retry: 2000\n\n');
-        clients.add(res);
         const evId = new URLSearchParams(req.url.split('?')[1] || '').get('id');
-        if (evId) { if (!clientsById.has(evId)) clientsById.set(evId, new Set()); clientsById.get(evId).add(res);
-            const party = parties.get(playerParty.get(evId)); if (party) sendToPlayer(evId, 'party', partyStateOf(party)); }
-        const cleanup = () => { clients.delete(res); if (evId && clientsById.has(evId)) { clientsById.get(evId).delete(res); if (!clientsById.get(evId).size) clientsById.delete(evId); } };
+        const conn = { kind: 'sse', id: evId ? String(evId).slice(0, 40) : null, raw: res };
+        registerConn(conn);
+        const cleanup = () => unregisterConn(conn);
         req.on('close', cleanup);
         res.on('error', cleanup);
-    } else if ((req.method === 'GET' || req.method === 'HEAD') && (/^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3)$/.test(url) || url.startsWith('/assets/')) && url !== '/server.js') {
+    } else if ((req.method === 'GET' || req.method === 'HEAD') && (/^\/[A-Za-z0-9_.-]+\.(js|webp|png|jpg|mp3|webmanifest|ico)$/ /*PWA_V1*/.test(url) || url.startsWith('/assets/')) && url !== '/server.js') {
         // 그림·음악 팩 파일(pack1.js 등)과 assets/effects 이펙트 팩 정적 서빙
         let rel = path.basename(url);
         if (url.startsWith('/assets/')) {
@@ -879,7 +1131,7 @@ const server = http.createServer((req, res) => {
             // SERVER_OPT_V1 ?v= 버전 꼬리표가 붙은 팩은 내용이 바뀌면 주소가 바뀌므로 장기 캐시, 없으면 기존 재검증
             const cacheCtl = /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'no-cache';
             if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cacheCtl }); return res.end(); }
-            const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' }[path.extname(filePath)] || 'application/octet-stream';
+            const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.ico': 'image/x-icon' }[path.extname(filePath)] || 'application/octet-stream';
             res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': cacheCtl });
             if (req.method === 'HEAD') return res.end();
             fs.createReadStream(filePath).pipe(res);
@@ -889,4 +1141,27 @@ const server = http.createServer((req, res) => {
     }
 });
 server.keepAliveTimeout = 65000; // SERVER_OPT_V1 잦은 POST 연결 재사용
+
+// ===== WEBSOCKET_V1 WebSocket 업그레이드 (/ws?id=플레이어id) =====
+server.on('upgrade', (req, socket, head) => {
+    const url = req.url.split('?')[0];
+    const key = req.headers['sec-websocket-key'];
+    if (url !== '/ws' || !key) { socket.destroy(); return; }
+    const accept = crypto.createHash('sha1')
+        .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\n'
+        + 'Upgrade: websocket\r\nConnection: Upgrade\r\n'
+        + 'Sec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+    socket.setNoDelay(true);
+    const rawId = new URLSearchParams(req.url.split('?')[1] || '').get('id');
+    const conn = { kind: 'ws', id: rawId ? String(rawId).slice(0, 40) : null,
+                   raw: socket, buf: Buffer.alloc(0), frags: [], alive: true };
+    registerConn(conn); monitor.wsConnects++;
+    socket.on('data', chunk => wsHandleData(conn, chunk));
+    const cleanup = () => unregisterConn(conn);
+    socket.on('close', cleanup);
+    socket.on('error', cleanup);
+    socket.on('end', cleanup);
+    if (head && head.length) wsHandleData(conn, head);
+});
 server.listen(PORT, () => console.log(`더월드 멀티 서버 실행 중: http://localhost:${PORT}`));
