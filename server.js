@@ -18,30 +18,46 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 async function dbCmd(cmd) {
     if (!DB_URL || !DB_TOKEN) return null;
     try {
-        const r = await fetch(DB_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + DB_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+        const r = await fetch(DB_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + DB_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(5000) }); // SERVER_OPT_V1 DB 지연이 로그인을 무기한 막지 않게
         const j = await r.json();
         return j.result;
     } catch (e) { return null; }
 }
 async function dbGet(key) { const v = await dbCmd(['GET', key]); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 async function dbSet(key, val) { await dbCmd(['SET', key, JSON.stringify(val)]); }
-function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); const hash = crypto.scryptSync(pw, salt, 64).toString('hex'); return salt + ':' + hash; }
-function checkPw(acc, pw) {
+// SERVER_OPT_V1 scrypt 동기 실행은 로그인 한 번에 이벤트 루프를 수십 ms 멈춰 전원의 게임 트래픽을 막는다 -> 비동기
+const scryptAsync = require('util').promisify(crypto.scrypt);
+async function hashPw(pw) { const salt = crypto.randomBytes(16).toString('hex'); const hash = (await scryptAsync(pw, salt, 64)).toString('hex'); return salt + ':' + hash; }
+async function checkPw(acc, pw) {
     if (!acc) return false;
-    if (acc.pwHash) { const [salt, hash] = String(acc.pwHash).split(':'); if (!salt || !hash) return false; const calc = crypto.scryptSync(pw, salt, 64); const orig = Buffer.from(hash, 'hex'); return orig.length === calc.length && crypto.timingSafeEqual(orig, calc); }
+    if (acc.pwHash) { const [salt, hash] = String(acc.pwHash).split(':'); if (!salt || !hash) return false; const calc = await scryptAsync(pw, salt, 64); const orig = Buffer.from(hash, 'hex'); return orig.length === calc.length && crypto.timingSafeEqual(orig, calc); }
     return acc.pw === pw; // 구버전 평문 계정 (로그인 성공 시 해시로 교체)
 }
 function readBody(req, res, limit, cb) {
-    let body = '', tooBig = false;
-    req.on('data', c => { body += c; if (body.length > limit) tooBig = true; });
+    // SERVER_OPT_V1 문자열 이어붙이기(청크마다 복사) 대신 버퍼 모으기, 상한 넘으면 저장 중단(메모리 보호)
+    const chunks = []; let size = 0, tooBig = false;
+    req.on('data', c => { size += c.length; if (size > limit) { tooBig = true; chunks.length = 0; } else if (!tooBig) chunks.push(c); });
     req.on('end', () => {
         if (tooBig) { res.writeHead(413, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false, msg: '요청이 너무 커요.' })); }
-        cb(body);
+        cb(Buffer.concat(chunks).toString('utf8'));
     });
     req.on('error', () => { try { res.writeHead(400); res.end(); } catch (e) {} });
 }
-function sendToClients(data) {
-    for (const res of [...clients]) { try { res.write(data); } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} } }
+// SERVER_OPT_V1 droppable 프레임(플레이어 목록·몬스터 동기화)은 느린 클라이언트에서 건너뛰어
+// 다음 프레임이 최신 상태를 대신한다. 채팅·파티·교환 같은 필수 프레임은 버리지 않되,
+// 버퍼가 4MB 넘게 쌓인 연결은 끊어(EventSource가 자동 재연결) 서버 메모리를 지킨다.
+function writeFrame(res, frame, droppable) {
+    try {
+        if (res.writableLength > (droppable ? 262144 : 4194304)) {
+            if (droppable) return;
+            clients.delete(res); try { res.destroy(); } catch (e) {}
+            return;
+        }
+        res.write(frame);
+    } catch (e) { clients.delete(res); try { res.end(); } catch (err) {} }
+}
+function sendToClients(data, droppable) {
+    for (const res of clients) writeFrame(res, data, droppable);
 }
 // 농장: 공유 맵 1개, 텃밭 20개 선착순 대여
 const FARM_CROP_GROW = { carrot:10, tomato:20, corn:30, pumpkin:50, strawberry:80, watermelon:120, wheat:10, potato:20, cabbage:40, garlic:60, grape:100, peach:150 }; // CROP_TIME_X10_V1 // LEARN15_V1 작물 12종
@@ -52,8 +68,14 @@ let farmReady = (async () => {
     const savedNames = await dbGet('names:taken');
     if (savedNames && typeof savedNames === 'object') for (const [k, v] of Object.entries(savedNames)) takenNames.set(k, v);
 })();
-function persistFarm() { dbSet('farm:plots', farmPlots); }
-function persistNames() { dbSet('names:taken', Object.fromEntries(takenNames)); }
+// SERVER_OPT_V1 연속 변경 시 DB 쓰기를 1.5초로 합친다 (메모리 상태가 기준이라 선착순 판정은 그대로)
+const _persistTimers = {};
+function persistSoon(key, make) {
+    if (_persistTimers[key]) return;
+    _persistTimers[key] = setTimeout(() => { delete _persistTimers[key]; dbSet(key, make()); }, 1500);
+}
+function persistFarm() { persistSoon('farm:plots', () => farmPlots); }
+function persistNames() { persistSoon('names:taken', () => Object.fromEntries(takenNames)); }
 function farmClean() { const now = Date.now(); for (let i = 0; i < farmPlots.length; i++) if (farmPlots[i] && farmPlots[i].rentUntil < now) farmPlots[i] = null; }
 function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random() * 100; for (let i = 0; i < 7; i++) { r -= w[i]; if (r <= 0) return i; } return 0; }
 
@@ -64,10 +86,14 @@ const playerParty = new Map();   // playerId -> partyId
 const partyInvites = new Map();  // targetId -> {fromId, fromName, partyId, expires}
 const clientsById = new Map();   // playerId -> Set(res)
 let partySeq = 0;
-function sendToPlayer(id, event, obj) {
+function sendFrameToPlayer(id, frame, droppable) {
     const set = clientsById.get(id); if (!set) return;
-    for (const res of [...set]) { try { res.write(`event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`); } catch (e) { set.delete(res); } }
+    for (const res of set) writeFrame(res, frame, droppable);
 }
+function sendToPlayer(id, event, obj) {
+    sendFrameToPlayer(id, `event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`);
+}
+function markListDirty(id) { const p = players.get(id); if (p) p._dirty = true; listDirty = true; } // SERVER_OPT_V1
 function partyStateOf(party) {
     if (!party) return { partyId: null, leader: null, members: [] };
     return { partyId: party.id, leader: party.leader, members: [...party.members].map(id => {
@@ -78,11 +104,13 @@ function partyStateOf(party) {
     }) };
 }
 function broadcastParty(party) {
-    const state = partyStateOf(party);
-    for (const id of party.members) sendToPlayer(id, 'party', state);
+    const frame = `event: party\ndata: ${JSON.stringify(partyStateOf(party))}\n\n`; // SERVER_OPT_V1 멤버마다 다시 직렬화하지 않는다
+    if (party._lastFrame === frame) return; // SERVER_OPT_V1 바뀐 게 없으면 방송 생략
+    party._lastFrame = frame;
+    for (const id of party.members) sendFrameToPlayer(id, frame);
 }
 function dissolveParty(party, msg) {
-    for (const id of party.members) {
+    for (const id of party.members) { markListDirty(id);
         playerParty.delete(id);
         sendToPlayer(id, 'party', { partyId: null, leader: null, members: [] });
         if (msg) sendToPlayer(id, 'partyMsg', { text: msg });
@@ -92,7 +120,7 @@ function dissolveParty(party, msg) {
 function removeFromParty(playerId, msg) {
     const party = parties.get(playerParty.get(playerId));
     if (!party) return;
-    party.members.delete(playerId); playerParty.delete(playerId);
+    party.members.delete(playerId); playerParty.delete(playerId); markListDirty(playerId);
     sendToPlayer(playerId, 'party', { partyId: null, leader: null, members: [] });
     if (party.members.size < 2) { dissolveParty(party, '파티원이 나가서 파티가 해산됐어요'); return; }
     if (party.leader === playerId) party.leader = [...party.members][0];
@@ -111,20 +139,20 @@ const tradeByPlayer = new Map(); // playerId -> tradeId
 const tradeInvites = new Map();  // targetId -> {fromId,fromName,expires}
 let tradeSeq = 0;
 function tradeNum(v, cap) { const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(cap, Math.round(n))) : 0; }
+const TRADE_TYPES = new Set(['equip', 'potion', 'material', 'crop', 'ticket', 'consumable']); // SERVER_OPT_V1 호출마다 배열 생성 방지
+const TRADE_RARITIES = new Set(['worn', 'common', 'uncommon', 'rare', 'unique', 'epic', 'legend', 'legendary', 'ancient', 'myth', 'mythic']);
+const TRADE_SLOTS = new Set(['weapon', 'helm', 'armor', 'gloves', 'boots', 'necklace', 'ring', 'bracelet']);
 function sanitizeTradeItem(it) {
     if (!it || typeof it !== 'object') return null;
-    const types = ['equip', 'potion', 'material', 'crop', 'ticket', 'consumable'];
-    const rarities = ['worn', 'common', 'uncommon', 'rare', 'unique', 'epic', 'legend', 'legendary', 'ancient', 'myth', 'mythic'];
-    const slots = ['weapon', 'helm', 'armor', 'gloves', 'boots', 'necklace', 'ring', 'bracelet'];
-    if (!types.includes(it.type) || !it.name) return null;
+    if (!TRADE_TYPES.has(it.type) || !it.name) return null;
     const out = {
         id: String(it.id || 'item').slice(0, 48), name: String(it.name).slice(0, 48),
         type: it.type, category: String(it.category || '').slice(0, 20),
-        rarity: rarities.includes(it.rarity) ? it.rarity : 'common',
+        rarity: TRADE_RARITIES.has(it.rarity) ? it.rarity : 'common',
         count: Math.max(1, tradeNum(it.count || 1, 999999)),
         price: tradeNum(it.price, 1e12), stage: Math.max(1, Math.min(30, tradeNum(it.stage || 1, 30)))
     };
-    if (slots.includes(it.slot)) out.slot = it.slot;
+    if (TRADE_SLOTS.has(it.slot)) out.slot = it.slot;
     for (const k of ['atk', 'def', 'hp', 'mp', 'healHp', 'healMp']) if (it[k]) out[k] = tradeNum(it[k], 1e15);
     if (it.trait) out.trait = String(it.trait).slice(0, 32);
     if (it.setId) out.setId = String(it.setId).slice(0, 24);
@@ -212,7 +240,7 @@ function validateHit(id, stage, mon, m, dmg) {
         a.hitSeqs.add(seq);
         if (a.hitSeqs.size > 400) a.hitSeqs = new Set([...a.hitSeqs].slice(-200));
     }
-    a.hitTimes = a.hitTimes.filter(t => now - t < 1000);
+    { let w = 0; for (let i = 0; i < a.hitTimes.length; i++) if (now - a.hitTimes[i] < 1000) a.hitTimes[w++] = a.hitTimes[i]; a.hitTimes.length = w; } // SERVER_OPT_V1
     if (a.hitTimes.length >= 60) return 'rate-limit';
     a.hitTimes.push(now);
     const cap = mon.boss ? mon.maxHp * 0.08 : mon.named || mon.elite ? mon.maxHp * 0.16 : mon.maxHp;
@@ -243,19 +271,31 @@ function playerDistTo(id, x, y) {
 // 이동 AI는 스테이지 호스트(가장 먼저 들어온 사람) 한 명이 돌리고 위치를 동기화한다.
 const worlds = new Map(); // stage -> {monsters:Map, drops:Map, hostId, lastPlayerAt}
 let dropSeq = 0;
+// SERVER_OPT_V1 스테이지별 접속자 인덱스: 타격/동기화/틱마다 전체 플레이어를 거르지 않는다
+const stageMembers = new Map(); // stage -> Set(playerId) (world 지역만)
+function stageIndexAdd(stage, id) { let set = stageMembers.get(stage); if (!set) { set = new Set(); stageMembers.set(stage, set); } set.add(id); }
+function stageIndexRemove(stage, id) { const set = stageMembers.get(stage); if (set) { set.delete(id); if (!set.size) stageMembers.delete(stage); } }
 function stagePlayers(stage) {
-    return [...players.values()].filter(p => p.state.stage === stage && (p.state.area || 'world') === 'world');
+    const set = stageMembers.get(stage); if (!set) return [];
+    const out = [];
+    for (const id of set) { const p = players.get(id); if (p) out.push(p); }
+    return out;
 }
+const DROPPABLE_EVENTS = new Set(['monsterSync']); // SERVER_OPT_V1 밀리면 건너뛰어도 다음 동기화가 덮는다
 function sendToStage(stage, event, obj, exceptId) {
-    for (const p of stagePlayers(stage)) {
-        if (exceptId && p.state.id === exceptId) continue;
-        sendToPlayer(p.state.id, event, obj);
+    const set = stageMembers.get(stage); if (!set || !set.size) return;
+    const frame = `event: ${event}\ndata: ${JSON.stringify(obj)}\n\n`; // SERVER_OPT_V1 수신자마다 다시 직렬화하지 않는다
+    const droppable = DROPPABLE_EVENTS.has(event);
+    for (const id of set) {
+        if (exceptId && id === exceptId) continue;
+        sendFrameToPlayer(id, frame, droppable);
     }
 }
 function ensureWorldHost(stage, world, preferId) {
-    const here = stagePlayers(stage).map(p => p.state.id);
-    if (world.hostId && here.includes(world.hostId)) return world.hostId;
-    const next = (preferId && here.includes(preferId)) ? preferId : (here[0] || preferId || null);
+    const set = stageMembers.get(stage);
+    const here = set ? [...set] : [];
+    if (world.hostId && set && set.has(world.hostId)) return world.hostId;
+    const next = (preferId && set && set.has(preferId)) ? preferId : (here[0] || preferId || null);
     if (next !== world.hostId) {
         world.hostId = next;
         if (next) sendToStage(stage, 'worldHost', { stage, hostId: next });
@@ -288,12 +328,12 @@ function sanitizeMonsterSeed(m) {
 }
 function worldTick() {
     const now = Date.now();
-    for (const [stage, world] of [...worlds]) {
+    for (const [stage, world] of worlds) { // SERVER_OPT_V1 삭제는 순회 중 Map 삭제가 안전하다
         const here = stagePlayers(stage);
         if (here.length) world.lastPlayerAt = now;
         else if (now - (world.lastPlayerAt || 0) > 60000) { worlds.delete(stage); continue; }
         if (here.length) ensureWorldHost(stage, world);
-        for (const m of [...world.monsters.values()]) {
+        for (const m of world.monsters.values()) {
             // BOSS_REGEN_V1 보스방에 아무도 없으면 1초마다 최대체력 1% 회복
             if (m.boss && !m.dead && m.hp > 0 && m.hp < m.maxHp && now - (m._regenAt || 0) >= 1000) {
                 const anyoneIn = here.some(pl => Math.hypot(pl.state.x - m.sx, pl.state.y - m.sy) < 375);
@@ -305,7 +345,7 @@ function worldTick() {
                 sendToStage(stage, 'monsterRespawn', { stage, monsterId: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, maxHp: m.maxHp });
             }
         }
-        for (const [did, d] of [...world.drops]) if (now > d.expiresAt) {
+        for (const [did, d] of world.drops) if (now > d.expiresAt) {
             world.drops.delete(did);
             sendToStage(stage, 'lootTaken', { stage, dropId: did, byId: null });
         }
@@ -313,28 +353,61 @@ function worldTick() {
 }
 
 let broadcastTick = 0;
+let listDirty = true;       // SERVER_OPT_V1 플레이어 목록이 바뀐 적 있는가
+let lastListAt = 0;         // SERVER_OPT_V1 마지막 목록 방송 시각
+function playerFragment(p) {
+    // SERVER_OPT_V1 클라이언트가 목록에서 실제로 쓰는 필드만 보낸다
+    // (dir/running/attacking/mp/maxMp는 원격 표시·파티/교환 목록 어디에서도 안 쓴다. 파티 HUD의 mp는 party 이벤트로 간다)
+    const st = p.state;
+    return JSON.stringify({ id: st.id, name: st.name, job: st.job, level: st.level, stage: st.stage,
+        area: st.area, x: st.x, y: st.y, dir16: st.dir16, moving: st.moving,
+        hp: st.hp, maxHp: st.maxHp, buffs: st.buffs, partyId: playerParty.get(st.id) || null });
+}
 function broadcast() {
     const now = Date.now();
-    for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); const _ts = tradeSessions.get(tradeByPlayer.get(id)); if (_ts) cancelTradeSession(_ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', id); } // TRADE_V1
+    for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if ((p.state.area || 'world') === 'world') stageIndexRemove(p.state.stage, id); authByPlayer.delete(id); listDirty = true; if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); const _ts = tradeSessions.get(tradeByPlayer.get(id)); if (_ts) cancelTradeSession(_ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', id); } // TRADE_V1
     for (const [tid, inv] of partyInvites) if (inv.expires < now) { partyInvites.delete(tid); const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
     for (const [tid, inv] of tradeInvites) if (inv.expires < now) tradeInvites.delete(tid); // TRADE_V1
-    for (const s of [...tradeSessions.values()]) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
+    for (const s of tradeSessions.values()) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
     worldTick(); // MULTI_MERGE_V1
-    const list = [...players.values()].map(p => ({ ...p.state, partyId: playerParty.get(p.state.id) || null }));
-    sendToClients(`data: ${JSON.stringify(list)}\n\n`);
+    // SERVER_OPT_V1 목록 방송은 전원에게 전원을 보내는 O(N^2) 송출이라:
+    //  - 아무도 안 움직였으면 생략(최소 1초에 한 번은 보냄)
+    //  - 접속자가 많으면 간격을 늘린다(클라이언트가 위치를 부드럽게 보간한다)
+    //    40명 이하 120ms(기존과 동일) / 그 이상 240ms
+    const n = players.size;
+    const interval = n <= 40 ? 120 : 240;
+    if (clients.size && (listDirty || now - lastListAt >= 1000) && now - lastListAt >= interval) {
+        const parts = [];
+        for (const p of players.values()) {
+            if (p._dirty || !p._frag) { p._frag = playerFragment(p); p._dirty = false; }
+            parts.push(p._frag);
+        }
+        sendToClients('data: [' + parts.join(',') + ']\n\n', true);
+        listDirty = false; lastListAt = now;
+    }
     if (++broadcastTick % 4 === 0) for (const party of parties.values()) broadcastParty(party);
+    if (broadcastTick % 250 === 0) for (const [cid, at] of chatLastAt) if (now - at > 60000) chatLastAt.delete(cid); // SERVER_OPT_V1 채팅 기록 정리
 }
 setInterval(broadcast, 120);
 setInterval(() => sendToClients(': ping\n\n'), 25000);
 const chatLastAt = new Map();
 
+const DIR_SET = new Set(['up', 'down', 'left', 'right']); // SERVER_OPT_V1 요청마다 배열 생성 방지
+const DIR16_SET = new Set(['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft']);
+const AREA_SET = new Set(['world', 'dungeon', 'farm']);
+const SKILL_SHAPE_SET = new Set(['circle','cone','line','ring','cross','target','multi']);
 const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/' || url === '/game.html' || url === '/index.html') {
-        fs.readFile(GAME_FILE, (err, buf) => {
+        // SERVER_OPT_V1 109MB 파일을 요청마다 통째로 메모리에 읽지 않고 스트리밍한다.
+        // Cache-Control: no-cache는 그대로라 매번 재검증하고, 파일이 바뀐 경우에만 새로 받는다(BOOT_GUARD_V1 유지).
+        fs.stat(GAME_FILE, (err, st) => {
             if (err) { res.writeHead(500); return res.end('game.html/index.html 없음'); }
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); // BOOT_GUARD_V1 옛 index 캐시 방지
-            res.end(buf);
+            const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
+            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: etag, 'Content-Length': st.size });
+            if (req.method === 'HEAD') return res.end();
+            fs.createReadStream(GAME_FILE).pipe(res);
         });
     } else if (url === '/state' && req.method === 'POST') {
         readBody(req, res, 4096, (body) => {
@@ -342,29 +415,40 @@ const server = http.createServer((req, res) => {
                 const s = JSON.parse(body);
                 let authOut = { ok: true };
                 if (s && typeof s.id === 'string') {
+                    const _id = s.id.slice(0, 40);
                     const _stage = Math.max(1, Math.min(30, +s.stage || 1));
-                    const _area = ['world', 'dungeon', 'farm'].includes(s.area) ? s.area : 'world';
-                    const _v = validatePosition(s.id.slice(0, 40), _stage, _area, +s.x || 0, +s.y || 0); // SERVER_AUTHORITY_V1
-                    s.x = _v.x; s.y = _v.y;
+                    const _area = AREA_SET.has(s.area) ? s.area : 'world';
+                    const _v = validatePosition(_id, _stage, _area, +s.x || 0, +s.y || 0); // SERVER_AUTHORITY_V1
                     authOut = { ok: true, x: _v.x, y: _v.y, corrected: _v.corrected };
-                    players.set(s.id, {
-                        lastSeen: Date.now(),
-                        state: {
-                            id: s.id.slice(0, 40),
-                            name: String(s.name || '플레이어').slice(0, 16),
-                            job: String(s.job || '노비스').slice(0, 12),
-                            level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
-                            stage: Math.max(1, Math.min(30, +s.stage || 1)),
-                            area: ['world', 'dungeon', 'farm'].includes(s.area) ? s.area : 'world',
-                            x: Math.max(-1000, Math.min(11000, +s.x || 0)), y: Math.max(-1000, Math.min(11000, +s.y || 0)),
-                            dir: ['up', 'down', 'left', 'right'].includes(s.dir) ? s.dir : 'down',
-                            dir16: ['down','down-right-soft','down-right','right-down','right','right-up','up-right','up-right-soft','up','up-left-soft','up-left','left-up','left','left-down','down-left','down-left-soft'].includes(s.dir16) ? s.dir16 : (['up','down','left','right'].includes(s.dir) ? s.dir : 'down'),
-                            moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
-                            hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
-                            mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
-                            buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
-                        }
-                    });
+                    // SERVER_OPT_V1 플레이어 객체를 재사용하고, 목록에 보이는 값이 바뀔 때만 방송 대상으로 표시
+                    let pl = players.get(_id);
+                    if (!pl) { pl = { lastSeen: 0, state: { id: _id }, _frag: null, _dirty: true }; players.set(_id, pl); listDirty = true; }
+                    const st = pl.state;
+                    const nv = {
+                        name: String(s.name || '플레이어').slice(0, 16),
+                        job: String(s.job || '노비스').slice(0, 12),
+                        level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
+                        stage: _stage, area: _area,
+                        x: Math.max(-1000, Math.min(11000, _v.x)), y: Math.max(-1000, Math.min(11000, _v.y)),
+                        dir: DIR_SET.has(s.dir) ? s.dir : 'down',
+                        dir16: DIR16_SET.has(s.dir16) ? s.dir16 : (DIR_SET.has(s.dir) ? s.dir : 'down'),
+                        moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
+                        hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
+                        mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
+                        buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
+                    };
+                    const buffKey = nv.buffs.join(',');
+                    if (st.name !== nv.name || st.job !== nv.job || st.level !== nv.level || st.stage !== nv.stage ||
+                        st.area !== nv.area || st.x !== nv.x || st.y !== nv.y || st.dir16 !== nv.dir16 ||
+                        st.moving !== nv.moving || st.hp !== nv.hp || st.maxHp !== nv.maxHp || st._buffKey !== buffKey) {
+                        pl._dirty = true; listDirty = true;
+                    }
+                    if (st.stage !== nv.stage || st.area !== nv.area) { // SERVER_OPT_V1 스테이지 인덱스 이동
+                        if (st.stage != null && (st.area || 'world') === 'world') stageIndexRemove(st.stage, _id);
+                        if (nv.area === 'world') stageIndexAdd(nv.stage, _id);
+                    }
+                    Object.assign(st, nv); st._buffKey = buffKey;
+                    pl.lastSeen = Date.now();
                 }
             } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -401,7 +485,7 @@ const server = http.createServer((req, res) => {
                         let party = parties.get(playerParty.get(id));
                         if (party && party.members.size >= 4) out = { ok: false, msg: '파티는 최대 4명까지예요' };
                         else {
-                            if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); }
+                            if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); markListDirty(id); }
                             partyInvites.set(targetId, { fromId: id, fromName: name, partyId: party.id, expires: Date.now() + 30000 });
                             sendToPlayer(targetId, 'partyInvite', { fromId: id, fromName: name });
                             broadcastParty(party);
@@ -416,7 +500,7 @@ const server = http.createServer((req, res) => {
                     else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
                     else {
                         partyInvites.delete(id);
-                        party.members.add(id); playerParty.set(id, party.id);
+                        party.members.add(id); playerParty.set(id, party.id); markListDirty(id);
                         broadcastParty(party);
                         for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyMsg', { text: name + '님이 파티에 들어왔어요' });
                         out = { ok: true, msg: '파티에 들어갔어요' };
@@ -585,7 +669,7 @@ const server = http.createServer((req, res) => {
                             monsterId: Math.floor(+m.monsterId) || 0,
                             skill: (m.skill && typeof m.skill === 'object') ? {
                                 name: String(m.skill.name || '스킬').slice(0, 32),
-                                shape: ['circle','cone','line','ring','cross','target','multi'].includes(m.skill.shape) ? m.skill.shape : 'circle',
+                                shape: SKILL_SHAPE_SET.has(m.skill.shape) ? m.skill.shape : 'circle',
                                 r: Math.max(10, Math.min(500, +m.skill.r || 90)), len: Math.max(10, Math.min(600, +m.skill.len || 220)),
                                 width: Math.max(10, Math.min(300, +m.skill.width || 56)), inner: Math.max(0, Math.min(300, +m.skill.inner || 0)),
                                 mult: Math.max(0.1, Math.min(5, +m.skill.mult || 1.5)), cast: Math.max(20, Math.min(140, Math.floor(+m.skill.cast) || 50)),
@@ -613,7 +697,7 @@ const server = http.createServer((req, res) => {
                         const mon = world.monsters.get(Math.floor(+m.monsterId));
                         if (mon && mon.dead && mon.killerId === id && mon.expClaimedVer !== mon.deathVer) {
                             mon.expClaimedVer = mon.deathVer;
-                            const cap = mon.exp > 0 ? Math.round(mon.exp * 3) : Math.max(1, Math.round(+m.exp) || 0); // EXP_SEED_V1 경험치 미등록 몬스터(옛 시드)는 청구값 승인, 보너스 여유 3배
+                            const cap = mon.exp > 0 ? Math.round(mon.exp * 8) /*EXP_RATE_V2 노비스 200%+보너스 여유*/ : Math.max(1, Math.round(+m.exp) || 0); // EXP_SEED_V1 경험치 미등록 몬스터(옛 시드)는 청구값 승인, 보너스 여유 3배
                             out = { ok: true, grantedExp: Math.max(0, Math.min(cap, Math.round(+m.exp) || 0)) };
                         } else out = { ok: false, reason: 'exp-not-approved' };
                     } else if (m.action === 'loot') {
@@ -709,12 +793,16 @@ const server = http.createServer((req, res) => {
                 if (id && pw) {
                     let acc = accounts.get(id) || await dbGet('account:' + id);
                     const validData = Array.isArray(m.data) && m.data.length <= 3 ? m.data : null;
+                    const cacheAcc = () => { // SERVER_OPT_V1 DB가 있을 때만 오래된 캐시를 비워 메모리 상한 유지
+                        accounts.delete(id); accounts.set(id, acc);
+                        if (DB_URL && DB_TOKEN) while (accounts.size > 500) accounts.delete(accounts.keys().next().value);
+                    };
                     if (m.action === 'login') {
-                        if (!acc) { acc = { pwHash: hashPw(pw), data: validData }; accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true, data: null }; }
-                        else if (!checkPw(acc, pw)) out = { ok: false, msg: '비밀번호가 달라요.' };
-                        else { if (!acc.pwHash) { acc.pwHash = hashPw(pw); delete acc.pw; accounts.set(id, acc); await dbSet('account:' + id, acc); } out = { ok: true, data: acc.data }; }
+                        if (!acc) { acc = { pwHash: await hashPw(pw), data: validData }; cacheAcc(); await dbSet('account:' + id, acc); out = { ok: true, data: null }; }
+                        else if (!(await checkPw(acc, pw))) out = { ok: false, msg: '비밀번호가 달라요.' };
+                        else { if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; await dbSet('account:' + id, acc); } cacheAcc(); out = { ok: true, data: acc.data }; }
                     } else if (m.action === 'save') {
-                        if (acc && checkPw(acc, pw) && validData) { acc.data = validData; if (!acc.pwHash) { acc.pwHash = hashPw(pw); delete acc.pw; } accounts.set(id, acc); await dbSet('account:' + id, acc); out = { ok: true }; }
+                        if (acc && (await checkPw(acc, pw)) && validData) { acc.data = validData; if (!acc.pwHash) { acc.pwHash = await hashPw(pw); delete acc.pw; } cacheAcc(); await dbSet('account:' + id, acc); out = { ok: true }; }
                         else out = { ok: false, msg: '계정을 확인하지 못했어요.' };
                     }
                 }
@@ -766,6 +854,7 @@ const server = http.createServer((req, res) => {
             'Cache-Control': 'no-cache',
             'Connection': 'keep-alive'
         });
+        if (res.socket) res.socket.setNoDelay(true); // SERVER_OPT_V1 작은 프레임 지연 방지
         res.write('retry: 2000\n\n');
         clients.add(res);
         const evId = new URLSearchParams(req.url.split('?')[1] || '').get('id');
@@ -787,9 +876,11 @@ const server = http.createServer((req, res) => {
         fs.stat(filePath, (err, st) => {
             if (err || !st.isFile()) { res.writeHead(404); return res.end(); }
             const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
-            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+            // SERVER_OPT_V1 ?v= 버전 꼬리표가 붙은 팩은 내용이 바뀌면 주소가 바뀌므로 장기 캐시, 없으면 기존 재검증
+            const cacheCtl = /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'no-cache';
+            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cacheCtl }); return res.end(); }
             const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8' }[path.extname(filePath)] || 'application/octet-stream';
-            res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': 'no-cache' });
+            res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': cacheCtl });
             if (req.method === 'HEAD') return res.end();
             fs.createReadStream(filePath).pipe(res);
         });
@@ -797,4 +888,5 @@ const server = http.createServer((req, res) => {
         res.writeHead(404); res.end();
     }
 });
+server.keepAliveTimeout = 65000; // SERVER_OPT_V1 잦은 POST 연결 재사용
 server.listen(PORT, () => console.log(`더월드 멀티 서버 실행 중: http://localhost:${PORT}`));
