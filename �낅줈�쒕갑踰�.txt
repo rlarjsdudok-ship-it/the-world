@@ -1,0 +1,32 @@
+더월드 깃허브 업로드 방법
+========================
+1. 이 zip을 풀어요.
+2. index.html, pack1.js ~ pack28.js, server.js,
+   manifest.webmanifest, sw.js, icon-192.png, icon-512.png,
+   icon-maskable-512.png, apple-touch-icon.png
+   이 35개 파일과 assets 폴더를 전부 깃허브 저장소에 업로드해요.
+   (35개 파일은 같은 곳에, assets는 폴더째로 올려요)
+   manifest·sw·아이콘이 없으면 홈 화면 앱 설치와 오프라인 캐시가 안 돼요.
+3. pack 파일이 하나라도 빠지면 게임 대신 안내 화면이 떠요. pack1.js~pack28.js를 index.html과 같은 위치에 같이 올려주세요.
+4. assets 폴더가 빠지면 명중 이펙트 팩 대신 내장 이펙트로 나와요.
+   이펙트는 assets/effects/atlas 직업별 아틀라스 36장으로 묶여 있어요.
+   예전 직업별 PNG 폴더는 더 이상 필요 없어서 저장소에서 지워도 돼요.
+5. 업로드하면 Render가 자동으로 다시 배포해요.
+   멀티 통신이 WebSocket으로 바뀌어서 server.js를 꼭 같이 올려야 해요.
+   server.js가 옛날 것이면 예전 방식(SSE)으로 자동 전환돼서 게임은 되지만,
+   WebSocket의 빠른 동기화는 적용되지 않아요.
+
+파일마다 25MB 아래라 웹 업로드가 돼요.
+6. 서버 감시가 들어가서 /health 주소로 서버 상태를 볼 수 있고,
+   채팅에 /서버상태 를 쳐도 돼요. 오류 상세(/errors)는 Render 환경변수
+   ADMIN_TOKEN 을 정했을 때만 열려요. 알림을 받으려면 ALERT_WEBHOOK_URL 도 정해요.
+7. 2027-01-01-12에서는 바뀐 파일만 올리면 돼요:
+   index.html, server.js, 업로드방법.txt
+   (최적화 PERF_V10: 보스 스킬만이 아니라 일반 스킬 이펙트도 미리
+   한 장의 그림으로 구워 두고 매 프레임 그 그림만 붙여요. 보스
+   예고가 뜨는 동안 다음 스킬 그림을 미리 구워 둬서 터지는 순간에
+   끊기지 않게 했어요. 보스 패턴·판정·모양은 그대로예요.)
+   server.js는 버전 표시만 바뀌었어요. 같이 올려야 /health에서
+   2027-01-01-12로 보여요.
+   안드로이드 앱(APK)은 the_world.apk 파일을 폰에 받아 설치해요.
+   예전 앱이 있으면 세이브를 파일로 내보낸 뒤 지우고 설치해요.
