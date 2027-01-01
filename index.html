@@ -18152,7 +18152,7 @@ window.addEventListener('pointercancel', e => { if (e.pointerId === activePointe
     if (!location.protocol.startsWith('http') || !window.WebSocket) return;
     var RealES = window.EventSource, realFetch = window.fetch.bind(window);
     var RT = { '/state': 1, '/world': 1, '/party': 1, '/trade': 1, '/chat': 1, '/party-effect': 1 };
-    var NAMED = ['party','partyInvite','partyMsg','partyEffect','tradeInvite','tradeStart','tradeState',
+    var NAMED = ['party','partyInvite','partyRecruits','partyApply','partyMsg','partyEffect','tradeInvite','tradeStart','tradeState',
                  'tradeDone','tradeCancel','tradeMsg','worldHost','monsterHit','monsterSync',
                  'monsterRespawn','namedSpawn','playerAction','lootSpawn','lootTaken','chat'];
     var cur = null;
@@ -18272,6 +18272,8 @@ if (location.protocol.startsWith('http')) {
         es.addEventListener('party', e => { try { onPartyState(JSON.parse(e.data)); } catch (err) {} });
         es.addEventListener('partyInvite', e => { try { const m = JSON.parse(e.data); game.partyInvite = m; renderPartyInvite(); addChatMsg('👥 파티', m.fromName + '님이 파티에 초대했어요', 'party'); setTimeout(() => { if (game.partyInvite === m) { game.partyInvite = null; renderPartyInvite(); } }, 30000); } catch (err) {} });
         es.addEventListener('partyMsg', e => { try { const m = JSON.parse(e.data); if (m.text) addChatMsg('👥 파티', m.text, 'party'); } catch (err) {} });
+        es.addEventListener('partyRecruits', e => { try { game.partyRecruits = JSON.parse(e.data) || []; if (game.activeUiTab === 'party') renderModal(); } catch (err) {} });
+        es.addEventListener('partyApply', e => { try { const m = JSON.parse(e.data); game.partyApplies = (game.partyApplies || []).filter(a => a.fromId !== m.fromId); game.partyApplies.push(m); addChatMsg('👥 파티', m.fromName + '님이 파티에 지원했어요', 'party'); if (game.activeUiTab === 'party') renderModal(); } catch (err) {} });
         es.addEventListener('partyEffect', e => { try { onPartyEffect(JSON.parse(e.data)); } catch (err) {} });
         es.addEventListener('tradeInvite', e => { try { const m = JSON.parse(e.data); game.tradeInvite = m; renderTradeInvite(); addChatMsg('🔁 교환', m.fromName + '님이 교환을 신청했어요', 'party'); setTimeout(() => { if (game.tradeInvite === m) { game.tradeInvite = null; renderTradeInvite(); } }, 30000); } catch (err) {} });
         es.addEventListener('tradeStart', e => { try { onTradeStart(JSON.parse(e.data)); } catch (err) {} });
@@ -18578,6 +18580,20 @@ function onPartyState(data) {
     renderPartyHud();
     if (game.activeUiTab === 'party') renderModal();
 }
+game.partyRecruits=[];game.partyApplies=[]; /*PARTY_RECRUIT_V1 파티 모집*/
+function partyRecruitAct(a,extra){partyPost(a,extra).then(o=>{if(o&&o.recruits)game.partyRecruits=o.recruits;if(o&&o.msg)addChatMsg('👥 파티',o.msg,'party');if(game.activeUiTab==='party')renderModal();});}
+function startPartyRecruit(){const el=document.getElementById('party-recruit-title');partyRecruitAct('recruit',{title:el&&el.value?el.value:'같이 사냥해요'});}
+function renderPartyRecruitHtml(){
+  const mine=(game.partyRecruits||[]).find(r=>r.leaderId===MULTI_ID);
+  const amLeader=!game.party||game.party.leader===MULTI_ID;
+  let h='<div class="ref-sec">📣 파티 모집</div>';
+  if(mine)h+=`<div class="slot-row"><div style="flex:1"><b>모집 중</b> ${escHtml(mine.title)} <span style="font-size:11px;color:#6e5b47">${mine.members}/4명</span></div><button class="action-btn" onclick="partyRecruitAct('recruitCancel')">모집 내리기</button></div>`;
+  else if(amLeader&&(!game.party||game.party.members.length<4))h+=`<div class="slot-row"><input id="party-recruit-title" maxlength="30" placeholder="모집 제목 (예: 같이 보스 잡아요)" style="flex:1;padding:10px;border:1.5px solid #d8cbb2;border-radius:11px;font-size:13px;min-width:0"><button class="action-btn skill" onclick="startPartyRecruit()">모집하기</button></div>`;
+  h+=(game.partyApplies||[]).map(a=>`<div class="slot-row"><div style="flex:1"><b>${a.ai?'🤖 ':''}${escHtml(a.fromName)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(a.job||'')} Lv.${a.level} · ST.${a.stage} 지원</span></div><div class="ref-btns"><button class="action-btn skill" onclick="partyRecruitAct('acceptApply',{targetId:'${a.fromId}'});game.partyApplies=game.partyApplies.filter(x=>x.fromId!=='${a.fromId}')">수락</button><button class="action-btn" onclick="partyRecruitAct('declineApply',{targetId:'${a.fromId}'});game.partyApplies=game.partyApplies.filter(x=>x.fromId!=='${a.fromId}')">거절</button></div></div>`).join('');
+  const list=(game.partyRecruits||[]).filter(r=>r.leaderId!==MULTI_ID);
+  h+=list.length?list.map(r=>`<div class="slot-row"><div style="flex:1"><b>${r.ai?'🤖 ':''}${escHtml(r.leaderName)}</b> ${escHtml(r.title)} <span style="font-size:11px;color:#6e5b47">${escHtml(r.job||'')} Lv.${r.level} · ST.${r.stage} · ${r.members}/4명</span></div><button class="action-btn skill" ${game.party?'disabled':''} onclick="partyRecruitAct('apply',{partyId:'${r.partyId}'})">지원</button></div>`).join(''):'<div class="ref-sub">지금 모집 중인 파티가 없어요. 모집하기를 누르면 AI와 유저가 지원해요.</div>';
+  return h;
+}
 function renderPartyBody() {
     const p = game.player;
     let body = `<div class="ref-sub">다른 유저를 초대해 최대 <b>4명</b>까지 파티를 만들 수 있어요. <b>버프·회복 스킬</b>을 쓰면 파티원 전원이 같은 효과를 받아요.</div>`;
@@ -18596,7 +18612,7 @@ function renderPartyBody() {
         }).join('') + `<button class="ref-cta" style="background:#ef4444 !important;color:#fff !important" onclick="leaveParty()">파티 탈퇴</button>`;
     }
     const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID && !isPartyMember(rp.id)).sort((a,b)=>(Math.abs(a.stage-game.stage)-Math.abs(b.stage-game.stage))||(Math.abs(a.level-game.player.level)-Math.abs(b.level-game.player.level)));
-    body += `<div class="ref-sec">접속 중인 유저</div>` + (others.length ? others.map(rp =>
+    body += renderPartyRecruitHtml() + `<div class="ref-sec">접속 중인 유저</div>` + (others.length ? others.map(rp =>
         `<div class="slot-row"><div style="flex:1"><b>${rp.ai ? '🤖 ' : ''}${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}${rp.partyId ? ' · 파티 중' : ''}</span></div>
          <button class="action-btn skill" ${rp.partyId || (game.party && game.party.members.length >= 4) ? 'disabled' : ''} onclick="inviteToParty('${rp.id}', '${String(rp.name).replace(/['\\]/g, '')}')">초대</button></div>`).join('')
         : `<div class="ref-sub">지금 접속한 다른 유저가 없어요. 같은 스테이지가 아니어도 초대할 수 있어요.</div>`);
@@ -19113,9 +19129,25 @@ function drawRemotePlayers() {
             rp.y < game.camY - 130 || rp.y > game.camY + viewH + 90) return;
         // HEAD_FIXED_V1 다른 플레이어 이름표·말풍선은 고정 좌표 (bob 없음)
         const _disp = game._remoteDisp[rp.id] || (game._remoteDisp[rp.id] = { x: rp.x, y: rp.y, phase: 0, born: Date.now() }); // MULTI_MERGE_V1
-        { const _dd = Math.hypot(rp.x - _disp.x, rp.y - _disp.y);
+        { const _now = Date.now();
+          if (_disp.tx === undefined) { _disp.tx = rp.x; _disp.ty = rp.y; _disp.tt = _now; _disp.vx = 0; _disp.vy = 0; _disp.lastDraw = _now; }
+          if (rp.x !== _disp.tx || rp.y !== _disp.ty) { // SMOOTH_MOVE_V1 패킷 사이 속도를 재서 다음 위치를 예측한다
+              const _pdt = Math.max(40, Math.min(400, _now - _disp.tt));
+              _disp.vx = _disp.vx * 0.5 + (rp.x - _disp.tx) / _pdt * 0.5;
+              _disp.vy = _disp.vy * 0.5 + (rp.y - _disp.ty) / _pdt * 0.5;
+              _disp.tx = rp.x; _disp.ty = rp.y; _disp.tt = _now;
+          }
+          if (!rp.moving) { _disp.vx *= 0.8; _disp.vy *= 0.8; }
+          const _ahead = Math.min(150, _now - _disp.tt);
+          const _px = rp.x + _disp.vx * _ahead, _py = rp.y + _disp.vy * _ahead;
+          const _dd = Math.hypot(_px - _disp.x, _py - _disp.y);
+          const _fdt = Math.max(1, Math.min(50, _now - _disp.lastDraw)); _disp.lastDraw = _now;
           if (_dd > 340) { _disp.x = rp.x; _disp.y = rp.y; }
-          else { _disp.x += (rp.x - _disp.x) * 0.32; _disp.y += (rp.y - _disp.y) * 0.32; _disp.phase += (rp.running || _dd > 12) ? Math.min(_dd * 0.085 * 0.32 * 0.67, 0.256) : _dd * 0.085 * 0.32; } } // RUN_LEG_SLOW_V1 다른 플레이어 달리기도 같은 속도
+          else { const _a = 1 - Math.exp(-_fdt / 70); // 프레임 속도와 무관한 일정한 따라붙기
+              const _ox = _disp.x, _oy = _disp.y;
+              _disp.x += (_px - _disp.x) * _a; _disp.y += (_py - _disp.y) * _a;
+              const _moved = Math.hypot(_disp.x - _ox, _disp.y - _oy);
+              _disp.phase += (rp.running || _moved > 2) ? Math.min(_moved * 0.085 * 0.67, 0.256) : _moved * 0.085; } } // SMOOTH_MOVE_V1
         const _ratk = game._remoteAtk[rp.id];
         const _ratkAge = _ratk ? (Date.now() - _ratk.at) / 16.7 : 999;
         rp.attackTimer=(_ratk&&_ratk.kind==='basic'&&_ratkAge<basicAttackInterval(rp.job||'노비스'))?MOTION.attackFrames-_ratkAge*MOTION.attackFrames/basicAttackInterval(rp.job||'노비스'):0;
@@ -27550,7 +27582,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-02-02",date:"2027년 1월 2일",items:[["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
+    version:"2027-01-02-03",date:"2027년 1월 2일",items:[["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }

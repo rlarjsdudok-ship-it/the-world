@@ -21,7 +21,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-02';
+const SERVER_VERSION = '2027-01-02-03';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -144,6 +144,7 @@ function registerConn(conn) {
         clientsById.get(conn.id).add(conn);
         const party = parties.get(playerParty.get(conn.id));
         if (party) sendToPlayer(conn.id, 'party', partyStateOf(party));
+        try { sendToPlayer(conn.id, 'partyRecruits', recruitList()); } catch (e) {} // PARTY_RECRUIT_V1
     }
 }
 function sendToClients(frame, droppable) {
@@ -226,6 +227,19 @@ function rollCropGrade() { const w = [40,28,16,9,4.5,2,0.5]; let r = Math.random
 const parties = new Map();       // partyId -> {id, leader, members:Set}
 const playerParty = new Map();   // playerId -> partyId
 const partyInvites = new Map();  // targetId -> {fromId, fromName, partyId, expires}
+const partyRecruits = new Map(); // PARTY_RECRUIT_V1 partyId -> {partyId,leaderId,leaderName,title,stage,level,job,ai,expires}
+const partyApplies = new Map();  // PARTY_RECRUIT_V1 applicantId -> {partyId,fromId,fromName,job,level,stage,ai,expires}
+function recruitList() {
+    const now = Date.now(), out = [];
+    for (const [pid, r] of partyRecruits) {
+        const party = parties.get(pid);
+        if (!party || party.leader !== r.leaderId || party.members.size >= 4 || r.expires < now || !players.has(r.leaderId)) { partyRecruits.delete(pid); continue; }
+        out.push({ ...r, members: party.members.size });
+    }
+    return out;
+}
+function broadcastRecruits() { sendToClients(makeFrame('partyRecruits', recruitList())); }
+function closeRecruit(partyId) { if (partyRecruits.delete(partyId)) broadcastRecruits(); }
 const clientsById = new Map();   // playerId -> Set(conn) // WEBSOCKET_V1
 let partySeq = 0;
 function sendFrameToPlayer(id, frame, droppable) {
@@ -258,6 +272,7 @@ function dissolveParty(party, msg) {
         if (msg) sendToPlayer(id, 'partyMsg', { text: msg });
     }
     parties.delete(party.id);
+    closeRecruit(party.id); // PARTY_RECRUIT_V1
 }
 function removeFromParty(playerId, msg) {
     const party = parties.get(playerParty.get(playerId));
@@ -265,7 +280,7 @@ function removeFromParty(playerId, msg) {
     party.members.delete(playerId); playerParty.delete(playerId); markListDirty(playerId);
     sendToPlayer(playerId, 'party', { partyId: null, leader: null, members: [] });
     if (party.members.size < 2) { dissolveParty(party, '파티원이 나가서 파티가 해산됐어요'); return; }
-    if (party.leader === playerId) party.leader = [...party.members][0];
+    if (party.leader === playerId) { party.leader = [...party.members][0]; closeRecruit(party.id); } // PARTY_RECRUIT_V1 파티장 바뀌면 모집 종료
     broadcastParty(party);
     if (msg) for (const id of party.members) sendToPlayer(id, 'partyMsg', { text: msg });
 }
@@ -540,6 +555,8 @@ function broadcast() {
     const now = Date.now();
     for (const [id, p] of players) if (now - p.lastSeen > 5000) { players.delete(id); if ((p.state.area || 'world') === 'world') stageIndexRemove(p.state.stage, id); authByPlayer.delete(id); listDirty = true; if (playerParty.has(id)) removeFromParty(id, '파티원이 접속을 종료했어요'); const _ts = tradeSessions.get(tradeByPlayer.get(id)); if (_ts) cancelTradeSession(_ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', id); } // TRADE_V1
     for (const [tid, inv] of partyInvites) if (inv.expires < now) { partyInvites.delete(tid); const p0 = parties.get(inv.partyId); if (p0 && p0.members.size < 2) dissolveParty(p0); }
+    { const before = partyRecruits.size; recruitList(); if (partyRecruits.size !== before) broadcastRecruits(); } // PARTY_RECRUIT_V1 만료 모집 정리
+    for (const [aid, ap] of partyApplies) if (ap.expires < now) partyApplies.delete(aid);
     for (const [tid, inv] of tradeInvites) if (inv.expires < now) tradeInvites.delete(tid); // TRADE_V1
     for (const s of tradeSessions.values()) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
     worldTick(); // MULTI_MERGE_V1
@@ -549,7 +566,10 @@ function broadcast() {
     //  - 접속자가 많으면 간격을 늘린다(클라이언트가 위치를 부드럽게 보간한다)
     //    40명 이하 120ms(기존과 동일) / 그 이상 240ms
     const n = players.size;
-    const interval = n <= 40 ? 120 : 240;
+    // SMOOTH_MOVE_V1 AI 44명이 상시 접속이라 전체 인원으로 재면 항상 240ms가 돼 움직임이 끊겼다.
+    // 방송 간격은 사람 수 기준으로 정한다 (AI 위치도 120ms마다 온다).
+    let humans = 0; for (const id of players.keys()) if (!id.startsWith('ai_')) humans++;
+    const interval = humans <= 20 ? 120 : 240;
     if (clients.size && (listDirty || now - lastListAt >= 1000) && now - lastListAt >= interval) {
         const parts = [];
         for (const p of players.values()) {
@@ -669,6 +689,64 @@ function handleParty(m) {
             if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 내보낼 수 있어요' };
             else if (!party.members.has(targetId)) out = { ok: false, msg: '파티원이 아니에요' };
             else { sendToPlayer(targetId, 'partyMsg', { text: '파티에서 내보내졌어요' }); removeFromParty(targetId, '파티원이 내보내졌어요'); out = { ok: true }; }
+        } else if (id && m.action === 'recruit') { // PARTY_RECRUIT_V1 파티 모집 글 올리기
+            let party = parties.get(playerParty.get(id));
+            if (party && party.leader !== id) out = { ok: false, msg: '파티장만 모집할 수 있어요' };
+            else if (party && party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
+            else {
+                if (!party) { party = { id: 'party' + (++partySeq), leader: id, members: new Set([id]) }; parties.set(party.id, party); playerParty.set(id, party.id); markListDirty(id); }
+                const st = players.get(id) && players.get(id).state;
+                partyRecruits.set(party.id, { partyId: party.id, leaderId: id, leaderName: name,
+                    title: String(m.title || '같이 사냥해요').slice(0, 30),
+                    stage: st ? st.stage : 1, level: st ? st.level : 1, job: st ? st.job : '',
+                    ai: id.startsWith('ai_'), expires: Date.now() + 600000 });
+                broadcastParty(party); broadcastRecruits();
+                out = { ok: true, msg: '파티 모집을 올렸어요', recruits: recruitList() };
+            }
+        } else if (id && m.action === 'recruitCancel') {
+            const party = parties.get(playerParty.get(id));
+            if (party && party.leader === id) closeRecruit(party.id);
+            out = { ok: true, msg: '모집을 내렸어요', recruits: recruitList() };
+        } else if (id && m.action === 'recruitList') {
+            out = { ok: true, recruits: recruitList() };
+        } else if (id && m.action === 'apply') { // PARTY_RECRUIT_V1 모집에 지원
+            const r = partyRecruits.get(String(m.partyId || ''));
+            const party = r && parties.get(r.partyId);
+            if (!r || !party || r.expires < Date.now()) out = { ok: false, msg: '모집이 끝났어요' };
+            else if (playerParty.has(id)) out = { ok: false, msg: '이미 파티 중이에요' };
+            else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
+            else if (r.leaderId.startsWith('ai_')) { // AI 파티장은 바로 수락
+                party.members.add(id); playerParty.set(id, party.id); markListDirty(id);
+                broadcastParty(party); broadcastRecruits();
+                sendToPlayer(id, 'partyMsg', { text: r.leaderName + '님이 지원을 수락했어요' });
+                out = { ok: true, msg: '파티에 들어갔어요' };
+            } else {
+                const st = players.get(id) && players.get(id).state;
+                const ap = { partyId: party.id, fromId: id, fromName: name, job: st ? st.job : '',
+                    level: st ? st.level : 1, stage: st ? st.stage : 1, ai: id.startsWith('ai_'), expires: Date.now() + 60000 };
+                partyApplies.set(id, ap);
+                sendToPlayer(r.leaderId, 'partyApply', ap);
+                out = { ok: true, msg: '지원했어요. 파티장 수락을 기다려주세요' };
+            }
+        } else if (id && (m.action === 'acceptApply' || m.action === 'declineApply') && targetId) {
+            const party = parties.get(playerParty.get(id));
+            const ap = partyApplies.get(targetId);
+            if (!party || party.leader !== id) out = { ok: false, msg: '파티장만 수락할 수 있어요' };
+            else if (!ap || ap.partyId !== party.id || ap.expires < Date.now()) out = { ok: false, msg: '지원이 만료됐어요' };
+            else if (m.action === 'declineApply') {
+                partyApplies.delete(targetId);
+                sendToPlayer(targetId, 'partyMsg', { text: '지원이 거절됐어요' });
+                out = { ok: true };
+            } else if (playerParty.has(targetId)) { partyApplies.delete(targetId); out = { ok: false, msg: '상대는 이미 파티 중이에요' }; }
+            else if (party.members.size >= 4) out = { ok: false, msg: '파티가 가득 찼어요' };
+            else {
+                partyApplies.delete(targetId);
+                party.members.add(targetId); playerParty.set(targetId, party.id); markListDirty(targetId);
+                broadcastParty(party); broadcastRecruits();
+                sendToPlayer(targetId, 'partyMsg', { text: '지원이 수락돼 파티에 들어갔어요' });
+                for (const mid of party.members) if (mid !== targetId) sendToPlayer(mid, 'partyMsg', { text: ap.fromName + '님이 파티에 들어왔어요' });
+                out = { ok: true, msg: ap.fromName + '님을 받았어요' };
+            }
         }
     } catch (e) {}
     return out;
@@ -1043,6 +1121,13 @@ function aiPartyHuman(ai) {
     for (const mid of party.members) if (!mid.startsWith('ai_')) { const p = players.get(mid); if (p) return p; }
     return null;
 }
+// PARTY_FOLLOW_V1 파티원 AI는 파티장을 따라다닌다 (파티장이 AI면 그 AI를, 사람이면 사람을)
+function aiPartyLeader(ai) {
+    const party = parties.get(playerParty.get(ai.id)); if (!party || party.leader === ai.id) return null;
+    const p = players.get(party.leader); if (!p) return null;
+    const slot = [...party.members].indexOf(ai.id);
+    return { party, state: p.state, slot };
+}
 function aiAttack(ai, mon, now) {
     const world = worlds.get(ai.stage); if (!world || !mon || mon.dead) return;
     const boss = !!mon.boss;
@@ -1068,14 +1153,16 @@ function aiAttack(ai, mon, now) {
     } else ai.atkAt = now + 600;
 }
 function aiThink(ai, now) {
-    const human = aiPartyHuman(ai);
-    if (human) { // 파티 중: 사람 스테이지로 이동해 따라다니며 같이 싸운다
+    const lead = aiPartyLeader(ai);
+    const human = lead ? { state: lead.state } : aiPartyHuman(ai);
+    if (human) { // PARTY_FOLLOW_V1 파티장 스테이지로 이동해 대형 자리로 따라다니며 같이 싸운다
         if (ai.stage !== human.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = human.state.stage;
-            stageIndexAdd(ai.stage, ai.id); const t = aiTown(ai.stage); ai.x = t.x; ai.y = t.y; }
+            stageIndexAdd(ai.stage, ai.id); ai.x = human.state.x; ai.y = human.state.y + 90; }
         const hx = human.state.x, hy = human.state.y;
         const bossRoom = hy < 520 && Math.abs(hx - 1200) < 520;
         ai.mode = bossRoom ? 'boss' : 'follow'; ai._followBoss = bossRoom;
-        ai.tx = hx + aiRand(-150, 150); ai.ty = hy + aiRand(-110, 130);
+        const off = [[-95, 55], [95, 55], [0, 115], [-150, 10]][(lead ? lead.slot : 1) % 4] || [0, 90];
+        ai.tx = hx + off[0]; ai.ty = hy + off[1];
         if (now - ai.partyChatAt > 90000 && Math.random() < 0.4) { ai.partyChatAt = now;
             aiSay(ai, bossRoom ? aiPick(['보스 예고 보고 피해요!','제가 옆에서 때릴게요','체력 조심해요']) : aiPick(['같이 가요','이쪽 몬스터 많아요','힐 필요하면 말해요'])); }
         return;
@@ -1102,6 +1189,18 @@ function aiTick(now) {
             if (Math.random() < 0.88) { handleParty({ id: ai.id, name: ai.name, action: 'accept' });
                 setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['파티 고마워요! 같이 사냥해요','좋아요, 따라갈게요','보스까지 가볼까요?'])); }, 900); }
             else { handleParty({ id: ai.id, name: ai.name, action: 'decline' }); aiSay(ai, '지금은 혼자 사냥 중이에요, 다음에 같이해요'); } }
+        // PARTY_RECRUIT_V1 모집 중인 파티에 AI가 지원한다
+        if (!playerParty.has(ai.id) && now >= (ai._applyAt || 0)) { ai._applyAt = now + aiRand(6000, 16000);
+            const openAll = recruitList().filter(r => r.leaderId !== ai.id);
+            const open = openAll.filter(r => !r.ai).length ? openAll.filter(r => !r.ai) : openAll; // 사람 모집 우선
+            if (open.length && Math.random() < 0.85) { const r = open[Math.floor(Math.random() * open.length)];
+                const out = handleParty({ id: ai.id, name: ai.name, action: 'apply', partyId: r.partyId });
+                if (out && out.ok && Math.random() < 0.7) setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['지원했어요! 같이 가요','파티 모집 보고 왔어요','보스까지 같이 잡아요'])); }, 700); } }
+        // PARTY_RECRUIT_V1 AI 파티장도 가끔 모집 글을 올린다
+        if (now >= (ai._recruitAt || 0)) { ai._recruitAt = now + aiRand(240000, 600000);
+            const myParty = parties.get(playerParty.get(ai.id));
+            if (!myParty && Math.random() < 0.25) handleParty({ id: ai.id, name: ai.name, action: 'recruit',
+                title: aiPick(['같이 사냥해요','보스 잡으러 가요','파티원 구해요','같이 성장해요']) }); }
         const tinv = tradeInvites.get(ai.id);
         if (tinv && !ai._tinvAt) ai._tinvAt = now + aiRand(1000, 3500);
         if (tinv && ai._tinvAt && now >= ai._tinvAt) { ai._tinvAt = 0;
@@ -1171,6 +1270,13 @@ function aiTick(now) {
             handlePartyEffect({ id: ai.id, name: ai.name, skillName: '회복의 빛',
                 heal: Math.round(human.state.maxHp * 0.22), color: '#4ade80' });
         }
+        // PARTY_FOLLOW_V1 전투 중이 아니면 파티장 대형 자리를 매 틱 따라간다
+        if (!target) { const lead2 = aiPartyLeader(ai);
+            if (lead2) { if (ai.stage !== lead2.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = lead2.state.stage;
+                    stageIndexAdd(ai.stage, ai.id); ai.x = lead2.state.x; ai.y = lead2.state.y + 90; }
+                const off2 = [[-95, 55], [95, 55], [0, 115], [-150, 10]][lead2.slot % 4] || [0, 90];
+                ai.tx = lead2.state.x + off2[0]; ai.ty = lead2.state.y + off2[1];
+                if (Math.hypot(ai.tx - ai.x, ai.ty - ai.y) > 1100) { ai.x = ai.tx; ai.y = ai.ty; } } }
         // 이동
         const dx = ai.tx - ai.x, dy = ai.ty - ai.y, dist = Math.hypot(dx, dy);
         if (dist > 14) { const step = Math.min(dist, dist > 650 ? 46 : dist > 300 ? 29 : 17); // 멀면 달려온다
