@@ -21,7 +21,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-01-15';
+const SERVER_VERSION = '2027-01-01-20';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -385,7 +385,7 @@ function validateHit(id, stage, mon, m, dmg) {
     { let w = 0; for (let i = 0; i < a.hitTimes.length; i++) if (now - a.hitTimes[i] < 1000) a.hitTimes[w++] = a.hitTimes[i]; a.hitTimes.length = w; } // SERVER_OPT_V1
     if (a.hitTimes.length >= 60) return 'rate-limit';
     a.hitTimes.push(now);
-    const cap = mon.boss ? mon.maxHp * 0.08 : mon.named || mon.elite ? mon.maxHp * 0.16 : mon.maxHp;
+    const cap = m.kind === 'skill' ? (mon.boss ? mon.maxHp * 0.03 : mon.named || mon.elite ? mon.maxHp * 0.07 : mon.maxHp) : mon.maxHp; // MONSTER_HP_FIX_V1 스킬 상한(보스2.5%·네임드6%)만 검증, 기본공격 한 방은 허용
     if (dmg > Math.max(cap, 1)) return 'damage-cap';
     return null;
 }
@@ -453,18 +453,49 @@ function worldSnapshot(stage, world) {
             rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item,
             ownerId: d.ownerId, partyId: d.partyId, freeAt: d.freeAt })) };
 }
-function sanitizeMonsterSeed(m) {
+// MONSTER_HP_FIX_V1 클라이언트 balanceMonsterStats/balanceBossStats와 같은 공식으로 최대체력을 검증한다.
+// 옛 클라이언트나 잘못된 씨앗이 준 최대체력을 그대로 물려받지 않게 한다.
+function expectedMonsterHp(stage, m) {
+    const st = Math.max(1, Math.min(30, Math.floor(+stage) || 1));
+    const g = Math.pow(2, st - 1);
+    if (m.boss || Math.floor(+m.id) === 0) {
+        const ex = Math.max(0, st - 5);
+        return Math.round(24000 * g * (1 + Math.min(0.7, (st - 1) * 0.14)) * (1 + Math.min(0.42, ex * 0.035)) * (1 + Math.min(2.4, Math.max(0, st - 1) * 0.09)));
+    }
+    const zoneHp = { EAST: 0.72, SOUTH: 1, WEST: 1.45, NORTH: 2 }[m.zone] || 1;
+    const late = Math.max(0, st - 7);
+    let hp = Math.round(170 * (1.6 + Math.min(2.35, (st - 1) * 0.42)) * (1 + late * 0.008) * zoneHp * g);
+    if (m.named || m.elite) hp = Math.round(hp * 6);
+    return hp;
+}
+function normalizeMonsterHp(stage, mon) {
+    if (!mon) return mon;
+    const expected = expectedMonsterHp(stage, mon);
+    if (expected > 0 && Math.round(mon.maxHp) !== expected) {
+        const ratio = mon.maxHp > 0 ? Math.max(0, Math.min(1, mon.hp / mon.maxHp)) : 1;
+        mon.maxHp = expected;
+        mon.hp = mon.dead || mon.hp <= 0 ? 0 : Math.max(1, Math.round(expected * ratio));
+        mon.ver = (mon.ver || 0) + 1;
+    }
+    if (!isFinite(mon.maxHp) || mon.maxHp < 1) mon.maxHp = expected || 1;
+    if (!isFinite(mon.hp)) mon.hp = mon.maxHp;
+    mon.hp = Math.max(0, Math.min(mon.maxHp, mon.hp));
+    return mon;
+}
+function sanitizeMonsterSeed(m, stage) {
     if (!m || typeof m !== 'object') return null;
     const id = Math.floor(+m.id);
     if (!isFinite(id) || id < 0 || id > 100000000) return null; // NAMED_V1 네임드 id 허용
     const num = (v, cap) => Math.max(-2000, Math.min(cap, +v || 0));
-    const maxHp = Math.max(1, Math.min(1e15, +m.maxHp || 1));
+    const zone = ['NORTH', 'EAST', 'SOUTH', 'WEST'].includes(m.zone) ? m.zone : 'EAST';
+    const maxHp = expectedMonsterHp(stage, { ...m, id, zone });
+    const hpRatio = (+m.maxHp > 0 && m.hp != null) ? Math.max(0, Math.min(1, +m.hp / +m.maxHp)) : 1;
     return { id, x: num(m.x, 12000), y: num(m.y, 12000), sx: num(m.sx, 12000), sy: num(m.sy, 12000),
-        hp: Math.max(0, Math.min(maxHp, +m.hp != null ? +m.hp : maxHp)), maxHp,
+        hp: hpRatio <= 0 ? 0 : Math.max(1, Math.round(maxHp * hpRatio)), maxHp,
         name: String(m.name || '몬스터').slice(0, 48), elite: !!m.elite, named: !!m.named, boss: !!m.boss,
         atk: Math.max(0, Math.min(1e15, +m.atk || 0)), def: Math.max(0, Math.min(1e15, +m.def || 0)), exp: Math.max(0, Math.min(1e15, +m.exp || 0)),
         speciesIdx: Math.max(0, Math.min(200, Math.floor(+m.speciesIdx) || 0)),
-        zone: ['NORTH', 'EAST', 'SOUTH', 'WEST'].includes(m.zone) ? m.zone : 'EAST',
+        zone,
         size: Math.max(0.3, Math.min(4, +m.size || 1)),
         dead: false, respawnAt: 0, killerId: null, deathVer: 0, ver: 0 };
 }
@@ -731,18 +762,19 @@ function handleWorld(m) {
             if (!world) {
                 world = { monsters: new Map(), drops: new Map(), hostId: null, lastPlayerAt: Date.now() };
                 for (const raw of (Array.isArray(m.monsters) ? m.monsters.slice(0, 130) : [])) {
-                    const mon = sanitizeMonsterSeed(raw);
+                    const mon = sanitizeMonsterSeed(raw, stage);
                     if (mon) world.monsters.set(mon.id, mon);
                 }
                 worlds.set(stage, world);
             }
+            for (const mon of world.monsters.values()) normalizeMonsterHp(stage, mon); // MONSTER_HP_FIX_V1
             ensureWorldHost(stage, world, id);
             out = { ok: true, snapshot: worldSnapshot(stage, world) };
         } else if (id && worlds.has(stage)) {
             const world = worlds.get(stage);
             ensureWorldHost(stage, world, id);
             if (m.action === 'named') { // NAMED_V1 일반 처치 2% 네임드 등록, 같은 id는 한 번만
-                const mon = sanitizeMonsterSeed(m.monster);
+                const mon = sanitizeMonsterSeed(m.monster, stage);
                 if (mon && mon.named && !world.monsters.has(mon.id)) {
                     world.monsters.set(mon.id, mon);
                     sendToStage(stage, 'namedSpawn', { stage, monster: { id: mon.id, x: Math.round(mon.x), y: Math.round(mon.y),
@@ -751,7 +783,7 @@ function handleWorld(m) {
                     out = { ok: true };
                 } else out = { ok: false, msg: 'dup-or-bad' };
             } else if (m.action === 'hit') {
-                const mon = world.monsters.get(Math.floor(+m.monsterId));
+                const mon = normalizeMonsterHp(stage, world.monsters.get(Math.floor(+m.monsterId))); // MONSTER_HP_FIX_V1
                 const dmg = Math.max(0, Math.min(1e15, Math.round(+m.dmg) || 0));
                 const _hitErr = (mon && dmg > 0 && !mon.dead) ? validateHit(id, stage, mon, m, dmg) : null; // SERVER_AUTHORITY_V1
                 if (_hitErr) out = { ok: false, reason: _hitErr, hp: mon.hp, dead: !!mon.dead };

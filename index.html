@@ -2494,9 +2494,9 @@ function syncPixiVillage() {
     const px = game.player.x - CENTER_X, py = game.player.y - CENTER_Y;
     v.sprites.forEach(s => {
         s._yOff = 0;
-        if (s._anim === 'fountain') s._pulse = 1 + Math.sin(t * 0.06) * 0.015;
+        if (s._anim === 'fountain') s._pulse = 1;
         else if (s._anim === 'warp') s.alpha = 0.92 + Math.sin(t * 0.08) * 0.08;
-        else if (s._anim === 'sanctuary') s._yOff = Math.sin(t * 0.045) * 3;
+        else if (s._anim === 'sanctuary') s._yOff = 0;
         else if (s._anim === 'lamp') s.alpha = 0.94 + Math.sin(t * 0.1 + s._dx) * 0.06;
         // Overhead: 플레이어와 겹치는 건물·나무는 반투명하게 (몸이 보이게)
         if (s._sheet === 'p' && s._size >= 130 && s._anim !== 'warp' && s._anim !== 'lamp' && s._anim !== 'fountain' && s._anim !== 'sanctuary' && s._anim !== 'goddess') { // OPTIMIZE_V1
@@ -2599,9 +2599,9 @@ function drawVillageCanvas() {
             return;
         }
         let alpha = 1, pulse = 1, yOff = 0;
-        if (anim === 'fountain') pulse = 1 + Math.sin(t * 0.06) * 0.015;
+        if (anim === 'fountain') pulse = 1;
         else if (anim === 'warp') alpha = 0.92 + Math.sin(t * 0.08) * 0.08;
-        else if (anim === 'sanctuary') yOff = Math.sin(t * 0.045) * 3;
+        else if (anim === 'sanctuary') yOff = 0;
         else if (anim === 'lamp') alpha = 0.94 + Math.sin(t * 0.1 + dx) * 0.06;
         if (sheet !== 'theme') drawContactShadow(x,y-4-(anim&&anim!=="fountain"?h*0.11:0),w*0.36, Math.max(6, h * 0.07), 0.20);
         drawVillageThemeCell(col, x, y + yOff, w, h, alpha, rot || 0, pulse);
@@ -18340,7 +18340,7 @@ function multiSeedWorld() {
     if (!multiWorldActive() || game._worldSeeding) return;
     game._worldSeeding = true;
     const stage = game.stage;
-    const monsters = (game.golems || []).map(g => ({ id: g.id, x: Math.round(g.x), y: Math.round(g.y),
+    const monsters = (game.golems||[]).filter(g=>!g._splitChild).map(g=>({id:g.id, x: Math.round(g.x), y: Math.round(g.y),
         sx: Math.round(g.sx), sy: Math.round(g.sy), hp: Math.round(g.hp), maxHp: Math.round(g.maxHp),
         name: g.name, elite: !!g.elite, named: !!g.namedSpawn, speciesIdx: g.speciesIdx, zone: g.zone, size: g.size,
         atk: Math.round(g.atk || 0), def: Math.round(g.def || 0), exp: Math.round(g.exp || 0) })); /*EXP_SEED_V1 서버에 경험치까지 등록*/
@@ -18387,7 +18387,7 @@ function multiSendHit(g, dmg, crit, kind) {
     const monsterId = g === game.northBoss ? 0 : g.id;
     const pr = multiPost({ action: 'hit', monsterId,seq:(window.ServerAuthority?window.ServerAuthority.nextHitSeq():(game._hitSeq=(game._hitSeq||0)+1)),px:Math.round(game.player.x),py:Math.round(game.player.y),/*SERVER_AUTHORITY_V1*/ dmg: Math.round(dmg), crit: !!crit,
         kind: kind || 'basic', name: game.player.name || '플레이어' }).then(out => {
-        if (out && out.ok && out.dead) game._worldDeathVer[monsterId] = out.deathVer;
+        if (out && out.ok && out.dead) game._worldDeathVer[monsterId] = out.deathVer; if(out&&!out.ok&&out.hp!=null&&g.hp>0){g.hp=Math.max(0,Math.min(g.maxHp,out.hp));delete g._hpTxtHp;delete g._hpCanvasTxt;} /*MONSTER_HP_FIX_V1 서버 체력으로 보정*/
         return out;
     });
     game._worldHitPromise[monsterId] = pr;
@@ -20536,7 +20536,7 @@ Object.entries(BG_SPRITE_SHEETS).forEach(([name, def]) => {
 });
 // 생성 프레임마다 나무·바위·건물 형태가 조금씩 달라서 전부 재생하면 배경이 꿈틀거린다.
 // 실제로 흘러야 하는 분수 물과 포탈만 천천히 재생하고, 나머지는 가장 곧은 중심 프레임으로 고정한다.
-const BG_SPRITE_ANIM_INTERVAL = { fountain: 36, warp: 36 };
+const BG_SPRITE_ANIM_INTERVAL={warp:36};
 function bgSpriteFrame(name, seed) {
     const interval = BG_SPRITE_ANIM_INTERVAL[name];
     if (!interval) return 1;
@@ -23322,9 +23322,9 @@ function draw() {
         const dp = game.dungeonPortal;
         if (dp && dp.stage === game.stage) {
             ctx.save();
-            const pulse = 1 + Math.sin(game.frame * 0.12) * 0.12;
+            const pulse=1;
             drawValueLandmark(dp.x, dp.y + 12, 76 * pulse, 20 * pulse, '#a855f7');
-            drawMapObj('dungeon', 2, 0, dp.x, dp.y + 12, 150 * pulse, 150 * pulse);
+            drawMapObj('dungeon', 2, 0, dp.x, dp.y + 12, 150 * pulse, 150 * pulse);window.__dungeonPortalFx&&__dungeonPortalFx(dp);
             ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
             ctx.fillText('🏰 던전 입구', dp.x, dp.y - 135);
             ctx.restore();
@@ -23418,20 +23418,20 @@ setDungeonBtn(game.activeUiTab ? '' : (typeof dungeonChestNear==='function'&&dun
         const barW=g.elite?132:96;/*ELITE_BAR_V1 정예 체력바 고정 폭·금테*/ctx.fillStyle='#1f2937';ctx.beginPath();ctx.roundRect(g.x-barW/2,plateY+22,barW,11,5);ctx.fill();if(g.elite){ctx.strokeStyle='#fbbf24';ctx.lineWidth=1.6;ctx.stroke();};
         ctx.fillStyle=g.elite?'#f97316':'#ef4444';ctx.beginPath();ctx.roundRect(g.x-barW/2+1,plateY+23,Math.max(0,(barW-2)*Math.min(1,Math.max(0,g.hp/g.maxHp))),9,4);ctx.fill();
         if (g.hp < g.maxHp || g.elite) { // 체력 숫자는 닳았거나 네임드일 때만 (글자 그리기 절약)
-            if (g._hpTxtHp !== g.hp || g._hpTxtMax !== g.maxHp) { g._hpTxtHp = g.hp; g._hpTxtMax = g.maxHp; g._hpTxt = `${formatKoreanNum(Math.ceil(g.hp))} / ${formatKoreanNum(Math.ceil(g.maxHp))}`; }
+            if (g._hpTxtHp !== g.hp || g._hpTxtMax !== g.maxHp) { g._hpTxtHp = g.hp; g._hpTxtMax = g.maxHp; g._hpTxt=(window.__monsterHpText?__monsterHpText(g.hp,g.maxHp):Math.ceil(g.hp)+' / '+Math.ceil(g.maxHp)); }
             // COMBAT_LAG_V1: 숫자가 바뀔 때만 다시 그리고, 평소엔 그림만 붙인다
             if (g._hpCanvasTxt !== g._hpTxt || g._hpCanvasW !== barW) {
                 g._hpCanvasTxt = g._hpTxt; g._hpCanvasW = barW;
                 const hc = g._hpCanvas || (g._hpCanvas = document.createElement('canvas'));
-                hc.width=Math.ceil(barW*2); hc.height = 32; /*BIG_TEXT_V1*/
+                hc.width=Math.ceil((g._hpCanvasDrawW=Math.max(barW,g._hpTxt.length*8+12))*2); hc.height = 32; /*BIG_TEXT_V1*/
                 const hg = hc.getContext('2d');
                 hg.setTransform(2, 0, 0, 2, 0, 0);
                 hg.font = '900 12.5px sans-serif'; hg.textAlign = 'center';
                 hg.lineWidth = 3; hg.strokeStyle = 'rgba(0,0,0,0.85)';
-                hg.strokeText(g._hpTxt, barW / 2, 13);
-                hg.fillStyle = '#fff'; hg.fillText(g._hpTxt, barW / 2, 13);
+                hg.strokeText(g._hpTxt,(g._hpCanvasDrawW||barW)/2,13);
+                hg.fillStyle = '#fff'; hg.fillText(g._hpTxt,(g._hpCanvasDrawW||barW)/2,13);
             }
-            ctx.drawImage(g._hpCanvas,g.x-barW/2,plateY+20,barW,15);
+            ctx.drawImage(g._hpCanvas,g.x-(g._hpCanvasDrawW||barW)/2,plateY+20,g._hpCanvasDrawW||barW,15);
         }
         if (g.elite && g._poiseMax !== undefined && (g._poise < g._poiseMax || g._staggerTimer > 0)) {
             ctx.fillStyle = '#3f2d12'; ctx.fillRect(g.x-barW/2,plateY+35,barW,5);
@@ -23462,10 +23462,10 @@ setDungeonBtn(game.activeUiTab ? '' : (typeof dungeonChestNear==='function'&&dun
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(`★ ${b.name}`, b.x, b.y - 108);
         ctx.fillStyle = '#222'; ctx.fillRect(b.x - 46, b.y - 102, 92, 13);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 46, b.y - 102, 92 * Math.max(0, b.hp / b.maxHp), 13);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(b.x - 46, b.y - 102, 92*Math.min(1,Math.max(0,b.hp/Math.max(1,b.maxHp))), 13);
         ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-        const _bHpTxt = `${formatKoreanNum(Math.ceil(b.hp))} / ${formatKoreanNum(Math.ceil(b.maxHp))}`;
+        const _bHpTxt=(window.__monsterHpText?__monsterHpText(b.hp,b.maxHp):Math.ceil(b.hp)+' / '+Math.ceil(b.maxHp));
         ctx.strokeText(_bHpTxt, b.x, b.y - 92);
         ctx.fillStyle = '#fff'; ctx.fillText(_bHpTxt, b.x, b.y - 92);
         // 강인도 바: 다 깎이면 크게 휘청이며 무방비가 된다
@@ -23635,7 +23635,7 @@ setDungeonBtn(game.activeUiTab ? '' : (typeof dungeonChestNear==='function'&&dun
     ctx.globalAlpha = 1;
     drawNpcTalkBubble(); // SCREEN_TALK_V3
     ctx.restore();
-    drawHD2DGrade(); /* HD2D_V1 */
+    drawHD2DGrade();window.__playerOpaque&&__playerOpaque(); /* HD2D_V1 */
 
     drawApplyV2StageTransition(); /*SKILL_APPLY_V2_V1*/ if(game._impactDim>0){ctx.fillStyle = `rgba(20,12,28,${game._impactDimAlpha || 0.18})`;
         ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -26230,7 +26230,7 @@ window.JobBalanceTable={rows(){return Object.entries(JOB_SKILLS).map(([job,list]
   skills:r.reduce((a,x)=>a+x.skills,0),passives:r.reduce((a,x)=>a+x.passives.length,0),
   byTier:[0,1,2,3].map(t=>r.filter(x=>x.tier===t).length)}}};
 /*COMBAT_LOG_V1 전투 로그: 창 없이 내부 기록만(채팅 로그 창 다시 안 넣음)*/
-window.CombatLog={items:[["👑 보스 스킬 이펙트 재설계","보스 스킬 이펙트를 처음부터 다시 설계했어요. 예고 장판은 판정 모양 그대로 한 번만 칠해지고 진행될수록 진해지며, 터지기 직전에는 흰 테두리로 번쩍여요. 보스 가슴에서 스킬 그림이 모이는 예비 동작도 보여요. 발동하면 그린 스프라이트 본체가 부채꼴은 퍼지며, 직선은 선을 따라 번지며, 십자는 네 팔로, 고리는 띠를 따라 터져서 장판 모양과 맞아요. 고리 안쪽 안전지대는 비워 두고, 모든 스킬에 겹치던 같은 빛 고리와 코드 파티클은 걷어냈어요. 타격 순간이 가장 크고 밝고, 부서지며 길게 사라져요. 판정·피해·쿨타임은 그대로예요."],["🔔 농장·이벤트 알림","작물이 다 자랐을 때에 더해 텃밭 대여가 하루·1시간 안에 끝날 때, 던전 입구가 나타날 때, 네임드가 등장할 때, 다음 스테이지 포탈이 열릴 때, 파티·교환 초대가 올 때 알려줘요. 설정 맨 아래 🔔 농장·이벤트 알림에서 농장·이벤트·폰 알림을 각각 켜고 끌 수 있고, '폰 알림 허용하기'를 누르면 다른 앱을 보는 중에도 폰 알림이 와요. 채팅 /알림 으로 지금 상태도 확인할 수 있어요. 앱을 완전히 닫으면 폰 알림은 오지 않아요."],["✦ 타이틀 화면 회피 버튼 숨김","게임 시작 화면(타이틀)에 회피 버튼이 떠 있던 것을 고쳤어요. 타이틀·캐릭터 선택·인트로에서는 회피 버튼이 보이지 않고, 게임에 들어가면 원래대로 나와요."],["♿ 접근성·조작 개선","설정에 큰 글자·큰 버튼·고대비·흔들림 줄이기 토글이 생겼어요. 전부 기기에 저장되고, 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["♿ 접근성·조작 개선","설정에 접근성·조작 칸이 생겼어요. 큰 글자(창·메뉴 글씨 확대), 큰 버튼(스킬·회피·조이스틱 확대), 고대비(창과 버튼 테두리 진하게), 흔들림 줄이기(화면 흔들림·번쩍임과 움직임 효과 줄이기)를 각각 켜고 끌 수 있고 기기에 저장돼요. 기기에서 움직임 줄이기를 켜둔 경우 흔들림 줄이기가 처음부터 켜져요. 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["📱 앱 설치 수정","앱이 설치 안 되던 것을 고쳤어요. 새 앱(v1.4)은 옛 앱이 깔려 있어도 지우지 않고 나란히 설치돼요. 설치가 막히면 알 수 없는 앱 설치를 허용하고, 갤럭시 자동 차단을 끄고, Play 프로텍트 경고에서는 자세히를 눌러 무시하고 설치를 고르면 돼요. 새 앱 세이브는 비어 있으니 계정으로 로그인하거나 세이브 파일을 가져와요."],["⌨️ 게임 내 키보드 제거","채팅창에 뜨던 게임 내 한글 키보드를 없앴어요. 채팅은 시스템 키보드만 사용해요."],["✦ 장비 스킬 위치 변경","장비 스킬은 가로 화면에서 일반 스킬 위쪽에 한 줄로 나열되고, 세로 화면에서는 원래대로 일반 스킬 왼쪽 열에 있어요."],],add(type,msg){this.items.push({type,msg,at:Date.now()});
+window.CombatLog={items:[["🎞️ 스킬 이펙트 애니메이션·잘림 수정","스킬 이펙트가 잘려 나오던 원인은 그림이 아니라 가장자리를 잘라내던 원형 마스크와 반쪽만 그리던 클립, 몇 장으로 고정된 프레임이었어요. 전부 걷어내고 예비부터 타격, 소멸까지 프레임이 이어지는 애니메이션으로 재생해요. 회전·힐·버프도 한 개가 온전하게 몸을 휘감고, 마법사 스킬 그림은 셀 안에 여백을 넣어 다시 담았어요. 피해·판정·쿨타임은 그대로예요."],["👑 보스 스킬 이펙트 재설계","보스 스킬 이펙트를 처음부터 다시 설계했어요. 예고 장판은 판정 모양 그대로 한 번만 칠해지고 진행될수록 진해지며, 터지기 직전에는 흰 테두리로 번쩍여요. 보스 가슴에서 스킬 그림이 모이는 예비 동작도 보여요. 발동하면 그린 스프라이트 본체가 부채꼴은 퍼지며, 직선은 선을 따라 번지며, 십자는 네 팔로, 고리는 띠를 따라 터져서 장판 모양과 맞아요. 고리 안쪽 안전지대는 비워 두고, 모든 스킬에 겹치던 같은 빛 고리와 코드 파티클은 걷어냈어요. 타격 순간이 가장 크고 밝고, 부서지며 길게 사라져요. 판정·피해·쿨타임은 그대로예요."],["🔔 농장·이벤트 알림","작물이 다 자랐을 때에 더해 텃밭 대여가 하루·1시간 안에 끝날 때, 던전 입구가 나타날 때, 네임드가 등장할 때, 다음 스테이지 포탈이 열릴 때, 파티·교환 초대가 올 때 알려줘요. 설정 맨 아래 🔔 농장·이벤트 알림에서 농장·이벤트·폰 알림을 각각 켜고 끌 수 있고, '폰 알림 허용하기'를 누르면 다른 앱을 보는 중에도 폰 알림이 와요. 채팅 /알림 으로 지금 상태도 확인할 수 있어요. 앱을 완전히 닫으면 폰 알림은 오지 않아요."],["✦ 타이틀 화면 회피 버튼 숨김","게임 시작 화면(타이틀)에 회피 버튼이 떠 있던 것을 고쳤어요. 타이틀·캐릭터 선택·인트로에서는 회피 버튼이 보이지 않고, 게임에 들어가면 원래대로 나와요."],["♿ 접근성·조작 개선","설정에 큰 글자·큰 버튼·고대비·흔들림 줄이기 토글이 생겼어요. 전부 기기에 저장되고, 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["♿ 접근성·조작 개선","설정에 접근성·조작 칸이 생겼어요. 큰 글자(창·메뉴 글씨 확대), 큰 버튼(스킬·회피·조이스틱 확대), 고대비(창과 버튼 테두리 진하게), 흔들림 줄이기(화면 흔들림·번쩍임과 움직임 효과 줄이기)를 각각 켜고 끌 수 있고 기기에 저장돼요. 기기에서 움직임 줄이기를 켜둔 경우 흔들림 줄이기가 처음부터 켜져요. 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["📱 앱 설치 수정","앱이 설치 안 되던 것을 고쳤어요. 새 앱(v1.4)은 옛 앱이 깔려 있어도 지우지 않고 나란히 설치돼요. 설치가 막히면 알 수 없는 앱 설치를 허용하고, 갤럭시 자동 차단을 끄고, Play 프로텍트 경고에서는 자세히를 눌러 무시하고 설치를 고르면 돼요. 새 앱 세이브는 비어 있으니 계정으로 로그인하거나 세이브 파일을 가져와요."],["⌨️ 게임 내 키보드 제거","채팅창에 뜨던 게임 내 한글 키보드를 없앴어요. 채팅은 시스템 키보드만 사용해요."],["✦ 장비 스킬 위치 변경","장비 스킬은 가로 화면에서 일반 스킬 위쪽에 한 줄로 나열되고, 세로 화면에서는 원래대로 일반 스킬 왼쪽 열에 있어요."],],add(type,msg){this.items.push({type,msg,at:Date.now()});
  if(this.items.length>200)this.items.shift()},
  list(n=50){return this.items.slice(-n)},clear(){this.items.length=0}};
 /*JOB_SKILLSET_MAPPING_V1 전사·궁수 스킬셋 매핑: 기존 스킬 그대로 조회만, 변경 없음*/
@@ -27185,7 +27185,7 @@ try{
 
 
 /* --- NPC 일러스트: 참고 이미지풍 큰 캐릭터 일러스트 (92명 전부 서로 다름, 10x10 아틀라스) --- */
-var NPC_ILLUST_IMG=new Image();NPC_ILLUST_IMG.src=__TW_ASSETS[380];
+var NPC_ILLUST_IMG=new Image();window.__npcIllustImg=NPC_ILLUST_IMG;NPC_ILLUST_IMG.src=__TW_ASSETS[380];
 function hjNpcPortraitCanvas(cell,w,h){
   w=w||156;h=h||208;
   var c=document.createElement("canvas");
@@ -27549,7 +27549,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-01-15",date:"2027년 1월 1일",items:[["✦ 스킬 이펙트 조각남·터짐 수정","스킬 이펙트가 조각조각 나뉘어 보이고 전부 터지는 모양으로만 나오던 것을 고쳤어요. 그림 끝을 잘라내던 원형 마스크를 풀고, 작은 복사본 파편·십자 섬광·이중 고리·결정 파편을 걷어냈어요. 이제 베기는 궤적, 투사체는 날아가서, 낙하는 위에서 떨어지고, 회전·힐·버프는 한 개가 몸을 휘감아요. 피해·판정·쿨타임은 그대로예요."],["👑 보스 스킬 이펙트 재설계","보스 스킬 이펙트가 판정 모양대로 크게 나오고, 공통 고리·파티클이 겹치지 않아요. 예고 장판 밖으로는 나가지 않아요."],["⚡ 시작 버벅임 줄이기","게임을 시작하면 뒤에서 그림 파일을 한 번에 하나씩 나눠 받고, 마을에 들어간 직후 몰리던 그림자·바닥 준비도 프레임마다 나눠서 해요. 큰 그림은 타이틀에서 미리 풀어 두고, 시작 해상도도 살짝 낮춰 첫 화면이 끊기지 않게 했어요. 게임 내용과 모양은 그대로예요."],["⚡ 보스 스킬 버벅임 2차·일반 스킬까지 미리 굽기","보스 스킬만이 아니라 일반 스킬 이펙트도 미리 한 장의 그림으로 구워 두고 매 프레임 그 그림만 붙여요. 전에는 버벅여서 성능이 낮아진 뒤에야 굽기가 켜졌고 구운 그림을 한꺼번에 버려서 계속 다시 구웠는데, 이제 처음부터 구운 그림을 쓰고 보스 예고가 뜨는 동안 다음 스킬 그림을 미리 구워 둬요. 보스 패턴·판정·모양은 그대로예요."],["⚡ 보스전 최적화","보스방 장식과 보스 스킬 이펙트를 미리 한 장의 그림으로 구워 두고 매 프레임 그 그림만 붙여요. 그림자도 미리 눕힌 그림을 재사용하고, 버벅이는 기기에서는 빛 갱신과 보조 이펙트를 줄여요. 보스 패턴·판정·모양은 그대로예요."],["⚡ 최적화","HD-2D 빛과 색보정을 한 장으로 합쳐 매 프레임 화면 전체를 여러 번 칠하던 것을 줄였어요. 빛 모양과 색은 그대로이고, 사냥·보스전에서 버벅임이 줄어요. 버벅이는 기기에서는 장식도 조금 줄여 그려요."],["👤 링크 캐릭터 복구","링크 캐릭터는 그 브라우저에 저장돼 앱에서 안 보일 수 있어요. 이제 서버 계정이 비어 있으면 로그인 때 기기 캐릭터를 서버로 올려요. 같은 브라우저에서 로그인한 뒤 앱에서 같은 아이디로 로그인하면 보여요."],["🛡️ 세이브 버튼 맨 위로","설정을 열면 세이브 내보내기·가져오기 버튼이 맨 위에 바로 보여요. 아래로 내리지 않아도 돼요."],["👤 캐릭터 없음 방지","로그인과 계정 만들기를 나눴어요. 없는 아이디로는 새 계정이 몰래 생기지 않고, 캐릭터가 없는 아이디로 로그인하면 아이디 확인과 예전 앱에서 먼저 로그인하는 복구 방법을 알려줘요. 빈 캐릭터로 서버 캐릭터를 덮어쓰는 것도 막았어요."],["👤 아이디 기억","로그인 화면에 저장된 아이디를 자동으로 채워요. 아이디는 기기 백업과 세이브 내보내기 파일에도 남겨서 새 앱·새 기기에서도 되살릴 수 있어요(비밀번호는 넣지 않아요). 새 계정을 만들면 알려줘서 아이디를 잘못 쳤는지 바로 알 수 있어요."],["✦ 장비 스킬 이펙트 복구","장비 스킬 8종(화염 폭발·번개 강타·서리 폭발·그림자 일격·태양 광선·대지 분쇄·치유의 파동·여신의 가호)을 눌러도 이펙트가 안 나오던 것을 고쳤어요. 장비 스킬은 직업 스킬 디자인 표에 없어서 스프라이트 생성이 막혀 있었어요. 이제 이름에 맞는 이펙트가 몸 둘레와 맞는 적에게 나와요. 피해·쿨타임 30초는 그대로예요."],["📱 모바일 앱 패키징","안드로이드 앱(APK)을 새로 만들었어요. 아이콘을 누르면 전체화면으로 바로 게임이 열리고, 화면이 꺼지지 않으며, 세이브 파일 내보내기·가져오기도 앱 안에서 돼요. 인터넷이 끊기면 다시 연결하라는 화면이 떠요. 아이폰은 사파리에서 홈 화면에 추가하면 앱처럼 열려요."],["🎮 PixiJS 렌더러 단계적 전환","마을 시설·성벽 레이어를 PixiJS WebGL로 그리기 시작했어요. 땅·캐릭터·몬스터·이펙트는 기존 캔버스 그대로이고, 마을 레이어만 캔버스 그리기 순서 안에 합성해서 캐릭터를 가리지 않아요. 설정에서 PixiJS 마을 렌더러를 켜고 끌 수 있고 채팅 /픽시 로도 전환돼요. 절전모드이거나 합성이 느리면 자동으로 캔버스로 돌아가요."],["✦ 장비 스킬 세로 배치 원래대로","세로 화면에서는 장비 스킬이 원래대로 일반 스킬 왼쪽 열에 있고, 가로 화면에서만 일반 스킬 위쪽에 한 줄로 나열돼요."],["🗺️ 개발자모드 맵·데이터 편집 도구","개발자 도구에 편집 탭이 생겼어요. 맵 그림을 눌러 나무·수정·꽃·가로등·충돌·몬스터 스폰 지점을 놓으면 실제 게임 그림과 충돌에 바로 반영되고 기기에 저장돼요. 데이터 표에서는 스킬·몬스터·퀘스트·NPC·스테이지를 검색하고 스킬 MP·쿨타임·위력·범위를 고쳐 저장할 수 있으며, 표 검사로 중복·수치 오류를 한 번에 확인해요. JSON·CSV·Tiled(.tmj) 내보내기와 가져오기도 돼요. 채팅 /편집 으로도 열려요."],["⚖️ 개발자모드 밸런스 시뮬레이터","개발자 도구에 밸런스 탭이 생겼어요. 현재 캐릭터의 공격력·방어력·치명타·퀵슬롯 스킬로 스테이지 1~30의 동·남·서·북 몬스터, 네임드, 보스를 몇 대에 잡는지, 예상 처치 시간, 받는 피해와 버티는 시간, 경험치/시간, 마나가 몇 초 버티는지 표로 계산해요. 공격력 배율(×0.5·×1·×2·×4)로 약한/강한 빌드도 비교할 수 있고, 채팅 /밸런스 또는 /밸런스 5 로도 열려요."],["⌨️ 가로 메뉴·채팅 키보드 수정","가로 화면에서 메뉴를 열면 스킬 버튼이 메뉴 위에 겹쳐 보이던 것을 고쳤어요. 메뉴가 두 줄로 펼쳐지고 맨 위에 떠요. 채팅은 시스템 키보드가 안 열리면 게임 내 한글 키보드가 자동으로 떠서 바로 칠 수 있어요. ⌨ 버튼으로 직접 켜고 끌 수도 있어요."],["🖥️ 서버 감시·오류 수집","서버 상태를 /health 로 확인할 수 있고, 채팅에 /서버상태 를 치면 켜진 시간·접속자·메모리·오류 수를 알려줘요. 플레이 중 오류가 나면 서버에 자동으로 모여서 같은 버그를 빨리 찾을 수 있어요. server.js를 다시 올려야 적용돼요."],["🔌 WebSocket 멀티 통신","멀티플레이 통신이 WebSocket으로 바뀌었어요. 위치·전투·채팅·파티·교환이 한 연결로 오가서 더 빠르고 안정적이에요. 연결이 끊기면 자동으로 다시 붙고, 옛 서버에서는 예전 방식으로 자동 전환돼요. 계정·농장은 기존 방식을 유지해요. 서버(server.js)를 다시 올려야 적용돼요."],["🛡️ 세이브 안전장치","캐릭터가 저장될 때마다 기기 안 자동 백업(IndexedDB)에도 복사돼요. 최근 백업 5개를 남기고, 세이브가 비거나 깨지면 시작할 때 자동으로 복구해요. 설정 맨 위에서 세이브를 파일로 내보내고 가져올 수 있고, 이전 백업으로 되돌릴 수도 있어요. 계정 비밀번호는 내보내기 파일에 들어가지 않아요."],["🗂️ 텍스처 아틀라스·WebP 압축","흩어져 있던 그림을 아틀라스로 묶고 WebP로 압축했어요. 스킬 이펙트 422개는 직업별 아틀라스 36장으로 묶어 직업당 한 번만 받고, 세로로 길던 큰 스킬 시트는 2열 아틀라스로 접었으며, 남아 있던 PNG 그림은 화질 손실 없이 WebP로 바꿨어요. 그림 모습과 판정·피해는 그대로예요."],["📜 개발자모드 퀘스트 전부 완료","개발자 도구 지급 칸의 퀘스트 완료가 전부 완료로 바뀌었어요. 누르면 전 스테이지 퀘스트 120개와 얽힌 퀘스트 60개, 메인 퀘스트 현재 단계가 완료 상태가 돼요. 보상은 각 마을 사람에게 가서 받아요. 채팅 /퀘스트완료 로도 돼요."],["📊 개발자모드 성능 측정","개발자 도구 기타 칸에 성능 측정 버튼이 생겼어요. 켜면 화면 왼쪽 위에 fps, 프레임·작업 시간 평균/p95/최대, 긴 프레임 수, 몬스터·이펙트·입자 수, 메모리와 가장 무거운 장면이 보여요. 채팅 /성능 으로도 켜고 끌 수 있어요."],["💗 개발자모드 호감도 맥스","개발자 도구 전투·성장 칸에 호감도 맥스 버튼이 생겼어요. 누르면 전 스테이지 NPC 90명 호감도가 전부 100(각별한 사이)이 돼요. 채팅 /호감도맥스 로도 돼요."],["📲 홈 화면 앱·오프라인 캐시","이제 브라우저에서 홈 화면에 앱으로 설치할 수 있어요. 한 번 받은 그림·음악은 기기에 저장돼서 다음 접속이 빠르고, 인터넷이 끊겨도 받은 만큼은 그대로 플레이할 수 있어요(멀티·계정은 인터넷이 필요해요). 새 버전이 올라오면 화면 위에 업데이트 안내가 떠요."],["📥 단계별 불러오기","이제 그림·음악을 전부 받을 때까지 기다리지 않아요. 마을·캐릭터·몬스터·맵처럼 꼭 필요한 파일부터 먼저 받아서 바로 플레이할 수 있고, 스킬 그림·음악·인트로·히든 직업 같은 나머지는 플레이하면서 뒤에서 받아요. 받는 동안에는 화면 아래에 몇 개를 받았는지 작게 보여주고, 다 받으면 사라져요. 아직 안 받은 그림은 도착하는 순간 자동으로 채워져요."],["🚀 업로드본 파일 부족 안내 수정","업로드한 게임에서 파일을 아직 불러오는 중인데 파일이 부족하다고 뜨던 것을 고쳤어요. 이제 그림·음악 파일을 받는 동안에는 몇 개를 받았는지 보여주고, 다 받은 뒤에도 정말 없는 파일이 있을 때만 어떤 파일이 없는지 알려줘요."],["✨ 스킬 이펙트 고퀄리티 코드","스킬 이펙트를 코드로 다시 공들여 만들었어요. 원소마다 색과 입자 모양이 다르고(얼음 결정·번개 갈래·잎사귀·물방울·바위·불꽃 혀), 맞는 순간 십자 섬광과 이중 충격 고리, 결정 파편과 궤도 입자가 터져요. 바닥에는 원소 빛이 반사되고, 폭발 뒤에는 연기와 파편이 길게 남아요. 절전모드에서는 입자가 줄어요. 피해와 판정은 그대로예요."],["⚔️ 양손 횡베기 공격모션","검·도끼·창·메이스·낫을 쓰는 근접 직업 14종(히든 3종 포함)의 기본공격 모션을 양손 횡베기로 바꿨어요. 두 손으로 무기를 잡고 오른쪽에서 왼쪽으로 크게 베고, 이어 때리면 반대쪽으로 되돌려 베요. 궁수·마법사·사제·단검·부채 직업은 원래 모션 그대로예요. 타격 타이밍과 피해는 그대로예요."],["🦵 달리기 다리 속도 완화","달릴 때 다리가 너무 빨리 바뀌어 제대로 안 보이던 것을 고쳤어요. 달리는 이동 속도는 그대로 두고 다리 교체만 늦춰서 한 바퀴가 약 0.34초에서 약 0.50초가 됐어요. 왼발·오른발 착지와 양발이 뜨는 구간이 눈에 들어와요. 이동 속도 옵션이 붙어도 다리가 그만큼 빨라지지 않게 상한도 뒀어요."],["🏃 달리기 모션 다시 그림","전 직업 39종(히든 3종 포함) 달리기 모션을 새로 그렸어요. 정면·후면·옆모습마다 왼발과 오른발이 번갈아 착지하고, 무릎을 높이 드는 구간과 양발이 공중에 뜨는 구간이 이어져요. 팔은 다리와 반대로 크게 흔들리고 망토·머리·옷자락이 뒤로 휘날려요. 외형과 무기는 원래 그대로예요."],["🖥️ 서버 최적화·가상 접속자 테스트","가상 접속자 10·30·50·100명으로 서버를 테스트하고 최적화했어요. 100명 동시 접속에서 서버가 보내는 양이 초당 18.5MB에서 10.8MB로, 이동 응답 지연(p95)이 319ms에서 66ms로 줄었어요. 로그인할 때 게임이 멈추던 것도 고쳐서 동시 로그인 중 지연이 1,687ms에서 68ms가 됐고, 재방문할 때는 게임 파일을 다시 받지 않아요. 서버 파일(server.js)을 같이 올려야 적용돼요."],["🌸 치비풍 빛·그림자","빛과 그림자만 치비풍으로 다듬었어요. 가로등·시설·햇빛 빛 웅덩이가 둥글고 따뜻하게 번지고, 그림자는 짧고 통통하게 눕고 가장자리가 부드러워요. 캐릭터·맵·이펙트 그림은 그대로예요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["💡 픽셀 빛·그림자 투영","픽셀코어 방식으로 빛을 바꿨어요. 가로등·시설·햇빛을 픽셀 격자로 계산해 단계진 빛으로 번지게 했고 밤에는 더 진해요. 그림자는 sprite-gen 투영 수치로 길고 납작하게 눕고 가장자리가 부드럽게 번져요. 설정의 HD-2D 빛 효과로 켜고 끌 수 있어요."],["🌑 그림자 발밑 고정","일부 그림자가 발밑에서 떨어져 떠 보이던 것을 고쳤어요. 그림자 모양의 발·밑동 위치를 그림마다 실측해 실제 발밑에 고정했고, 가로등·시설은 실제 배치 위치를 기준으로 바꿨어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설 그림자가 전부 발밑/밑동에서 시작해 오른쪽 아래로 눕습니다."],["🌑 형태 그림자","그림자가 전부 같은 타원이던 것을 고쳤어요. 이제 캐릭터·NPC·몬스터·보스·펫·나무·가로등·시설마다 실제 그림 모양대로 그림자가 오른쪽 아래로 길게 눕고, 직업과 몬스터 종류에 따라 그림자 형태도 달라요."],["🌑 그림자 수정","HD-2D 긴 그림자가 캐릭터 위에 덮이고 가장자리가 딱 잘려 보이던 것을 고쳤어요. 이제 그림자는 땅에 먼저 그려져 발밑에서 오른쪽 아래로 부드럽게 번지고, NPC·다른 플레이어·펫·보스에게도 같은 그림자가 생기며, 밤에는 햇빛 그림자가 거의 사라져요."],["🌅 HD-2D 빛 효과","2D 화면 그대로 HD-2D 느낌의 빛을 얹었어요. 왼쪽 위에서 따뜻한 햇빛이 비치고 오른쪽 아래는 푸른 그늘이 지며, 나무·캐릭터 그림자가 길게 눕고, 가로등과 시설 둘레에 빛이 번져요(밤에는 더 진해요). 안개가 천천히 흐르고 화면 가장자리는 살짝 가라앉아요. 설정에서 켜고 끌 수 있어요."],["✨ 이상한 이펙트 정리","스킬 이펙트에 코드 도형 아이콘이 떠다니던 것을 빼고, 원래 그린 스프라이트 그림에 원소 빛·입자가 붙는 방식으로 되돌렸어요. 파이어볼처럼 날아가 터지는 연출은 그대로예요."],["⚔️ 공격모션 새로 뽑음","기본공격 모션을 새로 뽑았어요. 준비하며 뒷발로 몸을 틀고, 스윙에서 앞으로 실리며 타격 순간 앞발을 내딛고, 팔로스루 뒤 제자리로 돌아와요. 외형과 무기는 원래 그대로고 기울이거나 눌리는 변형 없이 몸 전체가 움직여요. 타격 타이밍과 피해는 그대로예요."],["🌈 모든 스킬 이펙트 고퀄리티","파이어볼처럼 다른 스킬도 고퀄리티로 만들었어요. 얼음은 결정 조각과 서리 반짝임, 번개는 가지 치는 전격, 바람은 휘감는 궤적, 용암은 떨어지는 덩이, 공허는 빨아들이는 소용돌이, 성빛은 룬 고리, 잎·피·강철도 각자 다른 궤적과 입자가 날아가고 타격 순간 원소마다 다르게 터져요. 마법사·궁수 투사체와 전 직업 스킬에 적용됐고 피해와 판정은 그대로예요."],["🔥 파이어볼 고퀄리티","마법사 화염 폭발탄이 진짜 파이어볼처럼 날아가요. 화염 혀가 뒤로 길게 휘날리고 불씨가 궤적을 남기며, 코어가 소용돌이치다 닿는 순간 섬광·충격 고리·파편·연기와 함께 크게 터져요. 피해와 판정은 그대로예요."],["✨ 이펙트 고퀄리티","캐릭터와 맵은 그대로 두고 스킬·보스·마법사·회전 이펙트만 고퀄리티로 올렸어요. 속성색 빛이 그림 둘레와 바닥에 번지고, 맞는 순간 가장 밝은 코어와 확산 고리, 결정 파편이 함께 터져요. 판정 범위와 피해는 그대로예요."],["⚔️ 스킬 설명에 공격 횟수·타격당 피해","스킬 설명에서 총 위력만 보이던 것을 공격이 몇 번인지, 한 번에 공격력의 몇 % 피해를 주는지로 바꿨어요. 전부 맞으면 합쳐서 얼마인지도 같이 보여요."],["🖼️ 시트 배경 투명·코드 이펙트","모든 스프라이트 시트 배경을 전수 확인해 투명으로 맞췄어요(땅·인트로·일러스트처럼 배경 자체인 그림만 그대로예요). 이펙트 그림은 코드로도 그대로 그려서 네모 배경이나 잘림 없이 보여요."],["🔥 이펙트 잘림 수정","보스·전직·히든 스킬 그림이 네모로 잘려 보이던 것을 고쳤어요. 모든 이펙트 시트 셀 여백을 확인하고 가장자리가 둥글게 사라지게 해서, 잘리거나 옆 프레임과 겹치지 않아요."],["👑 보스 스킬 이펙트 교체","ST.12부터 보스 전용 스킬이 전부 같은 흙 폭발 그림으로 나가던 것을 이름에 맞는 그림으로 바꿨어요(장미·조수·달빛·시간·심장·전쟁·봉인·창조 등). 같은 그림을 타일처럼 깔던 것도 줄이고, 찌그러짐 없이 피해 순간에 가장 크게 터져요. 이펙트는 여전히 예고 장판 밖으로 나가지 않아요."],["✨ 전직 스킬 이펙트 정리","회전·비·파동 스킬 그림이 납작하게 찌그러지던 것과, 스킬마다 겹쳐 뜨던 코드판·잔재·폭발 고리를 걷어냈어요. 스킬 본래 그림이 또렷하게 보여요."],["🌀 패시브 교체","패시브와 전직 특성에서 치명타 확률·회피가 오르던 것을 전부 다른 능력치(공격력·치명타 피해·보스 피해·이동 속도·방어력)로 바꿨어요. 찍어둔 패시브 레벨과 포인트는 그대로예요. 패시브 강화 표시 수치도 실제 효과와 맞췄어요."],["🐺 몬스터 공격력 하향","일반 몬스터·네임드·던전 몬스터와 보스 기본공격력이 전부 30% 낮아졌어요. 도감 수치도 같이 맞춰져요. 보스 예고 스킬의 최대체력 % 피해는 그대로예요."],["👑 보스 강화·ST.12부터 전용 패턴","보스 체력이 스테이지가 오를수록 크게 늘어나요(ST.30 약 3.4배). 스킬 한 번으로 깎을 수 있는 보스 체력은 최대 2.5%까지예요(추가 피해·화상·중독도 포함). ST.12부터 보스마다 전용 스킬 5개씩, 부채꼴 분열·벽·방사선·체커보드·궤도·수축 고리·추적·그리드 등 패턴이 전부 달라요."],["⚔️ 아이템 공격력 상승률 하향","등급별 공격력 배율과 보너스 스탯, 공격력%·추가 피해 옵션을 낮췄어요. 신화 장비 공격력은 예전의 절반 이하예요. 이미 가진 장비도 새 수치로 한 번 맞춰져요(방어력·체력은 그대로)."],["💨 회피율 표시·스킬 회피 불가","상태창에서 회피율을 볼 수 있어요. 회피는 기본공격만 피하고, 보스·몬스터 스킬은 회피율로 피할 수 없어요. 예고 장판을 보고 직접 움직이거나 회피 버튼으로 빠져나와야 해요."],["📖 도감 수치 맞춤","도감이 실제 밸런스와 달라진 부분을 전부 맞췄어요. 몬스터 표는 동·남·서·북 순서로, 네임드는 체력 6배·공격력/방어력 1.65배·경험치 5배로 보여줘요. 드랍 확률은 일반 4%·네임드 15%·보스 30% 두 번으로 고치고, 현재 스테이지 등급 비율도 실제 확률로 보여줘요. 아이템 상한은 실제로 떨어지는 장비 최대치로 바꿨고, 악세사리 체력 최대치와 던전 장비 표시도 실제 값에 맞췄어요."],["👻 영혼 공격 정지·장비 스킬 쿨 30초","죽어서 영혼이 되면 기본공격·스킬·자동사냥이 전부 멈춰요. 장비 스킬 쿨타임은 30초예요."],["💜 장비 퀵슬롯·펫 수정","장비 스킬 퀵슬롯이 회피 버튼과 겹치지 않게 회피 버튼 위로 올렸어요. 죽어서 영혼이 되면 펫이 공격·버프·보호막을 멈춰요."],["⚖️ 스테이지 몬스터·아이템 밸런스","스테이지별 몬스터·보스·장비 곡선을 다시 맞췄어요. 초반 스테이지에서 몬스터만 갑자기 세지던 구간을 완만하게 펼치고, 고스테이지 보스의 추가 성장에는 상한을 뒀어요. 장비는 무기·방어구·악세사리가 슬롯 수에 맞게 떨어지고 일반 몬스터 장비 드랍이 2.5%에서 4%로 올랐어요. 스테이지가 오를수록 좋은 등급이 나올 비중도 조금씩 늘고, 장비 능력치가 0에 가깝게 붙던 것도 최대치의 55% 이상으로 보장돼요. 네임드는 체력 8배에서 6배로 줄고 경험치는 5배로 늘었어요. 이미 갖고 있는 장비 수치는 그대로고 새 드랍부터 적용돼요."],["💜 회피 버튼 색·장비 퀵슬롯 옆으로","회피 버튼이 보라색으로 바뀌었어요. 금색 ✦ 장비 스킬 퀵슬롯은 스킬 줄과 같은 줄에 있지 않고 왼쪽 옆 열로 빠졌어요."],["✦ 장비 스킬 퀵슬롯","장비 스킬이 더 이상 자동으로 나가지 않아요. 스킬 퀵슬롯 옆에 금색 ✦ 장비 스킬 전용 퀵슬롯이 생겼어요. 눌러서 직접 사용하세요. 스킬창에서 넣고 뺄 수 있어요."],["👹 고스테이지 보스 강화","스테이지가 오를수록 보스가 더 세져요. ST.6부터 체력·공격력·방어력이 추가로 올라서, 장비 티어가 3단계쯤 낮으면 보스를 잡기 어려워요. 스테이지 장비로 맞춰 오세요."],["🎯 보스 스킬 이펙트 범위 맞춤","보스 스킬 이펙트가 예고 장판(판정 범위)보다 크게 번지던 것을 고쳤어요. 부채꼴·직선·십자·고리 전부 장판 안에서만 터지고, 고리 안쪽 안전지대도 이펙트가 덮지 않아요."],["👟 달리기 발 모양 수정","달릴 때 발이 뭉개져 보이던 것을 원래 부츠 모양으로 되돌렸어요. 반대쪽 다리가 앞으로 나갈 때는 앞다리가 어둡게, 뒷다리가 밝게 보여서 다리가 바뀌는 게 보여요."],["🏃 달리기 다리 확실히 교차","달릴 때 반대쪽 다리가 앞으로 나갈 때는 보폭과 발 높이가 달라져서 다리가 바뀌는 게 눈에 보여요. 착지 준비 자세도 발을 들어 올려요."],["💰 안 팔리던 장비 수정","다른 직업 스킬 해금 장비까지 전부 보호돼서 안 팔리던 것을 고쳤어요. 이제 현재 직업 해금에 필요한 개수와 잠긴 장비만 제외하고 나머지는 일괄판매·자동판매돼요."],["🏃 전 직업 달리기 다리 교차","전사만이 아니라 모든 직업이 달릴 때 왼다리와 오른다리가 번갈아 앞으로 나가요. 히든 직업도 포함해요."]]
+    version:"2027-01-01-20",date:"2027년 1월 1일",items:[["🧹 작은 바 전부 제거","NPC 하단 바, 퀘스트 추적기·📜 버튼, 튜토리얼 상시 카드, 내린 창 작은 바, 넓은 상호작용 알약 버튼이 화면에 남지 않아요. 퀘스트·튜토리얼은 메뉴와 내린 창 카테고리에서 열어요."],["💬 NPC 카테고리","NPC 창을 대화하기 / 선물하기 / 퀘스트 카테고리로 나눴어요. 카테고리를 눌러 골라서 봐요."],["❤️ 몬스터 체력 수정","몬스터·네임드·보스 체력 숫자와 체력바 비율이 실제 최대체력과 맞게 보정돼요. 숫자가 잘려 보이지 않게 넓혀서 표시해요."],["🏃 스킬 이동 규칙","스킬 시전 동작 중에는 움직일 수 없고, 투사체·연쇄·낙하처럼 몸에서 떠난 뒤에는 움직일 수 있어요. 근접·회전·힐·버프·가드·빔은 시전이 끝날 때까지 제자리예요. 회피는 그대로 돼요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
@@ -30899,9 +30899,9 @@ window.__reportClientError=reportError;
     var t = game.frame || 0;
     for (var i = 0; i < spriteList.length; i++) {
       var s = spriteList[i], alpha = s._baseAlpha, pulse = 1, yOff = 0;
-      if (s._anim === 'fountain') pulse = 1 + Math.sin(t * 0.06) * 0.015;
+      if (s._anim === 'fountain') pulse = 1;
       else if (s._anim === 'warp') alpha *= 0.92 + Math.sin(t * 0.08) * 0.08;
-      else if (s._anim === 'sanctuary') yOff = Math.sin(t * 0.045) * 3;
+      else if (s._anim === 'sanctuary') yOff = 0;
       else if (s._anim === 'lamp') alpha *= 0.94 + Math.sin(t * 0.1 + s._dx) * 0.06;
       s.alpha = alpha;
       s.width = s._w * pulse; s.height = s._h * pulse;
@@ -32037,7 +32037,7 @@ var c=r*(.3+.25*p),g=ctx.createRadialGradient(0,0,1,0,0,c);
 g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');
 ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,c,0,7);ctx.fill();ctx.restore()};
 var D=drawDotMotif;
-drawDotMotif=function(m,x,y,s,a,f,i,fl,ax,ay){return D(m,x,y,s,a,f===undefined?12:Math.max(8,Math.min(14,f)),i,fl,ax,ay)};
+drawDotMotif=function(m,x,y,s,a,f,i,fl,ax,ay){return D(m,x,y,s,a,f===undefined?12:f,i,fl,ax,ay)};
 if(typeof EffectPlayer!=='undefined')EffectPlayer.drawForEffect=function(e,x,y,size,angle,frame,alpha,t,hitT,post){
 if(!e||!e.skillId||['spin','heal','wave','guard'].includes(e._packForm||''))return false;
 this.loadIndex();var en=this.resolve(e.skillId);if(!en)return false;
@@ -32064,5 +32064,467 @@ spawnBurst=function(x,y,c,n,s){return S(x,y,c,Math.max(3,Math.round((n||16)*.4))
 window.__skillFxWhole=1;
 }catch(e){console.error('SKILL_FX_WHOLE_V1',e)}})();
 </script>
+<script>/*SKILL_FX_ANIM_V1 잘림 제거·프레임 애니메이션: 원본 시트 셀 가장자리 알파 0개(여백 12px 이상)라 마스크가 필요 없다. 원형 마스크·반쪽 클립·프레임 고정을 걷어내고 예비->타격->소멸 프레임이 이어지게 재생한다*/
+(function(){try{
+var _cellCache=new Map();
+__fxFeatherCell=function(im,sx,sy,cw,ch,extra){
+ var key=(im&&im.src?im.src.length:'c')+':'+sx+','+sy+','+cw+'x'+ch+(extra||'');
+ var cell=_cellCache.get(key);if(cell)return cell;
+ cell=document.createElement('canvas');
+ cell.width=Math.max(1,Math.round(cw));cell.height=Math.max(1,Math.round(ch));
+ cell.getContext('2d').drawImage(im,sx,sy,cw,ch,0,0,cell.width,cell.height);
+ if(_cellCache.size>900)_cellCache.delete(_cellCache.keys().next().value);
+ _cellCache.set(key,cell);return cell;};
+var _D=drawDotMotif;
+drawDotMotif=function(m,x,y,s,a,f,i,fl,ax,ay){
+ var fr=f===undefined?12:Math.max(0,Math.min(23,f));
+ fr=fr<12?Math.round(6+fr*0.545):Math.round(12+(fr-12)*0.636);
+ return _D(m,x,y,s,a,fr,i,fl,ax,ay);};
+if(typeof EffectPlayer!=='undefined')EffectPlayer.drawForEffect=function(e,x,y,size,angle,frame,alpha,t,hitT,post){
+ if(!e||!e.skillId||['spin','heal','wave','guard'].includes(e._packForm||''))return false;
+ this.loadIndex();var en=this.resolve(e.skillId);if(!en)return false;
+ var rec=this.imageFor(en);if(!rec||!rec.ok||!rec.img.naturalWidth)return false;
+ var cfg=this.configFor(en.id),hit=Math.max(1,Math.min(6,cfg?cfg.hit_frame:4)),ff=hit,pu=0;
+ if(t!==undefined&&hitT!==undefined){
+  if(t<hitT)ff=hit*Math.max(0,Math.min(1,t/Math.max(1,hitT)));
+  else{pu=Math.min(1,(t-hitT)/Math.max(1,post||20));ff=hit+(7-hit)*pu;
+   if(!e._packHit){e._packHit=true;e.onHit&&e.onHit(Object.assign({},en,cfg))}}}
+ var dw=Math.max(84,Math.min(e.skillId==='stone_throw'?420:230,size*2.45*(0.82+(cfg?cfg.scale:1)*0.09)*1.3125));
+ if(en.job==='마법사')dw*=1.25; /*셀 안에 여백을 넣어 다시 담은 아틀라스 보상*/
+ ctx.save();ctx.translate(x,y+(cfg?cfg.offset_y:0)*0.6);
+ if(angle&&['bolt','arrow','slash','shadow','dash','chain','beam','ground','projectile'].includes(e._packForm||''))ctx.rotate(angle);
+ var a=Math.max(0,Math.min(1,alpha===undefined?1:alpha));
+ if(pu>0.8)a*=Math.max(0,1-(pu-0.8)/0.2);
+ ctx.imageSmoothingEnabled=false;
+ var f0=Math.min(7,Math.floor(ff)),f1=Math.min(7,f0+1),frac=ff-f0;
+ ctx.globalAlpha=a;
+ ctx.drawImage(rec.img,f0*84,rec.sy||0,84,84,-dw/2,-dw/2,dw,dw);
+ if(frac>0.03&&f1!==f0&&(typeof PERF_TIER==='undefined'||PERF_TIER<2)){
+  ctx.globalAlpha=a*frac*0.65;
+  ctx.drawImage(rec.img,f1*84,rec.sy||0,84,84,-dw/2,-dw/2,dw,dw);}
+ ctx.restore();e._packDrawn=true;return true};
+drawSkillWrapOne=function(m,cx,cy,rx,a,p,sd,col,f,i,al,sh,rb){
+ if(rb){drawSpinFxSprite(rb,cx,cy,rx,al);return}
+ if(typeof SKILL_WRAP_FRONT!=='undefined'&&!SKILL_WRAP_FRONT)return;
+ ctx.save();ctx.globalAlpha=al;
+ drawCodeMotifGlyph(m,cx,cy,rx*1.15,a,p,sd,col,f,i,false,1,sh?0.82:0.72);
+ ctx.restore();};
+window.__skillFxAnim={version:1,mask:false,packFrames:[0,1,2,3,4,5,6,7],
+ sheetFrame:function(f){f=Math.max(0,Math.min(23,f));return f<12?Math.round(6+f*0.545):Math.round(12+(f-12)*0.636)}};
+}catch(e){console.error('SKILL_FX_ANIM_V1',e)}})();
+</script>
+<script>/*SKILL_NO_TELEGRAPH_V1 캐릭터 스킬 예고 제거, 보스 예고 유지*/
+(function(){try{
+var B={bodyRing:1,rangeRing:1,chargeGauge:1,summonPillar:1,aimLine:1,timelineRing:1};
+var K={projectile:1,ground:1,chain:1,drop:1,rain:1,dash:1,self:1};
+var _sp=spawnEffect;
+spawnEffect=function(e){
+ if(!e||B[e.kind])return;
+ if(e.kind==='muzzleGlow'&&!e.basic)return;
+ if((e.kind==='ring'||e.kind==='shockwave')&&e.skillId)return;
+ if(e.kind==='fx:codeSkill'&&e.skillId&&(e.hitAt||0)>0&&!K[e.mode]){
+  var f=(typeof SKILL_TRAJECTORY_PILOT!=='undefined')?SKILL_TRAJECTORY_PILOT[e.skillId]:null;
+  if(f!=='spin'&&f!=='heal'&&f!=='guard')
+   e=Object.assign({},e,{delay:(e.delay||0)+e.hitAt,hitAt:0,maxLife:Math.max(8,(e.maxLife||30)-e.hitAt)});
+ }
+ return _sp(e);
+};
+if(typeof spawnEnvResidue==='function'){var _er=spawnEnvResidue;
+ spawnEnvResidue=function(x,y,r,c,o){if(o&&o.skillId)return;return _er(x,y,r,c,o)}}
+if(typeof bobUltStart==='function')bobUltStart=function(){};
+var _n={};try{Object.values(JOB_SKILLS).flat().forEach(function(s){_n[s.name]=1})}catch(e){}
+var _at=addText;
+addText=function(x,y,t,c){
+ var s=String(t);
+ if(/^(🛡️ 가드 준비|차징 중…)/.test(s))return;
+ var m=s.match(/^(.+)! \+(.+) HP$/);
+ if(m&&_n[m[1]])return _at(x,y,'+'+m[2]+' HP',c);
+ if(s.endsWith('!')&&_n[s.slice(0,-1)])return;
+ return _at(x,y,t,c);
+};
+var _dc=drawCodeSkillEffect;
+drawCodeSkillEffect=function(e,pr,al){
+ if(!e||(e.mode!=='drop'&&e.mode!=='rain'))return _dc(e,pr,al);
+ var pre=pr*(e.maxLife||1)<(e.hitAt||0),fill=ctx.fill,stroke=ctx.stroke,rect=ctx.fillRect;
+ ctx.fill=function(){var f=String(ctx.fillStyle);
+  if(f==='#1f2937'||(pre&&f==='#1c1917'))return;return fill.apply(ctx,arguments)};
+ ctx.stroke=function(){if(String(ctx.strokeStyle)==='#ef4444')return;
+  return stroke.apply(ctx,arguments)};
+ if(pre)ctx.fillRect=function(x,y,w,h){if(h>200)return;return rect.apply(ctx,arguments)};
+ try{return _dc(e,pr,al)}finally{ctx.fill=fill;ctx.stroke=stroke;ctx.fillRect=rect}
+};
+window.__skillNoTelegraph={version:1,bossTelegraph:true};
+}catch(e){console.error('SKILL_NO_TELEGRAPH_V1',e)}})();
+</script>
+<script>
+/*NPC_BAR_V1+WINDOW_MIN_V1+TRACKER_HIDE_V1+FACILITY_FIX_V1+PLAYER_OPAQUE_V1
+ NPC 큰 대화창 제거->작은 하단 바(대화/선물 펼침, 내리기), 창 내리기, 접속 시 퀘스트 추적기 숨김,
+ 샘 물만/성소 보석만/던전 포탈만 움직임, 빛 레이어 위에 캐릭터 다시 그려 불투명하게*/
+(function(){try{
+var st=document.createElement('style');st.textContent=
+'#quest-dialog{width:min(94vw,430px)!important;max-height:48dvh!important;padding:10px 12px!important;border-width:2px!important;border-radius:16px!important;bottom:calc(148px + env(safe-area-inset-bottom,0px))!important}'
++'#quest-dialog.tw-chat{max-height:60dvh!important}'
++'#modal-panel.tw-min{top:auto!important;bottom:12px!important;left:12px!important;right:12px!important;width:auto!important;max-height:58px!important;overflow:hidden!important;border-radius:16px!important;padding-top:6px!important;padding-bottom:6px!important}'
++'#modal-panel.tw-min>*:not(.modal-head){display:none!important}'
++'.tw-minbtn{flex:none;border:0;border-radius:10px;padding:8px 11px;font-weight:900;cursor:pointer;background:#eadbc0;color:#5b4632;font-size:13px}'
++'#tutorial-card.tw-min>*:not(:first-child){display:none!important}';
+document.head.appendChild(st);
+function esc(s){return typeof escHtml==='function'?escHtml(s):String(s==null?'':s)}
+/* --- NPC 작은 바 --- */
+window.twNpcSec=function(sec){game._npcBarSec=(game._npcBarSec===sec?null:sec);game._npcBarMin=false;openQuestDialog(game._questNpcIdx)};
+window.twNpcMin=function(){game._npcBarMin=!game._npcBarMin;openQuestDialog(game._questNpcIdx)};
+openQuestDialog=function(idx,msg){
+ game._questNpcIdx=idx;
+ if(msg&&msg.indexOf('🎁')!==0)game._npcBarSec=null;
+ var e=document.getElementById('quest-dialog');
+ if(!e){e=document.createElement('div');e.id='quest-dialog';document.body.appendChild(e)}
+ var offers=questOffersForNpc(idx),name=qNpcName(game.stage,idx),p=affinityPoints(game.stage,idx);
+ var min=!!game._npcBarMin,sec=game._npcBarSec;
+ var h='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1;min-width:0">💬 '+esc(name)
+  +' <span style="font-size:12px;color:#9f1239">💗'+p+'/100 '+esc(affinityLabel(p))+'</span></b>'
+  +'<button class="tw-minbtn" onclick="twNpcMin()">'+(min?'▲ 올리기':'▼ 내리기')+'</button>'
+  +'<button class="tw-minbtn" onclick="closeQuestDialog()">✕</button></div>';
+ if(!min){
+  h+='<div style="font-size:13.5px;font-weight:700;color:#6e5b47;margin-top:6px;line-height:1.45">'+esc(msg||affinityDialogIntro(idx,offers))+'</div>';
+  var main=offers.find(function(o){return o.kind==='main'});
+  if(main)h+=mainQuestArtHtml(offers).replace('height:150px','height:82px');
+  if(offers.length)h+=offers.map(function(o){
+   var pct=Math.min(100,Math.round(o.progress/o.goal*100)),btn='';
+   if(o.status==='available')btn='<button class="qbtn go" onclick="acceptQuestOffer(\''+o.kind+'\',\''+o.id+'\')">퀘스트 받기</button>';
+   else if(o.status==='ready')btn='<button class="qbtn go" onclick="claimQuestOffer(\''+o.kind+'\',\''+o.id+'\')">🎁 보상 받기</button>';
+   else btn='<button class="qbtn" disabled>진행 중</button>';
+   return '<div class="qcard" style="padding:8px 10px;margin-top:7px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:14px">📜 '+esc(o.title)+'</b>'
+    +'<span style="font-size:12px;font-weight:900;color:'+(o.status==='ready'?'#16a34a':'#b45309')+'">'+esc(questStatusLabel(o))+' '+formatKoreanNum(o.progress)+'/'+formatKoreanNum(o.goal)+'</span>'+btn+'</div>'
+    +'<div class="qbar" style="margin:5px 0 2px"><i style="width:'+pct+'%"></i></div>'
+    +'<details style="font-size:12.5px;color:#6e5b47;line-height:1.45"><summary style="cursor:pointer;font-weight:800">자세히 · 보상 '+esc(o.reward)+'</summary>'+esc(o.desc)+'<br>의뢰인 '+esc(o.npc)+' · ST.'+o.stage+'</details></div>';
+  }).join('');
+  else h+='<div style="font-size:12.5px;color:#6e5b47;margin-top:6px">지금은 맡길 퀘스트가 없어요.</div>';
+  h+='<div style="display:flex;gap:6px;margin-top:8px"><button class="qbtn" style="flex:1'+(sec==='chat'?';background:#f59e0b;color:#fff':'')+'" onclick="twNpcSec(\'chat\')">💬 대화</button>'
+   +'<button class="qbtn" style="flex:1'+(sec==='gift'?';background:#f59e0b;color:#fff':'')+'" onclick="twNpcSec(\'gift\')">🎁 선물</button></div>';
+  if(sec==='chat')h+=npcChatHtml(idx);
+  if(sec==='gift')h+=giftHtml(idx);
+ }
+ e.innerHTML=h;e.classList.toggle('tw-chat',sec==='chat'&&!min);e.style.display='block';
+};
+var _closeQ=closeQuestDialog;
+closeQuestDialog=function(){game._npcBarMin=false;game._npcBarSec=null;_closeQ()};
+/* --- 창 내리기 (메인 창 전 탭 + 튜토리얼 카드) --- */
+window.toggleModalMin=function(){game._modalMin=!game._modalMin;renderModal()};
+var _rm=renderModal,_lastTab=null;
+renderModal=function(){
+ if(game.activeUiTab!==_lastTab){game._modalMin=false;_lastTab=game.activeUiTab}
+ var r=_rm.apply(this,arguments);
+ try{var panel=document.getElementById('modal-panel'),head=panel&&panel.querySelector('.modal-head');
+  panel&&panel.classList.toggle('tw-min',!!(game._modalMin&&game.activeUiTab));
+  if(head&&game.activeUiTab&&!head.querySelector('.tw-minbtn')){
+   var b=document.createElement('button');b.className='tw-minbtn';b.textContent=game._modalMin?'▲ 올리기':'▼ 내리기';
+   b.onclick=function(ev){ev.stopPropagation();toggleModalMin()};
+   var close=head.querySelector('.modal-close');head.insertBefore(b,close||null);
+  }}catch(err){}
+ return r;
+};
+setInterval(function(){try{var c=document.getElementById('tutorial-card');
+ if(c&&!c.querySelector('.tw-minbtn')){var b=document.createElement('button');b.className='tw-minbtn';b.style.cssText='padding:2px 7px;font-size:11px;pointer-events:auto';
+  b.textContent=c.classList.contains('tw-min')?'▲':'▼';
+  b.onclick=function(ev){ev.stopPropagation();c.classList.toggle('tw-min');b.textContent=c.classList.contains('tw-min')?'▲':'▼'};
+  c.firstChild.appendChild(b)}}catch(err){}},700);
+/* --- 퀘스트 추적기: 접속하면 숨김, 📜 버튼/메뉴로 열기 --- */
+game._questTrackerHidden=true;
+if(typeof enterWithSlot==='function'){var _enter=enterWithSlot;
+ enterWithSlot=function(){var r=_enter.apply(this,arguments);game._questTrackerHidden=true;
+  try{renderQuestTracker()}catch(err){}return r}}
+if(typeof acceptQuestOffer==='function'){var _acc=acceptQuestOffer;
+ acceptQuestOffer=function(){var r=_acc.apply(this,arguments);game._questTrackerHidden=true;
+  try{renderQuestTracker()}catch(err){}return r}}
+/* --- 시설: 구조물 고정, 물/보석만 움직임 --- */
+if(typeof drawNpcDetailPass==='function'){var _detail=drawNpcDetailPass;
+ drawNpcDetailPass=function(){_detail();try{
+  if(game.dungeon||game.farmMap)return;
+  var t=game.frame,ft=game.fountain,sc=game.jobSanctuary;
+  if(ft&&nmVisible(ft.x,ft.y,260)){ /* 샘: 물결·물줄기만 */
+   ctx.save();ctx.lineCap='round';
+   for(var i=0;i<3;i++){var ph=((t*0.011)+i/3)%1;
+    ctx.strokeStyle='rgba(186,230,253,'+(0.55*(1-ph)).toFixed(3)+')';ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.ellipse(ft.x,ft.y-58,14+ph*66,4+ph*17,0,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='rgba(224,242,254,'+(0.5*(1-ph)).toFixed(3)+')';
+    ctx.beginPath();ctx.ellipse(ft.x,ft.y-112,6+ph*30,2+ph*7,0,0,Math.PI*2);ctx.stroke();}
+   ctx.strokeStyle='rgba(186,230,253,0.75)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.lineDashOffset=-t*1.4;
+   [-46,-30,30,46].forEach(function(dx){ctx.beginPath();ctx.moveTo(ft.x+dx,ft.y-104);ctx.quadraticCurveTo(ft.x+dx*1.25,ft.y-84,ft.x+dx*1.35,ft.y-62);ctx.stroke()});
+   ctx.setLineDash([]);ctx.restore();}
+  if(sc&&nmVisible(sc.x,sc.y,280)){ /* 성소: 보석만 제자리 회전 */
+   var gx=sc.x-6,gy=sc.y-52,rot=Math.cos(t*0.045),w=Math.max(3,15*Math.abs(rot));
+   ctx.save();ctx.translate(gx,gy);
+   var gr=ctx.createRadialGradient(0,0,2,0,0,42);
+   gr.addColorStop(0,'rgba(253,224,71,0.34)');gr.addColorStop(1,'rgba(253,224,71,0)');
+   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.fill();
+   ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(w,-6);ctx.lineTo(w*0.55,16);ctx.lineTo(0,28);ctx.lineTo(-w*0.55,16);ctx.lineTo(-w,-6);ctx.closePath();
+   var gg=ctx.createLinearGradient(-w,0,w,0);
+   gg.addColorStop(0,'#c4b5fd');gg.addColorStop(0.5,'#ffffff');gg.addColorStop(1,'#8b5cf6');
+   ctx.fillStyle=gg;ctx.fill();ctx.strokeStyle='rgba(109,40,217,0.75)';ctx.lineWidth=1.6;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,28);ctx.moveTo(-w,-6);ctx.lineTo(w,-6);
+   ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=1.2;ctx.stroke();
+   ctx.restore();}
+ }catch(err){}}}
+/* 던전: 바위 고정, 포탈 소용돌이만 */
+window.__dungeonPortalFx=function(dp){try{
+ var t=game.frame,cx=dp.x,cy=dp.y-66;
+ ctx.save();
+ var gr=ctx.createRadialGradient(cx,cy,4,cx,cy,58);
+ gr.addColorStop(0,'rgba(216,180,254,'+(0.30+Math.sin(t*0.09)*0.08).toFixed(3)+')');
+ gr.addColorStop(1,'rgba(147,51,234,0)');
+ ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(cx,cy,46,56,0,0,Math.PI*2);ctx.fill();
+ ctx.lineCap='round';
+ for(var i=0;i<3;i++){var rx=34-i*9,ry=44-i*11,a0=t*0.055+i*2.1;
+  ctx.strokeStyle='rgba(240,230,255,'+(0.85-i*0.2)+')';ctx.lineWidth=3.2-i*0.6;
+  ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,a0,a0+2.5);ctx.stroke();
+  ctx.strokeStyle='rgba(168,85,247,0.8)';
+  ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,a0+Math.PI,a0+Math.PI+2.2);ctx.stroke();}
+ ctx.restore();
+}catch(err){}};
+/* --- 캐릭터 불투명: 빛 레이어 위에 다시 그리기 --- */
+window.__playerOpaque=function(){try{
+ var p=game.player;if(!p||p._soul||p.hp<=0||typeof gameStarted==='undefined'||!gameStarted)return;
+ ctx.save();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
+ ctx.scale(game.zoom||1,(game.zoom||1)*TILT_25D);
+ ctx.translate(-game.camX,-game.camY);
+ ctx.translate(p.x,p.y);
+ drawJobSprite(ctx,p.job,0,2,1.16,game.frame,game._poseState||{});
+ ctx.restore();
+}catch(err){}};
+window.__npcBarV1={version:1};
+}catch(e){console.error('NPC_BAR_V1',e)}})();
+</script>
+
+<script>
+/*WINDOW_CATEGORY_V1 내리기=작은 바 없이 완전히 닫기, 메뉴 '내린 창' 카테고리에서 다시 열기*/
+(function(){try{
+var LABELS={stats:'상태',equip:'장비',bag:'가방',skill:'스킬',codex:'도감',quest:'📜 퀘스트',cook:'🍲 요리',settings:'⚙️ 설정',party:'👥 파티',trade:'🔁 교환',dev:'🛠 개발자',job:'전직',warp:'차원전이',farm:'농장',shop:'상점',pet:'펫',dungeonAsk:'던전'};
+game._minimizedWindows=game._minimizedWindows||[];
+function list(){return game._minimizedWindows}
+function has(k){return list().some(function(w){return w.key===k})}
+function esc(s){return typeof escHtml==='function'?escHtml(s):String(s==null?'':s)}
+function renderCat(){
+ var pop=document.getElementById('toolbar-popover');if(!pop)return;
+ var cat=document.getElementById('tw-window-category');
+ if(!cat){cat=document.createElement('div');cat.id='tw-window-category';pop.insertBefore(cat,pop.firstChild)}
+ if(!list().length){cat.style.display='none';cat.innerHTML='';return}
+ cat.style.display='block';
+ cat.innerHTML='<div style="font-size:11px;font-weight:900;color:#8a5a1e;padding:5px 10px 2px">🗂 내린 창</div>'
+  +list().map(function(w){return '<button class="tool-popover-item" style="display:block;width:100%" data-tw-open="'+esc(w.key)+'" role="menuitem">'+esc(w.title)+'</button>'}).join('')
+  +'<div style="border-top:1.5px solid rgba(169,126,63,.45);margin:4px 2px"></div>';
+ cat.querySelectorAll('[data-tw-open]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();openWin(b.getAttribute('data-tw-open'))}});
+}
+function add(w){if(!has(w.key))list().push(w);renderCat()}
+function remove(k){game._minimizedWindows=list().filter(function(w){return w.key!==k});renderCat()}
+function openWin(key){
+ var w=list().find(function(x){return x.key===key});if(!w)return;remove(key);
+ try{closeToolbarPopover()}catch(e){}
+ if(w.type==='npc'){game._npcBarMin=false;openQuestDialog(w.idx);return}
+ if(w.type==='tutorial'){try{renderTutorial()}catch(e){}var c=document.getElementById('tutorial-card');if(c){c.classList.remove('tw-min');c.style.display=''}return}
+ game._modalMin=false;game.activeUiTab=w.tab;
+ if(w.tab==='quest')game._questTrackerHidden=true;
+ try{syncMenuActiveStates()}catch(e){}
+ renderModal();
+ if(w.tab==='quest'){try{renderQuestTracker()}catch(e){}}
+}
+window.__twWindowCategory={version:1,render:renderCat,open:openWin,list:list};
+/* 메인 창 내리기: 작은 바를 남기지 않고 완전히 닫아 카테고리로 */
+window.toggleModalMin=function(){
+ var tab=game.activeUiTab;if(!tab)return;
+ var title=LABELS[tab]||tab;
+ try{var head=document.querySelector('#modal-panel .modal-head');
+  if(head){var cl=head.cloneNode(true);cl.querySelectorAll('button').forEach(function(b){b.remove()});
+   var t=cl.textContent.trim();if(t)title=t}}catch(e){}
+ add({key:'tab:'+tab,type:'tab',tab:tab,title:title});
+ game.activeUiTab=null;game._modalMin=false;
+ var panel=document.getElementById('modal-panel');if(panel)panel.classList.remove('tw-min');
+ try{syncMenuActiveStates()}catch(e){}
+ renderModal();
+ if(tab==='quest'){game._questTrackerHidden=true;try{renderQuestTracker()}catch(e){}
+  var rb=document.getElementById('quest-reopen-btn');if(rb)rb.style.display='none';
+  var tr=document.getElementById('quest-tracker');if(tr)tr.style.display='none';}
+};
+/* NPC 대화 내리기: 이름 바 없이 닫고 카테고리로 */
+window.twNpcMin=function(){
+ var idx=game._questNpcIdx,title='💬 NPC 대화';
+ try{title='💬 '+qNpcName(game.stage,idx)}catch(e){}
+ add({key:'npc',type:'npc',idx:idx,title:title});
+ game._npcBarMin=false;closeQuestDialog();
+};
+if(typeof openQuestDialog==='function'){var _oqd=openQuestDialog;
+ openQuestDialog=function(idx,msg){remove('npc');return _oqd(idx,msg)}}
+/* 퀘스트 추적기 닫기(✕)도 📜 버튼 없이 카테고리로 */
+if(typeof closeQuestTracker==='function'){var _cqt=closeQuestTracker;
+ closeQuestTracker=function(ev){add({key:'tab:quest',type:'tab',tab:'quest',title:'📜 퀘스트'});
+  var r=_cqt(ev);var rb=document.getElementById('quest-reopen-btn');if(rb)rb.style.display='none';return r}}
+/* 카테고리에 있는 동안 퀘스트 📜 버튼·추적기는 화면에 안 보임 */
+if(typeof syncQuestReopenBtn==='function'){var _sync=syncQuestReopenBtn;
+ syncQuestReopenBtn=function(show){return _sync(show&&!has('tab:quest'))}}
+/* 메뉴에서 직접 열면 카테고리에서 빠짐 */
+if(typeof selectUiTab==='function'){var _sel=selectUiTab;
+ selectUiTab=function(tab){remove('tab:'+tab);return _sel(tab)}}
+if(typeof openQuestWindow==='function'){var _oqw=openQuestWindow;
+ openQuestWindow=function(){remove('tab:quest');return _oqw()}}
+/* 튜토리얼 카드 내리기도 작은 바 없이 닫고 카테고리로 */
+setInterval(function(){try{
+ renderCat();
+ var c=document.getElementById('tutorial-card');
+ if(c&&has('tutorial')){c.classList.remove('tw-min');c.style.display='none'}
+ if(c&&!c.querySelector('.tw-minbtn')){/* -18 인터벌이 버튼을 붙임 */}
+ var b=c&&c.querySelector('.tw-minbtn');
+ if(b&&!b._twCat){b._twCat=1;b.textContent='▼';b.title='내리기';
+  b.onclick=function(ev){ev.stopPropagation();
+   add({key:'tutorial',type:'tutorial',title:'📜 튜토리얼'});
+   c.classList.remove('tw-min');c.style.display='none'};}
+ var panel=document.getElementById('modal-panel');
+ if(panel&&panel.classList.contains('tw-min'))panel.classList.remove('tw-min');
+}catch(e){}},400);
+renderCat();
+}catch(e){console.error('WINDOW_CATEGORY_V1',e)}})();
+</script>
+<script>
+/*NO_SMALL_BAR_V1+NPC_CATEGORY_V1+MONSTER_HP_FIX_V1+SKILL_MOVE_RELEASE_V1
+ 작은 바 제거, NPC 대화하기/선물하기/퀘스트 카테고리, 몬스터 체력 표시 보정,
+ 시전 중 이동 잠금·몸에서 떠난 뒤 이동 가능*/
+(function(){try{
+var css=document.createElement('style');css.textContent=
+'#quest-tracker,#quest-reopen-btn,#pad-hint{display:none!important}'
++'#modal-panel.tw-min,#tutorial-card.tw-min{display:none!important}'
++'#quest-dialog{top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(94vw,470px)!important;max-height:78dvh!important;padding:14px 16px!important;border-radius:20px!important}'
++'#quest-dialog.tw-chat{max-height:84dvh!important}'
++'.tw-npc-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:10px 0 4px}'
++'.tw-npc-tab{border:1.5px solid #e7dcc6;background:#fffdf8;color:#5b4632;border-radius:13px;padding:11px 4px;font-size:14px;font-weight:900;cursor:pointer}'
++'.tw-npc-tab.on{background:#f59e0b;border-color:#f59e0b;color:#fff}'
++'#sanctuary-btn,#warp-btn,#goddess-btn,#heal-btn,#talk-btn,#dungeon-btn,#farm-btn,#pray-btn{width:58px!important;height:58px!important;min-width:58px!important;max-width:58px!important;padding:0!important;border-radius:50%!important;font-size:0!important;overflow:visible!important;text-overflow:clip!important}'
++'#sanctuary-btn::after,#warp-btn::after,#goddess-btn::after,#heal-btn::after,#talk-btn::after,#dungeon-btn::after,#farm-btn::after,#pray-btn::after{display:block;font-size:26px;line-height:54px;text-align:center}'
++"#talk-btn::after{content:'💬'}#heal-btn::after{content:'💧'}#warp-btn::after{content:'🌀'}#goddess-btn::after{content:'🙏'}#pray-btn::after{content:'🌙'}#sanctuary-btn::after{content:'✦'}#dungeon-btn::after{content:'🏰'}#farm-btn::after{content:'🌾'}";
+document.head.appendChild(css);
+[['talk-btn','말 걸기'],['heal-btn','회복의샘 — 회복하기'],['warp-btn','차원전이장치 — 스테이지 이동'],['goddess-btn','엘라여신상 — 기도하기'],['pray-btn','엘라여신상 — 기도하기'],['sanctuary-btn','전직의성소 — 전직하기'],['dungeon-btn','던전 — 입장하기'],['farm-btn','텃밭']].forEach(function(x){var e=document.getElementById(x[0]);if(e){e.title=x[1];e.setAttribute('aria-label',x[1])}});
+/* 퀘스트 진행도·재열기 버튼은 화면에 남기지 않는다. 퀘스트는 메뉴/내린 창에서 연다. */
+if(typeof renderQuestTracker==='function')renderQuestTracker=function(){game._questTrackerHidden=true;var e=document.getElementById('quest-tracker');if(e)e.style.display='none';var b=document.getElementById('quest-reopen-btn');if(b)b.style.display='none'};
+if(typeof syncQuestReopenBtn==='function')syncQuestReopenBtn=function(){var b=document.getElementById('quest-reopen-btn');if(b)b.style.display='none'};
+if(typeof renderModal==='function'){var _rm20=renderModal;renderModal=function(){var r=_rm20.apply(this,arguments);try{var p=document.getElementById('modal-panel');if(p&&game.activeUiTab==='quest'&&p.innerHTML.indexOf('진행도는 왼쪽 위에도 보여요')>=0)p.innerHTML=p.innerHTML.replace('진행도는 왼쪽 위에도 보여요.','진행도는 이 창에서 확인해요.')}catch(e){}return r}}
+/* 튜토리얼 카드도 처음부터 화면에 남기지 않고 내린 창 카테고리에 넣는다. */
+var _tutOpened=false,_tutWasInCat=false;
+setInterval(function(){try{
+ var c=document.getElementById('tutorial-card');if(!c||!game._tutorial)return;
+ var list=game._minimizedWindows=game._minimizedWindows||[];
+ var has=list.some(function(w){return w.key==='tutorial'});
+ if(has){_tutWasInCat=true;_tutOpened=false;c.style.display='none';var h=document.getElementById('tutorial-highlight');if(h)h.style.display='none';return}
+ if(_tutWasInCat){_tutWasInCat=false;_tutOpened=true;return}
+ if(_tutOpened)return;
+ if(c.style.display!=='none'&&getComputedStyle(c).display!=='none'){
+  list.push({key:'tutorial',type:'tutorial',title:'📜 튜토리얼'});
+  c.style.display='none';var h2=document.getElementById('tutorial-highlight');if(h2)h2.style.display='none';
+  if(window.__twWindowCategory)__twWindowCategory.render();
+ }
+}catch(e){}},350);
+/* NPC 창: 대화하기 / 선물하기 / 퀘스트 카테고리 선택 */
+window.twNpcTab=function(tab){game._npcTab=tab;openQuestDialog(game._questNpcIdx)};
+if(typeof openQuestDialog==='function'){var _openNpc20=openQuestDialog;
+openQuestDialog=function(idx,msg){
+ try{
+  var offers=questOffersForNpc(idx);
+  if(msg&&msg.indexOf('🎁')===0)game._npcTab='gift';
+  else if(msg&&/선물|친해져서 드리고/.test(msg))game._npcTab='gift';
+  else if(msg&&/퀘스트|보상|부탁/.test(msg))game._npcTab='quest';
+  if(game._npcTab!=='chat'&&game._npcTab!=='gift'&&game._npcTab!=='quest')
+   game._npcTab=offers.some(function(o){return o.status==='ready'||o.status==='available'})?'quest':'chat';
+  game._npcBarSec=game._npcTab==='chat'?'chat':game._npcTab==='gift'?'gift':null;
+  game._npcBarMin=false;
+ }catch(e){}
+ var r=_openNpc20(idx,msg);
+ try{
+  var e=document.getElementById('quest-dialog');if(!e)return r;
+  e.classList.toggle('tw-chat',game._npcTab==='chat');
+  if(window.__npcIllustImg&&!e.querySelector('.hj-npc-portrait')){
+   var cell=Math.max(0,Math.min(29,(game.stage||1)-1))*3+(idx||0);
+   var wrap=document.createElement('div');wrap.className='hj-npc-portrait';
+   wrap.style.cssText='display:flex;gap:10px;align-items:center;margin-bottom:4px';
+   var prof=null;try{prof=npcChatProfile(idx)}catch(err){}
+   var info=document.createElement('div');
+   info.innerHTML='<div style="font-size:12px;font-weight:800;color:#8a6a42">ST.'+(game.stage||1)+' 마을 사람</div>'+(prof?'<div style="font-size:13px;font-weight:700;color:#6e5b47">'+escHtml(prof.species)+' · '+escHtml(prof.role)+'<br>'+escHtml(prof.personality)+'</div>':'');
+   var cv=document.createElement('canvas');cv.width=208;cv.height=278;cv.dataset.hjw=104;cv.dataset.hjh=139;
+   cv.style.cssText='width:104px;height:139px;flex:0 0 auto;border-radius:16px;border:2px solid #e3c98f;background:#fff3d6;box-shadow:0 4px 14px rgba(120,80,20,.25)';
+   var im=window.__npcIllustImg;var drawP=function(){if(!im.naturalWidth)return;var g=cv.getContext('2d');var cw=im.naturalWidth/10,ch=im.naturalHeight/10;g.drawImage(im,(cell%10)*cw,Math.floor(cell/10)*ch,cw,ch,0,0,208,278)};drawP();if(!im.complete)im.addEventListener('load',drawP);
+   wrap.appendChild(cv);wrap.appendChild(info);e.insertBefore(wrap,e.firstChild);
+  }
+
+  var kids=Array.prototype.slice.call(e.children);
+  var portrait=e.querySelector('.hj-npc-portrait');
+  var header=kids.find(function(k){return k!==portrait&&k.querySelector&&k.querySelector('.tw-minbtn')});
+  var tabs=document.createElement('div');tabs.className='tw-npc-tabs';tabs.setAttribute('role','tablist');
+  tabs.innerHTML=[['chat','💬 대화하기'],['gift','🎁 선물하기'],['quest','📜 퀘스트']].map(function(t){
+   return '<button class="tw-npc-tab'+(game._npcTab===t[0]?' on':'')+'" role="tab" aria-selected="'+(game._npcTab===t[0])+'" onclick="twNpcTab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
+  if(header&&header.nextSibling)e.insertBefore(tabs,header.nextSibling);else if(header)e.appendChild(tabs);else e.insertBefore(tabs,e.firstChild);
+  kids.forEach(function(k){
+   if(k===portrait||k===header)return;
+   var txt=k.textContent||'';
+   var isOldBtns=k.querySelector&&Array.prototype.some.call(k.querySelectorAll('button'),function(b){return b.textContent.trim()==='💬 대화'||b.textContent.trim()==='🎁 선물'});
+   if(isOldBtns){k.style.display='none';return}
+   var isQuest=k.classList&&k.classList.contains('qcard')||txt.indexOf('지금은 맡길 퀘스트가 없어요')>=0||!!(k.querySelector&&k.querySelector('img')&&txt.indexOf('ST.')<0&&k.querySelector('img').alt==='');
+   var isChat=!!(k.querySelector&&k.querySelector('#npc-chat-log'));
+   var isGift=txt.indexOf('🎁 선물하기')>=0||txt.indexOf('선물할 재료')>=0;
+   if(game._npcTab==='quest')k.style.display=(isChat||isGift)?'none':'';
+   else if(game._npcTab==='chat')k.style.display=isQuest?'none':'';
+   else k.style.display=isQuest?'none':'';
+  });
+ }catch(e){}
+ return r;
+};}
+/* 몬스터 체력: 실제 최대체력 기준으로 보정하고, 숫자가 잘리지 않게 정확히 표시한다. */
+function hpText(cur,max){
+ cur=Math.max(0,Math.min(max,Math.ceil(Number(cur)||0)));max=Math.max(1,Math.ceil(Number(max)||1));
+ var exact=cur.toLocaleString('ko-KR')+' / '+max.toLocaleString('ko-KR');
+ if(exact.length<=17)return exact;
+ return formatKoreanNum(cur)+' / '+formatKoreanNum(max)+' ('+Math.round(cur/max*100)+'%)';
+}
+window.__monsterHpText=hpText;
+function fixHp(g,expected){
+ if(!g)return;
+ if(expected>0&&Math.round(g.maxHp)!==Math.round(expected)){
+  var ratio=g.maxHp>0?Math.max(0,Math.min(1,g.hp/g.maxHp)):1;
+  g.maxHp=Math.round(expected);g.hp=g.hp<=0?0:Math.max(1,Math.round(g.maxHp*ratio));
+  delete g._hpTxtHp;delete g._hpTxtMax;delete g._hpTxt;delete g._hpCanvasTxt;
+ }
+ if(!isFinite(g.maxHp)||g.maxHp<1)g.maxHp=1;
+ if(!isFinite(g.hp))g.hp=g.maxHp;
+ g.hp=Math.max(0,Math.min(g.maxHp,g.hp));
+}
+function auditMonsterHp(){
+ try{
+  if(typeof game==='undefined'||!game.player)return;
+  (game.golems||[]).forEach(function(g){
+   var expected=0;
+   if(!game.dungeon&&!game.farmMap&&!g._splitChild&&typeof balanceMonsterStats==='function'){
+    expected=balanceMonsterStats(game.stage,g.zone).hp;
+    if(g.namedSpawn||g.elite)expected=Math.round(expected*6);
+   }
+   fixHp(g,expected);
+  });
+  if(game.northBoss)fixHp(game.northBoss,(!game.dungeon&&typeof balanceBossStats==='function')?balanceBossStats(game.stage).hp:0);
+ }catch(e){}
+}
+window.__monsterHpAudit=auditMonsterHp;
+setInterval(auditMonsterHp,700);auditMonsterHp();
+/* 스킬 이동: 시전 동작 중 잠금, 몸에서 떠난 뒤 이동 가능.
+   근접·회전·힐/버프·가드·빔·흡입처럼 몸에 붙은 스킬은 끝까지 잠근다. */
+var RELEASED={singleProjectile:1,arcaneBolt:1,multiShot:1,spiralArrow:1,chainStrike:1,groundSummon:1,rainField:1,dropSingle:1};
+playerSkillMoveLocked=function(p){
+ if(!p)return false;
+ if(p._soul||p.hp<=0)return true;
+ var tl=p._skillTimeline;
+ if(tl){
+  if(tl.phase==='linkWait')return false;
+  if(RELEASED[tl.kind]&&(tl.phase==='active'||tl.phase==='recovery'))return false;
+  return true;
+ }
+ return p.skillTimer>0;
+};
+window.__noSmallBar={version:1,removed:['NPC 하단 바','퀘스트 추적기','퀘스트 재열기 버튼','튜토리얼 상시 카드','내린 창 작은 바','상호작용 넓은 알약 버튼','패드 힌트 바'],npcTabs:['대화하기','선물하기','퀘스트'],releasedKinds:Object.keys(RELEASED)};
+}catch(e){console.error('NO_SMALL_BAR_V1',e)}})();
+</script>
+
 </body>
 </html>
