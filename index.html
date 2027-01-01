@@ -12476,34 +12476,13 @@ function skillApplyV2Mix(a, b, u) {
     const c = A.map((v, i) => Math.round(v + (B[i] - v) * u));
     return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
 }
-// SKILL_ELEMENT_NAME_V1: 속성 색은 스킬 이름으로 먼저 정한다. 위에 있는 규칙이 우선.
-const SKILL_NAME_ELEMENT_RULES = [
-    ['#f97316', /화염|불꽃|용암|화산|잿|화형|성화/],
-    ['#38bdf8', /얼음|아이스|프로스트|빙결|서리|냉기/],
-    ['#facc15', /번개|뇌전|낙뢰|천둥|성뢰|청뢰|라이트닝/],
-    ['#84cc16', /맹독|독(?!수리)/],
-    ['#dc2626', /선혈|핏빛|피의|피바람|혈|붉은/],
-    ['#a5b4fc', /달빛|월광|월영|월화|월검|초승달|달그림자|달의|달가면|달부채/],
-    ['#8b5cf6', /그림자|암흑|암야|어둠|심연|공허|흑|망령|망자|사신|죽음|영혼|해골|저승|유령|환영|팬텀|몽환|혼돈|무저갱|밤/],
-    ['#fbbf24', /성광|성역|성검|성전|성기사|성사자|성수|성배|성서|성정|성벽|성당|성가|성무|축복|은총|여신|천사|천상|천벌|(?<![은핏별달])빛|태양|새벽|후광|창세|신검|세라핌/],
-    ['#b07d2b', /대지|지진|바위|조약돌|지면/],
-    ['#2fbf9b', /바람|질풍|폭풍|돌풍|선풍|윈드|회오리/],
-    ['#4ade80', /숲|덩굴|잎|나무|초원|야생|꽃/],
-    ['#7c5cff', /마력|비전|원소|룬|차원|시간|우주|은하|별|중력|그래비티/]
-];
-function skillNameElement(name) {
-    const hit = SKILL_NAME_ELEMENT_RULES.find(([, re]) => re.test(name || ''));
-    return hit ? hit[0] : null;
-}
 function skillApplyV2Palette(e) {
     const sk = e && e.skillId && typeof SKILL_DEF_BY_ID !== 'undefined' ? SKILL_DEF_BY_ID[e.skillId] : null;
     const family = sk && typeof skillFamilyOf === 'function' ? skillFamilyOf(sk) : 'novice';
     const famColor = { novice: '#d6a35c', warrior: '#e5484d', paladin: '#f5b301', mage: '#7c5cff',
         priest: '#f7c948', inquisitor: '#f97316', rogue: '#9d4edd', archer: '#3fae5a' }[family] || '#d6a35c';
     const text = ((e && e.motif) || '') + ' ' + ((sk && sk.name) || '') + ' ' + ((e && e.fxType) || '');
-    let elem = sk ? skillNameElement(sk.name) : null;
-    // 이름이 있는 스킬은 모티프 단어(arrowStorm 등)에 끌려가지 않고, 못 찾으면 직업색을 쓴다.
-    if (!sk) {
+    let elem = null;
     if (/fire|ember|flame|lava|sun|phoenix|화염|불꽃|태양|용암|잿/.test(text)) elem = '#f97316';
     else if (/ice|frost|snow|crystal|얼음|빙결|서리|눈보라/.test(text)) elem = '#38bdf8';
     else if (/lightning|thunder|storm|번개|뇌전|낙뢰/.test(text)) elem = '#facc15';
@@ -12515,7 +12494,6 @@ function skillApplyV2Palette(e) {
     else if (/quake|earth|stone|rock|대지|지진|조약돌|바위/.test(text)) elem = '#b07d2b';
     else if (/wind|gale|feather|hawk|바람|선풍|깃털/.test(text)) elem = '#2fbf9b';
     else if (/leaf|nature|blessing|들꽃|자연|축복/.test(text)) elem = '#4ade80';
-    }
     const main = elem ? skillApplyV2Mix(elem, famColor, 0.18) /*LEARN_GIF_APPLY2_V1*/
         : skillApplyV2Mix(famColor, (e && e.color) || famColor, 0.30);
     return { main, core: '#ffffff', family, smoke: skillApplyV2Mix(main.startsWith('#') ? main : famColor, '#6f6878', 0.68) };
@@ -18617,9 +18595,9 @@ function renderPartyBody() {
             ${amLeader && m.id !== MULTI_ID ? `<button class="action-btn" onclick="kickPartyMember('${m.id}')">내보내기</button>` : ''}</div>`;
         }).join('') + `<button class="ref-cta" style="background:#ef4444 !important;color:#fff !important" onclick="leaveParty()">파티 탈퇴</button>`;
     }
-    const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID && !isPartyMember(rp.id));
+    const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID && !isPartyMember(rp.id)).sort((a,b)=>(Math.abs(a.stage-game.stage)-Math.abs(b.stage-game.stage))||(Math.abs(a.level-game.player.level)-Math.abs(b.level-game.player.level)));
     body += `<div class="ref-sec">접속 중인 유저</div>` + (others.length ? others.map(rp =>
-        `<div class="slot-row"><div style="flex:1"><b>${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}${rp.partyId ? ' · 파티 중' : ''}</span></div>
+        `<div class="slot-row"><div style="flex:1"><b>${rp.ai ? '🤖 ' : ''}${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}${rp.partyId ? ' · 파티 중' : ''}</span></div>
          <button class="action-btn skill" ${rp.partyId || (game.party && game.party.members.length >= 4) ? 'disabled' : ''} onclick="inviteToParty('${rp.id}', '${String(rp.name).replace(/['\\]/g, '')}')">초대</button></div>`).join('')
         : `<div class="ref-sub">지금 접속한 다른 유저가 없어요. 같은 스테이지가 아니어도 초대할 수 있어요.</div>`);
     return body;
@@ -18835,10 +18813,10 @@ function renderTradeBody() {
     if (game.tradeInvite)
         body += `<div class="slot-row"><div style="flex:1"><b>🔁 ${escHtml(game.tradeInvite.fromName)}님의 교환 신청</b></div><div class="ref-btns"><button class="action-btn skill" onclick="respondTradeInvite(true)">수락</button><button class="action-btn" onclick="respondTradeInvite(false)">거절</button></div></div>`;
     if (!t) {
-        const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID);
+        const others = (game.allRemotePlayers || []).filter(rp => rp.id !== MULTI_ID).sort((a,b)=>(Math.abs(a.stage-game.stage)-Math.abs(b.stage-game.stage))||(Math.abs(a.level-game.player.level)-Math.abs(b.level-game.player.level)));
         body += `<div class="ref-sub">접속 중인 유저에게 교환을 신청하세요. 양쪽이 아이템·골드·작물을 올리고 <b>준비 완료 → 최종 교환</b>까지 눌러야 확정돼요. 상대가 내용을 바꾸면 준비가 풀려요.</div>`;
         body += `<div class="ref-sec">접속 중인 유저</div>` + (others.length ? others.map(rp =>
-            `<div class="slot-row"><div style="flex:1"><b>${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}</span></div>
+            `<div class="slot-row"><div style="flex:1"><b>${rp.ai ? '🤖 ' : ''}${escHtml(rp.name)}</b> <span style="font-size:11px;color:#6e5b47">${escHtml(rp.job || '')} Lv.${rp.level} · ST.${rp.stage}</span></div>
              <button class="action-btn skill" onclick="inviteToTrade('${rp.id}', '${String(rp.name).replace(/['\\]/g, '')}')">교환 신청</button></div>`).join('')
             : `<div class="ref-sub">지금 접속한 다른 유저가 없어요.</div>`);
         return body;
@@ -19166,7 +19144,7 @@ function drawRemotePlayers() {
         ctx.restore();
         ctx.font = 'bold 11px sans-serif';
         const _isParty = isPartyMember(rp.id);
-        const label = `${_isParty ? (game.party.leader === rp.id ? '👑 ' : '👥 ') : ''}Lv.${rp.level} ${rp.name}`;
+        const label = `${_isParty ? (game.party.leader === rp.id ? '👑 ' : '👥 ') : ''}${rp.ai ? '🤖 ' : ''}Lv.${rp.level} ${rp.name}`;
         const w = ctx.measureText(label).width + 16;
         ctx.fillStyle = _isParty ? 'rgba(12,74,110,0.92)' : 'rgba(20,60,35,0.85)';
         ctx.beginPath(); ctx.roundRect(_disp.x - w / 2, _disp.y - 130, w, 19, 8); ctx.fill(); // MULTI_MERGE_V1
@@ -27572,7 +27550,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-01-22",date:"2027년 1월 1일",items:[["🧍 캐릭터 반투명 수정","캐릭터 그림 자체가 반투명하던 직업(마법사 등)의 몸을 불투명하게 구웠어요. 뒤 배경이 비쳐 보이지 않아요."],["🎁 아이템 줍기·퀘스트 팝업","서버 응답 알림 반복을 없앴고, 캐릭터로 들어가면 퀘스트 팝업·버튼이 안 떠요. 몬스터 체력 숫자는 항상 보여요."]]
+    version:"2027-01-02-02",date:"2027년 1월 2일",items:[["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
@@ -32745,6 +32723,133 @@ if(typeof drawJobSprite==='function'){var _djs=drawJobSprite;
 window.__playerOpaque=function(){};
 window.__playerOpaqueV2={version:2,bakeJob:bakeJob,baked:baked};
 }catch(e){console.error('PLAYER_OPAQUE_V2',e)}})();
+</script>
+
+<script>
+/* FX_COMBO_V1 속성×형태×등급 조합 이펙트.
+   그린 스프라이트 본체는 그대로 두고, 이름 자동 분류로 속성 입자·형태 움직임·등급 타임라인을 얹는다.
+   예고 표시·이름 표시는 넣지 않는다. 입자는 총 200개 풀 재사용, lighter 합성. */
+(function(){try{
+var ELEMENTS=[
+ {k:'fire',c:'#ff6a2a',re:/화염|불|염|용암|작열|폭염/},
+ {k:'ice',c:'#8fdcff',re:/빙|얼음|서리|설원|한기|냉기|프로스트|아이스/},
+ {k:'thunder',c:'#ffe84a',re:/뇌|번개|벼락|전격|라이트닝|청뢰/},
+ {k:'wind',c:'#9dffb0',re:/풍|바람|선풍|질풍|돌풍|회오리/},
+ {k:'dark',c:'#9b5cff',re:/암흑|흑|마왕|심연|그림자|공허|저주|망령/},
+ {k:'holy',c:'#fff3c4',re:/성광|신성|천사|빛|성검|성기사|여명|축복|심판/},
+ {k:'none',c:'#ffffff',re:/$^/}];
+var SHAPES=[
+ {k:'buff',re:/치유|회복|강화|성가|종소리|가호|축복|술$|진$|노래|기도|방벽|소환|맹세/},
+ {k:'slash',re:/참|검|베기|검무|선풍|교차|절단|회전|난무|춤|격검/},
+ {k:'shot',re:/탄|시$|창|사격|화살|투척|연쇄|빔|광선|투사|매 습격/},
+ {k:'area',re:/폭|우$|파$|폭풍|소용돌이|강림|심판|노바|웨이브|필드|파동|폭발|비$|지진|해일/},
+ {k:'hit',re:/권|격|타|충격|돌격|강타|내려찍기/}];
+var OVERRIDES={
+ '화염 폭발탄':['fire','shot'],'아이스 스톰':['ice','area'],'아이스 스피어':['ice','shot'],
+ '프로스트 웨이브':['ice','area'],'라이트닝 노바':['thunder','area'],'연쇄 번개':['thunder','shot'],
+ '용암 강타':['fire','hit'],'용암 비':['fire','area'],'여명의 성가':['holy','buff'],
+ '축복의 종소리':['holy','buff'],'힘찬 이연참':['none','slash'],'조약돌 투척':['none','shot'],
+ '은빛 매 소환':['wind','shot'],'그래비티 필드':['dark','area'],'마력 회복진':['holy','buff']};
+var GRADES=[ // 일반/상급/궁극: 예비·발동·타격정지·잔상(ms), 입자, 흔들림px
+ {pre:80,fire:120,stop:30,after:150,n:10,shake:0},
+ {pre:150,fire:200,stop:60,after:250,n:25,shake:3},
+ {pre:400,fire:300,stop:120,after:450,n:60,shake:8}];
+var nameById={};
+try{[typeof JOB_SKILLS!=='undefined'?JOB_SKILLS:null,typeof THIRD_SKILLS!=='undefined'?THIRD_SKILLS:null,
+ typeof EXTRA_SKILLS!=='undefined'?EXTRA_SKILLS:null,typeof HJ_SKILLS!=='undefined'?HJ_SKILLS:null]
+ .forEach(function(src){if(!src)return;Object.values(src).forEach(function(list){
+  (Array.isArray(list)?list:[]).forEach(function(sk){if(sk&&sk.id)nameById[sk.id]=sk.name;});});});}catch(e){}
+function getFx(name,tier){
+ var ov=OVERRIDES[name],el='none',sh='hit';
+ if(ov){el=ov[0];sh=ov[1];}
+ else{
+  for(var i=0;i<ELEMENTS.length;i++)if(ELEMENTS[i].re.test(name)){el=ELEMENTS[i].k;break;}
+  for(var j=0;j<SHAPES.length;j++)if(SHAPES[j].re.test(name)){sh=SHAPES[j].k;break;}
+ }
+ var grade=tier>=3?2:tier===2?1:0;
+ var col=(ELEMENTS.find(function(e){return e.k===el})||ELEMENTS[6]).c;
+ return {element:el,shape:sh,grade:grade,color:col,timeline:GRADES[grade]};
+}
+
+/*FX_AUDIT_FIX_V1 패스 클립 제거(방향별 잘림), 회전 누락 2종, 소멸 회색 프레임 제외*/
+try{
+ if(typeof SPIN_FX_ROW!=='undefined'){if(SPIN_FX_ROW['skill300_000']===undefined)SPIN_FX_ROW['skill300_000']=0;
+  if(SPIN_FX_ROW['skill300_023']===undefined)SPIN_FX_ROW['skill300_023']=1;}
+ var _dse=drawSkillEffects;
+ drawSkillEffects=function(pass){ if(!pass)return; var eff=game.effects||[],sv=eff.map(function(e){return e.mode});
+  eff.forEach(function(e){if(e.kind==='fx:codeSkill')e.mode='projectile'});
+  try{return _dse(pass)}finally{eff.forEach(function(e,i){e.mode=sv[i]})}};
+}catch(e){console.error('FX_AUDIT_FIX_V1',e)}
+
+window.__fxCombo={getFx:getFx,elements:ELEMENTS,shapes:SHAPES,overrides:OVERRIDES,
+ audit:function(){var counts={},total=0;
+  Object.values(nameById).forEach(function(name){total++;
+   var f=getFx(name,1),key=f.element+'/'+f.shape;counts[key]=(counts[key]||0)+1;});
+  return {total:total,counts:counts};}};
+/* 입자 풀 200개 재사용 */
+var pool=[],pending=[],rafOn=false;
+function burst(e,fx){
+ var g=fx.timeline,x=(e.tx!=null?e.tx:e.x),y=(e.ty!=null?e.ty:e.y)-36;
+ if(fx.shape==='buff'){x=e.x;y=e.y-20;}
+ var ang=(e.angle!=null?e.angle:Math.atan2((e.ty||e.y)-e.y,(e.tx||e.x)-e.x));
+ for(var i=0;i<g.n;i++){
+  if(pool.length>=200)pool.shift();
+  var v=0.7+Math.random()*0.6; /* ±30% */
+  var a=ang+(Math.random()-0.5)*(fx.shape==='slash'?1.5:Math.PI*2);
+  var sp=(fx.shape==='buff'?0.5:2.6)*v*(0.6+fx.grade*0.35);
+  pool.push({x:x+(Math.random()-0.5)*30,y:y+(Math.random()-0.5)*24,
+   vx:Math.cos(a)*sp,vy:fx.shape==='buff'?-sp:Math.sin(a)*sp*0.75,
+   r:(2.2+Math.random()*2.6)*v,life:1,decay:0.018*v*(150/Math.max(60,g.after)),
+   color:fx.color,shape:fx.shape,spin:Math.random()*6.28});
+ }
+ if(g.shake>0&&typeof game!=='undefined')game.shake=Math.max(game.shake||0,g.shake);
+ if(g.stop>0&&typeof game!=='undefined'&&game.player)
+  game.player._hitStop=Math.max(game.player._hitStop||0,Math.round(g.stop/16.7));
+ startRaf();
+}
+function startRaf(){if(rafOn)return;rafOn=true;requestAnimationFrame(step);}
+function step(){
+ rafOn=false;
+ var now=performance.now();
+ for(var i=pending.length-1;i>=0;i--)if(now>=pending[i].at){burst(pending[i].e,pending[i].fx);pending.splice(i,1);}
+ if(pool.length&&typeof ctx!=='undefined'&&typeof game!=='undefined'&&game.player){
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;
+  ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
+  ctx.scale(game.zoom||1,(game.zoom||1)*TILT_25D);ctx.translate(-game.camX,-game.camY);
+  for(var j=pool.length-1;j>=0;j--){var p=pool[j];
+   p.x+=p.vx;p.y+=p.vy;p.vx*=0.92;p.vy=p.vy*0.92+(p.shape==='buff'?-0.02:0.03); /* 처음 빠르게, 끝 느리게 */
+   p.life-=p.decay;p.spin+=0.12;
+   if(p.life<=0){pool.splice(j,1);continue;}
+   ctx.globalAlpha=Math.max(0,Math.min(1,p.life))*0.85;ctx.fillStyle=p.color;
+   ctx.beginPath();ctx.arc(p.x,p.y,p.r*(0.5+p.life*0.7),0,6.283);ctx.fill();
+  }
+  ctx.restore();
+ }
+ if(pool.length||pending.length)startRaf();
+}
+if(typeof spawnEffect==='function'&&!spawnEffect.__fxCombo){
+ var orig=spawnEffect;
+ var wrapped=function(e){
+  try{
+   if(e&&e.kind==='fx:codeSkill'&&e.skillId){
+    var name=nameById[e.skillId]||'';
+    var tier=typeof skillTierOf==='function'?skillTierOf(e.skillId):1;
+    var fx=getFx(name,tier);
+    e={};for(var k in arguments[0])e[k]=arguments[0][k];
+    e._fxCombo=fx;
+    e.radius=(e.radius||95)*0.88; /* 셀 칸 여백: 본체가 칸 끝까지 차지 않게 */
+    if(e._sizeScale!==undefined)e._sizeScale*=0.9;
+    e.color=fx.element==='none'?e.color:fx.color;
+    var hitMs=(e.hitAt!=null?e.hitAt*16.7:fx.timeline.pre);
+    pending.push({at:performance.now()+Math.min(hitMs,fx.timeline.pre+fx.timeline.fire),e:e,fx:fx});
+    startRaf();
+   }
+  }catch(err){}
+  return orig(e);
+ };
+ wrapped.__fxCombo=1;spawnEffect=wrapped;
+}
+}catch(err){console.error('FX_COMBO_V1',err)}})();
 </script>
 </body>
 </html>

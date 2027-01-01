@@ -21,7 +21,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-01-22';
+const SERVER_VERSION = '2027-01-02-02';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -64,7 +64,7 @@ function healthInfo() {
     return { ok: true, version: SERVER_VERSION,
              startedAt: new Date(monitor.startedAt).toISOString(),
              uptimeSec: Math.floor((Date.now() - monitor.startedAt) / 1000),
-             players: players.size, connections: clients.size, ws,
+             players: players.size, aiOnline: [...players.keys()].filter(k=>k.startsWith('ai_')).length, aiTotal: 50, connections: clients.size, ws,
              memoryMB: Math.round(mem.rss / 1048576), heapMB: Math.round(mem.heapUsed / 1048576),
              requests: monitor.requests, db: !!(DB_URL && DB_TOKEN),
              errors: { client: monitor.clientErrors, server: monitor.serverErrors, http5xx: monitor.http5xx },
@@ -241,7 +241,7 @@ function partyStateOf(party) {
     return { partyId: party.id, leader: party.leader, members: [...party.members].map(id => {
         const st = players.get(id) && players.get(id).state;
         return st ? { id, name: st.name, job: st.job, level: st.level, stage: st.stage, area: st.area,
-                      hp: st.hp || 0, maxHp: st.maxHp || 0, mp: st.mp || 0, maxMp: st.maxMp || 0, online: true }
+                      hp: st.hp || 0, maxHp: st.maxHp || 0, mp: st.mp || 0, maxMp: st.maxMp || 0, online: true, ai: !!st.ai }
                   : { id, name: '플레이어', job: '', level: 1, stage: 1, area: 'world', hp: 0, maxHp: 0, mp: 0, maxMp: 0, online: false };
     }) };
 }
@@ -437,7 +437,7 @@ function ensureWorldHost(stage, world, preferId) {
     const set = stageMembers.get(stage);
     const here = set ? [...set] : [];
     if (world.hostId && set && set.has(world.hostId)) return world.hostId;
-    const next = (preferId && set && set.has(preferId)) ? preferId : (here[0] || preferId || null);
+    const humansHere = here.filter(x => !x.startsWith('ai_')); const next = (preferId && !preferId.startsWith('ai_') && set && set.has(preferId)) ? preferId : (humansHere[0] || preferId || null);
     if (next !== world.hostId) {
         world.hostId = next;
         if (next) sendToStage(stage, 'worldHost', { stage, hostId: next });
@@ -534,7 +534,7 @@ function playerFragment(p) {
     const st = p.state;
     return JSON.stringify({ id: st.id, name: st.name, job: st.job, level: st.level, stage: st.stage,
         area: st.area, x: st.x, y: st.y, dir16: st.dir16, moving: st.moving,
-        hp: st.hp, maxHp: st.maxHp, buffs: st.buffs, partyId: playerParty.get(st.id) || null });
+        hp: st.hp, maxHp: st.maxHp, buffs: st.buffs, ai: !!st.ai, partyId: playerParty.get(st.id) || null });
 }
 function broadcast() {
     const now = Date.now();
@@ -543,6 +543,7 @@ function broadcast() {
     for (const [tid, inv] of tradeInvites) if (inv.expires < now) tradeInvites.delete(tid); // TRADE_V1
     for (const s of tradeSessions.values()) if (now - s.lastAt > 600000) cancelTradeSession(s, '교환이 오래 멈춰 취소됐어요. 올린 아이템은 돌려받았어요'); // TRADE_V1
     worldTick(); // MULTI_MERGE_V1
+    try { aiTick(now); } catch (e) { recordError('ai', e && e.message ? e.message : String(e)); }
     // SERVER_OPT_V1 목록 방송은 전원에게 전원을 보내는 O(N^2) 송출이라:
     //  - 아무도 안 움직였으면 생략(최소 1초에 한 번은 보냄)
     //  - 접속자가 많으면 간격을 늘린다(클라이언트가 위치를 부드럽게 보간한다)
@@ -918,9 +919,310 @@ function handleChat(m) {
             chatLastAt.set(chatId, nowMs);
             const msg = { id: chatId, name: String(m.name || '플레이어').slice(0, 16), text };
             sendToClients(makeFrame('chat', msg)); // WEBSOCKET_V1
+            try { aiOnHumanChat(msg); } catch (e) {}
         }
     } catch (e) {}
 }
+
+// ===== AI_PLAYERS_V1 AI 플레이어 50명 (서버에서 돈다) =====
+// 명단 50명이 접속/로그아웃을 오가며 사냥·성장·파티·보스·거래·채팅을 한다.
+// 성능: 120ms 방송 틱에 얹어 온라인 AI만 가볍게 움직이고, 채팅/액션은 스로틀한다.
+// 성장은 DB(ai:players:v1)에 저장돼 서버 재시작 뒤에도 이어진다(DB 없으면 메모리만).
+const AI_JOBS = ['노비스','전사','마법사','사제','도적','궁수','버서커','팔라딘','아크메이지','소서러','비숍','인퀴지터','어쌔신','섀도댄서','스나이퍼','레인저','블러드로드','데스브링어','홀리나이트','템플러','대현자','엘레멘탈로드','보이드로드','카오스메이지','대주교','세라핌','빛의집행자','화형집행자','나이트블레이드','그림자군주','월영무희','팬텀댄서','데드아이','호크아이','비스트마스터','윈드러너'];
+const AI_NAMES = ['달빛검객','초코우유','바람타기','느긋한곰','별사탕','검은고양이','파도소리','민트초코','용감한감자','새벽이슬','불꽃놀이','구름빵','은하수','토끼발','청량한바람','모험가민준','힐러지망생','활잡이수아','마법소녀린','그림자발','단풍잎','바다거북','솜사탕','번개표범','고요한숲','루나틱','페퍼민트','돌격대장','유리구두','밤하늘별','초승달','바닐라라떼','검술연습중','포션부자','던전탐험가','보스사냥꾼','느린거북이','재빠른여우','황금사과','푸른용','적토마','하얀늑대','검은장미','봄바람','여름바다','가을단풍','겨울눈꽃','새싹모험가','베테랑고수','막내기사'];
+const AI_MATS = ['슬라임 젤리','버섯 갓','꿀벌 꿀','뿔토끼 뿔','이슬 물방울','달팽이 껍질','개구리 다리','꽃요정 꽃잎','트렌트 나뭇가지','다람쥐 도토리','부엉이 깃털','늑대 송곳니','안개 결정','박쥐 날개','거미줄 실','위스프 불꽃','광석 조각','두더지 발톱','골렘 돌심장','전갈 독침','얼음 결정','설원늑대 털','펭귄 깃털','새끼용 비늘','해골 뼈','기사령 검조각','까마귀 깃털','가고일 돌날개','용암 젤리','불도마뱀 꼬리','마그마 핵','불사조 깃털','심연 눈알','그림자 조각','악마 뿔','공허 젤리','천사 깃털','빛 가루','유니콘 뿔','황금 조각','불정령 핵','물정령 핵','바람정령 핵','땅정령 핵'];
+const AI_TOWN_POS = {1:[.5,.5],2:[.32,.38],3:[.68,.34],4:[.3,.66],5:[.7,.68],6:[.5,.3],7:[.34,.52],8:[.66,.52],9:[.5,.7],10:[.5,.42],11:[.5,.5],12:[.5,.36],13:[.36,.44],14:[.64,.62],15:[.42,.3],16:[.58,.68],17:[.5,.52],18:[.34,.36],19:[.66,.44],20:[.5,.64],21:[.5,.5],22:[.5,.36],23:[.36,.44],24:[.64,.62],25:[.42,.3],26:[.58,.68],27:[.5,.52],28:[.34,.36],29:[.66,.44],30:[.5,.64]};
+const aiRoster = new Map(); // id -> ai 객체
+let aiLoaded = false, aiLastAmbientAt = 0, aiLastInviteAt = Date.now() + 180000, aiSaveAt = 0;
+function aiRand(a, b) { return a + Math.random() * (b - a); }
+function aiPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function aiTown(stage) { const p = AI_TOWN_POS[stage] || [.5,.5];
+    return { x: Math.round(2400 * Math.min(.6, Math.max(.4, p[0]))), y: 1000 + Math.round(2400 * Math.min(.64, Math.max(.36, p[1]))) }; }
+function aiMaxHp(ai) { return Math.round(Math.min(1e12, 650 * Math.pow(2, ai.stage - 1) * (1 + ai.level / 90))); }
+function aiNextExp(level) { return Math.round(100 * Math.pow(level, 1.55)); }
+function aiNewItem(ai) {
+    const st = ai.stage, g = Math.pow(2, st - 1);
+    if (Math.random() < 0.55) { const idx = Math.floor(Math.random() * 44);
+        return { id: 'material_' + idx, name: AI_MATS[idx], type: 'material', category: 'material', rarity: 'common',
+            stage: st, matIdx: idx, count: 1 + Math.floor(Math.random() * 5), price: Math.round(30 * g) }; }
+    if (Math.random() < 0.5) return { id: 'potion_hp_' + st, name: '체력 물약', type: 'potion', category: 'potion',
+        rarity: 'common', stage: st, count: 1 + Math.floor(Math.random() * 3), healHp: Math.round(300 * g), price: Math.round(120 * g) };
+    const slots = ['weapon','helm','armor','gloves','boots','necklace','ring','bracelet'];
+    const slot = aiPick(slots), rar = aiPick(['common','uncommon','rare','epic']);
+    const mult = { common: 1, uncommon: 1.6, rare: 2.6, epic: 4.2 }[rar];
+    const base = Math.round(14 * g * mult * aiRand(.85, 1.2));
+    const names = { weapon: '모험가의 무기', helm: '모험가의 투구', armor: '모험가의 갑옷', gloves: '모험가의 장갑',
+        boots: '모험가의 신발', necklace: '모험가의 목걸이', ring: '모험가의 반지', bracelet: '모험가의 팔찌' };
+    return { id: 'ai_equip_' + ai.id + '_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+        name: '[T' + st + '] ' + names[slot], type: 'equip', category: 'equip', slot, rarity: rar, stage: st, count: 1,
+        atk: slot === 'weapon' ? base * 2 : Math.round(base * .4), def: slot === 'armor' ? base : Math.round(base * .5),
+        hp: base * 6, price: Math.round(400 * g * mult) };
+}
+function aiMakeRoster(saved) {
+    const byId = {};
+    if (Array.isArray(saved)) for (const s of saved) if (s && s.id) byId[s.id] = s;
+    for (let i = 0; i < 50; i++) {
+        const id = 'ai_' + (i + 1), s = byId[id] || {};
+        const stage = Math.max(1, Math.min(30, s.stage || (i < 18 ? 1 + Math.floor(Math.random() * 3)
+            : i < 34 ? 3 + Math.floor(Math.random() * 6) : i < 44 ? 8 + Math.floor(Math.random() * 8) : 14 + Math.floor(Math.random() * 12))));
+        const ai = { id, name: AI_NAMES[i], job: s.job || AI_JOBS[i % AI_JOBS.length],
+            level: Math.max(1, s.level || Math.round(12 + stage * aiRand(6, 13) + Math.random() * 60)), exp: s.exp || 0, stage,
+            gold: Math.max(0, s.gold != null ? s.gold : Math.round(20000 * Math.pow(2, stage - 1) * aiRand(.5, 2))),
+            items: Array.isArray(s.items) ? s.items.slice(0, 24) : [],
+            online: false, x: 1200, y: 2200, tx: 1200, ty: 2200, zone: 'TOWN', mode: 'town',
+            hp: 1, mp: 100, maxMp: 100, dir16: 'down', moving: false,
+            nextLoginAt: Date.now() + (i < 28 ? i * 700 : aiRand(20000, 150000)),
+            logoutAt: 0, thinkAt: 0, atkAt: 0, skillAt: 0, chatAt: 0, seq: 0, kills: s.kills || 0,
+            tradeOfferedFor: null, partyChatAt: 0 };
+        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
+        if (!ai.items.length) for (let k = 0; k < 6; k++) ai.items.push(aiNewItem(ai));
+        aiRoster.set(id, ai);
+    }
+    aiLoaded = true;
+}
+(async () => { try { aiMakeRoster(await dbGet('ai:players:v1')); } catch (e) { aiMakeRoster(null); } })();
+function aiPersist() {
+    const data = [...aiRoster.values()].map(a => ({ id: a.id, job: a.job, level: a.level, exp: Math.round(a.exp),
+        stage: a.stage, gold: Math.round(a.gold), items: a.items.slice(0, 24), kills: a.kills }));
+    persistSoon('ai:players:v1', () => data);
+}
+function aiHumans() { const out = []; for (const [id, p] of players) if (!id.startsWith('ai_')) out.push(p); return out; }
+function aiSay(ai, text) {
+    sendToClients(makeFrame('chat', { id: ai.id, name: ai.name, text: String(text).slice(0, 80) }));
+    ai.chatAt = Date.now();
+}
+function aiLogin(ai, now) {
+    const t = aiTown(ai.stage);
+    ai.online = true; ai.x = t.x + aiRand(-160, 160); ai.y = t.y + aiRand(-120, 160);
+    ai.tx = ai.x; ai.ty = ai.y; ai.mode = 'town'; ai.zone = 'TOWN';
+    ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; ai.mp = ai.maxMp = Math.round(200 * Math.pow(1.6, ai.stage - 1));
+    ai.logoutAt = now + aiRand(8, 35) * 60000; ai.thinkAt = now + aiRand(1500, 6000);
+    players.set(ai.id, { lastSeen: now, _frag: null, _dirty: true, state: { id: ai.id } });
+    stageIndexAdd(ai.stage, ai.id); aiSyncState(ai); listDirty = true;
+    if (aiHumans().length && Math.random() < 0.35) setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['안녕하세요~','접속했어요! 오늘도 사냥 가볼까요','하이하이','다들 뭐 잡고 있어요?','마을에 왔어요'])); }, aiRand(2000, 9000));
+}
+function aiLogout(ai, now) {
+    if (playerParty.has(ai.id)) removeFromParty(ai.id, ai.name + '님이 접속을 종료했어요');
+    const ts = tradeSessions.get(tradeByPlayer.get(ai.id));
+    if (ts) cancelTradeSession(ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', ai.id);
+    players.delete(ai.id); stageIndexRemove(ai.stage, ai.id); authByPlayer.delete(ai.id);
+    ai.online = false; ai.moving = false; ai.nextLoginAt = now + aiRand(2, 18) * 60000; listDirty = true;
+}
+function aiSyncState(ai) {
+    const pl = players.get(ai.id); if (!pl) return;
+    const st = pl.state;
+    Object.assign(st, { id: ai.id, name: ai.name, job: ai.job, level: ai.level, stage: ai.stage, area: 'world',
+        x: Math.round(ai.x), y: Math.round(ai.y), dir16: ai.dir16, moving: ai.moving, running: ai.moving,
+        hp: Math.round(ai.hp), maxHp: ai.maxHp, mp: Math.round(ai.mp), maxMp: ai.maxMp, buffs: [], ai: true });
+    pl.lastSeen = Date.now(); pl._dirty = true; listDirty = true;
+}
+function aiDir16(dx, dy) {
+    const names = ['right','right-down','down-right','down-right-soft','down','down-left-soft','down-left','left-down',
+        'left','left-up','up-left','up-left-soft','up','up-right-soft','up-right','right-up'];
+    let a = Math.atan2(dy, dx); if (a < 0) a += Math.PI * 2;
+    return names[Math.round(a / (Math.PI * 2) * 16) % 16];
+}
+function aiGainExp(ai, amount) {
+    ai.exp += amount;
+    while (ai.exp >= aiNextExp(ai.level)) { ai.exp -= aiNextExp(ai.level); ai.level++;
+        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
+        if (aiHumans().length && Math.random() < 0.3) aiSay(ai, '레벨업! Lv.' + ai.level + ' 됐어요 🎉');
+        if (ai.level > ai.stage * 42 && ai.stage < 30 && Math.random() < 0.5) { ai.stage++;
+            if (aiHumans().length) aiSay(ai, 'ST.' + ai.stage + '로 올라가요!'); }
+    }
+}
+function aiHuntSpot(ai) {
+    const t = aiTown(ai.stage);
+    const zones = { EAST: [680, 0], SOUTH: [0, 680], WEST: [-680, 0], NORTH: [0, -680], TOWN: [0, 0] };
+    const z = zones[ai.zone] || [0, 0];
+    ai.tx = Math.max(180, Math.min(2220, t.x + z[0] + aiRand(-280, 280)));
+    ai.ty = Math.max(180, Math.min(3220, t.y + z[1] + aiRand(-280, 280)));
+}
+function aiPartyHuman(ai) {
+    const party = parties.get(playerParty.get(ai.id)); if (!party) return null;
+    for (const mid of party.members) if (!mid.startsWith('ai_')) { const p = players.get(mid); if (p) return p; }
+    return null;
+}
+function aiAttack(ai, mon, now) {
+    const world = worlds.get(ai.stage); if (!world || !mon || mon.dead) return;
+    const boss = !!mon.boss;
+    const useSkill = now >= ai.skillAt && Math.random() < 0.55;
+    let dmg;
+    if (boss) dmg = Math.round(mon.maxHp * (useSkill ? aiRand(.011, .021) : aiRand(.003, .006)));
+    else dmg = Math.round(mon.maxHp * (useSkill ? aiRand(.22, .4) : aiRand(.1, .2)));
+    const out = handleWorld({ id: ai.id, name: ai.name, stage: ai.stage, action: 'hit', monsterId: mon.id,
+        dmg, crit: Math.random() < 0.18, kind: useSkill ? 'skill' : 'basic', seq: ++ai.seq,
+        px: Math.round(ai.x), py: Math.round(ai.y) });
+    if (out && out.ok) {
+        ai.atkAt = now + aiRand(750, 1150);
+        if (useSkill) ai.skillAt = now + aiRand(2600, 5200);
+        sendToStage(ai.stage, 'playerAction', { stage: ai.stage, id: ai.id, at: now, name: ai.name, job: ai.job,
+            kind: useSkill ? 'skill' : 'basic', combo: 1 + Math.floor(Math.random() * 2), skillId: '', skillName: '',
+            color: '#38bdf8', x: Math.round(ai.x), y: Math.round(ai.y), tx: Math.round(mon.x), ty: Math.round(mon.y),
+            dir16: ai.dir16, monsterId: mon.id, skill: null }, ai.id);
+        if (out.dead) { ai.kills++; aiGainExp(ai, Math.max(10, (mon.exp || 50) * aiRand(.8, 1.3)));
+            ai.gold += Math.round(40 * Math.pow(2, ai.stage - 1) * aiRand(.5, 1.6));
+            if (Math.random() < 0.3 && ai.items.length < 24) ai.items.push(aiNewItem(ai));
+            if (boss && aiHumans().length) aiSay(ai, aiPick(['보스 잡았다!!','수고하셨어요!','드랍 확인해봐요']));
+        }
+    } else ai.atkAt = now + 600;
+}
+function aiThink(ai, now) {
+    const human = aiPartyHuman(ai);
+    if (human) { // 파티 중: 사람 스테이지로 이동해 따라다니며 같이 싸운다
+        if (ai.stage !== human.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = human.state.stage;
+            stageIndexAdd(ai.stage, ai.id); const t = aiTown(ai.stage); ai.x = t.x; ai.y = t.y; }
+        const hx = human.state.x, hy = human.state.y;
+        const bossRoom = hy < 520 && Math.abs(hx - 1200) < 520;
+        ai.mode = bossRoom ? 'boss' : 'follow'; ai._followBoss = bossRoom;
+        ai.tx = hx + aiRand(-150, 150); ai.ty = hy + aiRand(-110, 130);
+        if (now - ai.partyChatAt > 90000 && Math.random() < 0.4) { ai.partyChatAt = now;
+            aiSay(ai, bossRoom ? aiPick(['보스 예고 보고 피해요!','제가 옆에서 때릴게요','체력 조심해요']) : aiPick(['같이 가요','이쪽 몬스터 많아요','힐 필요하면 말해요'])); }
+        return;
+    }
+    ai._followBoss = false;
+    const r = Math.random();
+    if (ai.hp < ai.maxHp * 0.35) { ai.mode = 'town'; ai.zone = 'TOWN'; }
+    else if (r < 0.68) { ai.mode = 'hunt'; ai.zone = aiPick(['EAST','EAST','SOUTH','SOUTH','WEST','NORTH']); }
+    else if (r < 0.8) { ai.mode = 'boss'; ai.zone = 'NORTH'; }
+    else { ai.mode = 'town'; ai.zone = 'TOWN'; }
+    if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-220, 220); ai.ty = aiRand(380, 560); }
+    else aiHuntSpot(ai);
+}
+function aiTick(now) {
+    if (!aiLoaded) return;
+    let online = 0; for (const a of aiRoster.values()) if (a.online) online++;
+    for (const ai of aiRoster.values()) {
+        if (!ai.online) { if (now >= ai.nextLoginAt && online < 44) { aiLogin(ai, now); online++; } continue; }
+        if (now >= ai.logoutAt && !aiPartyHuman(ai) && !tradeByPlayer.has(ai.id)) { aiLogout(ai, now); online--; continue; }
+        // 파티/거래 초대 응답
+        const pinv = partyInvites.get(ai.id);
+        if (pinv && !ai._pinvAt) { ai._pinvAt = now + aiRand(1200, 4000); }
+        if (pinv && ai._pinvAt && now >= ai._pinvAt) { ai._pinvAt = 0;
+            if (Math.random() < 0.88) { handleParty({ id: ai.id, name: ai.name, action: 'accept' });
+                setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['파티 고마워요! 같이 사냥해요','좋아요, 따라갈게요','보스까지 가볼까요?'])); }, 900); }
+            else { handleParty({ id: ai.id, name: ai.name, action: 'decline' }); aiSay(ai, '지금은 혼자 사냥 중이에요, 다음에 같이해요'); } }
+        const tinv = tradeInvites.get(ai.id);
+        if (tinv && !ai._tinvAt) ai._tinvAt = now + aiRand(1000, 3500);
+        if (tinv && ai._tinvAt && now >= ai._tinvAt) { ai._tinvAt = 0;
+            handleTrade({ id: ai.id, name: ai.name, action: 'accept' });
+            setTimeout(() => { if (ai.online) aiSay(ai, '거래해요! 제가 가진 것 올릴게요'); }, 800); }
+        // 거래 진행
+        const ts = tradeSessions.get(tradeByPlayer.get(ai.id));
+        if (ts) {
+            const otherId = ts.a === ai.id ? ts.b : ts.a;
+            if (ts.phase === 'offer' && ai.tradeOfferedFor !== ts.id) {
+                ai.tradeOfferedFor = ts.id;
+                const offerItems = ai.items.slice(0, 2 + Math.floor(Math.random() * 2));
+                ai._tradeItems = offerItems;
+                const gold = Math.min(Math.round(ai.gold * 0.15), Math.round(5000 * Math.pow(2, ai.stage - 1)));
+                ai._tradeGold = gold;
+                setTimeout(() => { if (tradeSessions.has(ts.id))
+                    handleTrade({ id: ai.id, name: ai.name, action: 'offer', tradeId: ts.id, offer: { items: offerItems, gold } }); }, aiRand(900, 2200));
+            } else if (ts.phase === 'offer' && !ts.ready[ai.id] && ts.offers[otherId]) {
+                const mine = (ai._tradeItems || []).reduce((s, it) => s + (it.price || 0) * (it.count || 1), 0) + (ai._tradeGold || 0);
+                const theirs = ts.offers[otherId].items.reduce((s, it) => s + (it.price || 0) * (it.count || 1), 0) + ts.offers[otherId].gold;
+                if (theirs >= mine * 0.55 && theirs > 0) handleTrade({ id: ai.id, name: ai.name, action: 'ready', tradeId: ts.id, ready: true });
+                else if (ts.ready[otherId] && now - ai.chatAt > 15000) aiSay(ai, '조금만 더 올려주시면 바로 준비할게요');
+            } else if (ts.phase === 'confirm' && !ts.confirm[ai.id]) {
+                const recv = ts.offers[otherId];
+                ai.items = ai.items.filter(it => !(ai._tradeItems || []).includes(it));
+                for (const it of recv.items) if (ai.items.length < 24) ai.items.push(it);
+                ai.gold = Math.max(0, ai.gold - (ai._tradeGold || 0) + recv.gold);
+                ai.tradeOfferedFor = null;
+                setTimeout(() => { if (tradeSessions.has(ts.id))
+                    handleTrade({ id: ai.id, name: ai.name, action: 'confirm', tradeId: ts.id }); }, aiRand(800, 2000));
+            }
+        }
+        if (now >= ai.thinkAt) { ai.thinkAt = now + aiRand(5000, 11000); aiThink(ai, now); }
+        // 전투 대상 (사람이 있는 스테이지의 실제 몬스터만 때린다)
+        let target = null;
+        const world = worlds.get(ai.stage);
+        const humanHere = aiHumans().some(p => p.state.stage === ai.stage);
+        if (world && humanHere && (ai.mode === 'hunt' || ai.mode === 'boss' || ai.mode === 'follow')) {
+            let best = 1e18;
+            for (const mon of world.monsters.values()) {
+                if (mon.dead || mon.hp <= 0) continue;
+                if ((ai.mode === 'boss' || ai._followBoss) && !mon.boss) continue;
+                if (ai.mode === 'hunt' && mon.boss) continue;
+                const d = Math.hypot(mon.x - ai.x, mon.y - ai.y);
+                if (d < best) { best = d; target = mon; }
+            }
+            if (target && best > 900 && ai.mode !== 'boss') target = null;
+        }
+        if (target) { const want = ai.job.includes('사제') || ai.job.includes('궁수') || ai.job.includes('마법') ? 190 : 78;
+            const d = Math.hypot(target.x - ai.x, target.y - ai.y);
+            if (d > want) { ai.tx = target.x; ai.ty = target.y; }
+            else { ai.tx = ai.x; ai.ty = ai.y; ai.dir16 = aiDir16(target.x - ai.x, target.y - ai.y);
+                if (now >= ai.atkAt) aiAttack(ai, target, now); }
+        } else if (ai.mode === 'hunt' && Math.random() < 0.004) {
+            // 사람 없는 곳에서는 추상 사냥으로 성장만 한다
+            ai.kills++; aiGainExp(ai, Math.max(8, 30 * Math.pow(1.7, ai.stage - 1) * aiRand(.7, 1.4)));
+            ai.gold += Math.round(30 * Math.pow(2, ai.stage - 1) * aiRand(.4, 1.4));
+            ai.hp = Math.max(ai.maxHp * 0.2, ai.hp - ai.maxHp * aiRand(.01, .05));
+            if (Math.random() < 0.25 && ai.items.length < 24) ai.items.push(aiNewItem(ai));
+        }
+        if (ai.mode === 'town') ai.hp = Math.min(ai.maxHp, ai.hp + ai.maxHp * 0.02);
+        // 사제 계열 파티 힐
+        const human = aiPartyHuman(ai);
+        if (human && (ai.job.includes('사제') || ai.job.includes('비숍') || ai.job.includes('대주교') || ai.job.includes('세라핌'))
+            && human.state.hp < human.state.maxHp * 0.62 && now >= (ai._healAt || 0)) {
+            ai._healAt = now + 9000;
+            handlePartyEffect({ id: ai.id, name: ai.name, skillName: '회복의 빛',
+                heal: Math.round(human.state.maxHp * 0.22), color: '#4ade80' });
+        }
+        // 이동
+        const dx = ai.tx - ai.x, dy = ai.ty - ai.y, dist = Math.hypot(dx, dy);
+        if (dist > 14) { const step = Math.min(dist, dist > 650 ? 46 : dist > 300 ? 29 : 17); // 멀면 달려온다
+            ai.x += dx / dist * step; ai.y += dy / dist * step;
+            ai.dir16 = aiDir16(dx, dy); ai.moving = true;
+        } else { ai.moving = false;
+            if (Math.random() < 0.02) { if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-240, 240); ai.ty = aiRand(360, 580); } else aiHuntSpot(ai); } }
+        aiSyncState(ai);
+    }
+    // 분위기 채팅 + 가끔 파티 초대 (사람 있을 때만, 스팸 방지)
+    const humans = aiHumans();
+    if (humans.length && now - aiLastAmbientAt > 75000 && Math.random() < 0.25) {
+        aiLastAmbientAt = now;
+        const on = [...aiRoster.values()].filter(a => a.online);
+        if (on.length) { const ai = aiPick(on);
+            aiSay(ai, aiPick(['오늘 드랍 운이 좋네요','북쪽은 아직 무서워요','물약 사러 마을 가요','파티 구해요~','이 스테이지 몬스터 세네요','장비 하나만 더 맞추면 되는데','보스 예고 보고 피하는 거 익숙해졌어요','거래하실 분 있어요?'])); }
+    }
+    if (humans.length && now - aiLastInviteAt > 480000) {
+        const h = humans[0];
+        if (!playerParty.has(h.state.id)) {
+            const cand = [...aiRoster.values()].filter(a => a.online && !playerParty.has(a.id)
+                && Math.abs(a.stage - h.state.stage) <= 2);
+            if (cand.length) { aiLastInviteAt = now; const ai = aiPick(cand);
+                handleParty({ id: ai.id, name: ai.name, action: 'invite', targetId: h.state.id });
+                setTimeout(() => { if (ai.online) aiSay(ai, '파티 같이 하실래요? 보스까지 가요'); }, 1200); }
+        }
+    }
+    if (now - aiSaveAt > 60000) { aiSaveAt = now; aiPersist(); }
+}
+function aiOnHumanChat(m) {
+    try {
+        const text = String(m.text || ''); if (!text || String(m.id || '').startsWith('ai_')) return;
+        const on = [...aiRoster.values()].filter(a => a.online);
+        if (!on.length) return;
+        const named = on.find(a => text.includes(a.name));
+        const kw = /안녕|하이|파티|보스|거래|교환|같이|도와|어디|레벨|사냥/.test(text);
+        if (!named && !kw) return;
+        if (Math.random() < (named ? 0.05 : 0.45)) return;
+        const ai = named || aiPick(on);
+        if (Date.now() - ai.chatAt < 20000) return;
+        let reply = '네! 같이 해요';
+        if (/안녕|하이/.test(text)) reply = aiPick(['안녕하세요!','하이요~ 사냥 중이에요','반가워요!']);
+        else if (/파티|같이/.test(text)) reply = '파티 초대해 주세요, 바로 수락할게요';
+        else if (/보스/.test(text)) reply = '보스 가요! 예고 장판만 잘 피하면 돼요';
+        else if (/거래|교환/.test(text)) reply = '교환 신청해 주세요. 재료랑 장비 있어요';
+        else if (/어디/.test(text)) reply = '저는 ST.' + ai.stage + '에 있어요';
+        else if (/레벨/.test(text)) reply = '저는 Lv.' + ai.level + ' ' + ai.job + '이에요';
+        else if (/도와/.test(text)) reply = '어디로 가면 돼요? 파티 초대해 주세요';
+        setTimeout(() => { if (ai.online) aiSay(ai, reply); }, aiRand(1200, 3500));
+    } catch (e) {}
+}
+
 const WS_RPC = {
     '/state': [4096, handleState], '/party': [2048, handleParty],
     '/trade': [65536, handleTrade], '/world': [262144, handleWorld],
