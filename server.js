@@ -21,7 +21,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-01-13';
+const SERVER_VERSION = '2027-01-01-15';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
