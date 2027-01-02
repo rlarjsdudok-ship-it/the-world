@@ -22,7 +22,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-17';
+const SERVER_VERSION = '2027-01-02-19';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -403,7 +403,7 @@ function validateHit(id, stage, mon, m, dmg) {
     { let w = 0; for (let i = 0; i < a.hitTimes.length; i++) if (now - a.hitTimes[i] < 1000) a.hitTimes[w++] = a.hitTimes[i]; a.hitTimes.length = w; } // SERVER_OPT_V1
     if (a.hitTimes.length >= 60) return 'rate-limit';
     a.hitTimes.push(now);
-    const cap = m.kind === 'skill' ? (mon.boss ? mon.maxHp * 0.03 : mon.named || mon.elite ? mon.maxHp * 0.07 : mon.maxHp) : mon.maxHp; // MONSTER_HP_FIX_V1 스킬 상한(보스2.5%·네임드6%)만 검증, 기본공격 한 방은 허용
+    const cap = mon.maxHp; // BOSS_HP_V1 스킬 상한 제거(보스·네임드 체력 3.5배), 한 타가 최대체력을 넘는 비정상 피해만 검증
     if (dmg > Math.max(cap, 1)) return 'damage-cap';
     return null;
 }
