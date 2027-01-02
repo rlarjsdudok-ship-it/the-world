@@ -22,7 +22,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-15';
+const SERVER_VERSION = '2027-01-02-16';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -1439,6 +1439,12 @@ function aiHuntSpot(ai) {
         if (town || !humans.length) break;
         if (humans.every(h => Math.hypot(h.state.x - ai.tx, h.state.y - ai.ty) > 460)) break;
     }
+    if (!town) { // AI_GATE_FIX_V1 사냥 자리가 마을 안이면 성벽 밖으로 밀어낸다
+        for (let k = 0; k < 12 && aiInTown(ai.stage, ai.tx, ai.ty); k++) {
+            ai.tx = Math.max(180, Math.min(2220, ai.tx + (z[0] ? Math.sign(z[0]) * 110 : 0)));
+            ai.ty = Math.max(180, Math.min(3220, ai.ty + (z[1] ? Math.sign(z[1]) * 110 : 0)));
+        }
+    }
     ai.anchorX = ai.tx; ai.anchorY = ai.ty; // AI_SOLO_V1 자기 구역 중심
 }
 function aiPartyHuman(ai) {
@@ -1674,7 +1680,10 @@ function aiNavTarget(ai, tx, ty) {
         const ux = gate.x - g.c.x, uy = gate.y - g.c.y, ul = Math.hypot(ux, uy) || 1;
         const side = aiIn ? -1 : 1; // 먼저 자기 쪽 성문 앞까지, 닿으면 반대쪽으로
         const wx = gate.x + ux / ul * 110 * side, wy = gate.y + uy / ul * 110 * side;
-        if (Math.hypot(wx - ai.x, wy - ai.y) > 60) return { x: wx, y: wy };
+        // AI_GATE_FIX_V1 거리로 판정하면 성문 쪽으로 갈수록 경유지가 뒤로 뒤집혀
+        // 성문 앞에서 맴돌았다. 성문 축 진행도로 판정해 한 방향으로만 넘어간다.
+        const prog = -side * ((ai.x - gate.x) * ux / ul + (ai.y - gate.y) * uy / ul);
+        if (prog < -140) return { x: wx, y: wy };
         return { x: gate.x - ux / ul * 110 * side, y: gate.y - uy / ul * 110 * side };
     }
     // 보스방 벽 반대편이면 입구 틈 지점을 경유한다
@@ -1686,7 +1695,8 @@ function aiNavTarget(ai, tx, ty) {
         const gx = b.x + Math.cos(gapA) * b.r, gy = b.y + Math.sin(gapA) * b.r;
         const side = aiB ? -1 : 1;
         const wx = gx + Math.cos(gapA) * 110 * side, wy = gy + Math.sin(gapA) * 110 * side;
-        if (Math.hypot(wx - ai.x, wy - ai.y) > 60) return { x: wx, y: wy };
+        const progB = -side * (Math.hypot(ai.x - b.x, ai.y - b.y) - b.r); // AI_GATE_FIX_V1
+        if (progB < -140) return { x: wx, y: wy };
         return { x: gx - Math.cos(gapA) * 110 * side, y: gy - Math.sin(gapA) * 110 * side };
     }
     return { x: tx, y: ty };
