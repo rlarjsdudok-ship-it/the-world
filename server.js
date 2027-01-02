@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib'); // AUDIT_FIX_V1 정적 파일 압축
 
 const PORT = process.env.PORT || 3000;
 const GAME_FILE = fs.existsSync(path.join(__dirname, 'game.html'))
@@ -21,7 +22,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-03';
+const SERVER_VERSION = '2027-01-02-12';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -122,7 +123,7 @@ function writeFrame(conn, frame, droppable) {
             dropConn(conn);
             return;
         }
-        if (conn.kind === 'ws') raw.write(frame.wsPing ? wsEncodeFrame(9, Buffer.alloc(0)) : wsEncodeFrame(1, Buffer.from(frame.ws, 'utf8')));
+        if (conn.kind === 'ws') raw.write(frame.wsPing ? wsEncodeFrame(9, Buffer.alloc(0)) : (frame._wsBuf || (frame._wsBuf = wsEncodeFrame(1, Buffer.from(frame.ws, 'utf8'))))); // AUDIT_FIX_V1 인코딩 재사용
         else raw.write(frame.sse);
     } catch (e) { dropConn(conn); }
 }
@@ -191,8 +192,10 @@ function wsHandleData(conn, chunk) {
             try { conn.raw.write(wsEncodeFrame(10, payload)); } catch (e) { dropConn(conn); return; }
         } else if (opcode === 10) { conn.alive = true; }
         else if (opcode === 1 || opcode === 0) { // text / continuation
+            conn.fragBytes = (conn.fragBytes || 0) + payload.length; // AUDIT_FIX_V1 조각 누적 상한
+            if (conn.fragBytes > 262144) { dropConn(conn); return; }
             conn.frags.push(payload);
-            if (fin) {
+            if (fin) { conn.fragBytes = 0;
                 const text = Buffer.concat(conn.frags).toString('utf8');
                 conn.frags = [];
                 wsHandleMessage(conn, text);
@@ -255,7 +258,7 @@ function partyStateOf(party) {
     return { partyId: party.id, leader: party.leader, members: [...party.members].map(id => {
         const st = players.get(id) && players.get(id).state;
         return st ? { id, name: st.name, job: st.job, level: st.level, stage: st.stage, area: st.area,
-                      hp: st.hp || 0, maxHp: st.maxHp || 0, mp: st.mp || 0, maxMp: st.maxMp || 0, online: true, ai: !!st.ai }
+                      hp: st.hp || 0, maxHp: st.maxHp || 0, mp: st.mp || 0, maxMp: st.maxMp || 0, online: true, ai: !!st.ai, dead: !!st.dead }
                   : { id, name: '플레이어', job: '', level: 1, stage: 1, area: 'world', hp: 0, maxHp: 0, mp: 0, maxMp: 0, online: false };
     }) };
 }
@@ -448,6 +451,16 @@ function sendToStage(stage, event, obj, exceptId) {
         sendFrameToPlayer(id, frame, droppable);
     }
 }
+function sendToStageNear(stage, event, obj, x, y, dist, exceptId) { // AUDIT_FIX_V1 화면 밖 전투 이벤트는 안 보낸다
+    const set = stageMembers.get(stage); if (!set || !set.size) return;
+    const frame = makeFrame(event, obj), droppable = DROPPABLE_EVENTS.has(event);
+    for (const id of set) {
+        if (exceptId && id === exceptId) continue;
+        if (!id.startsWith('ai_')) { const pl = players.get(id);
+            if (pl && pl.state && Math.hypot(pl.state.x - x, pl.state.y - y) > dist) continue; }
+        sendFrameToPlayer(id, frame, droppable);
+    }
+}
 function ensureWorldHost(stage, world, preferId) {
     const set = stageMembers.get(stage);
     const here = set ? [...set] : [];
@@ -512,7 +525,10 @@ function sanitizeMonsterSeed(m, stage) {
         speciesIdx: Math.max(0, Math.min(200, Math.floor(+m.speciesIdx) || 0)),
         zone,
         size: Math.max(0.3, Math.min(4, +m.size || 1)),
-        dead: false, respawnAt: 0, killerId: null, deathVer: 0, ver: 0 };
+        // MONSTER_RESPAWN_FIX_V1 체력 0으로 씨앗이 오면 죽은 상태+리스폰 타이머로 등록한다.
+        // (죽음이 아닌데 체력만 0이면 리스폰 타이머가 없어 영원히 안 살아났다)
+        dead: hpRatio <= 0, respawnAt: hpRatio <= 0 ? Date.now() + (m.boss ? 30000 : 3500) : 0,
+        killerId: null, deathVer: 0, ver: 0 };
 }
 function worldTick() {
     const now = Date.now();
@@ -527,7 +543,10 @@ function worldTick() {
                 const anyoneIn = here.some(pl => Math.hypot(pl.state.x - m.sx, pl.state.y - m.sy) < 375);
                 if (!anyoneIn) { m.hp = Math.min(m.maxHp, m.hp + Math.max(1, Math.round(m.maxHp * 0.01))); m._regenAt = now; m.ver++; }
             }
+            // MONSTER_RESPAWN_FIX_V1 어떤 경로로 죽었든(AI 처치 포함) 리스폰 타이머가 없으면 지금 건다
+            if (!m.named && (m.dead || m.hp <= 0) && !m.respawnAt) { m.dead = true; m.hp = 0; m.respawnAt = now + (m.boss ? 30000 : 3500); }
             if (m.named && m.dead && m.respawnAt && now >= m.respawnAt) { world.monsters.delete(m.id); continue; } // NAMED_V1
+            if (m.named && !m.dead && m.bornAt && now - m.bornAt > 600000) { world.monsters.delete(m.id); continue; } // AUDIT_FIX_V1 네임드 10분 만료
             if (m.dead && m.respawnAt && now >= m.respawnAt) {
                 m.dead = false; m.hp = m.maxHp; m.x = m.sx; m.y = m.sy; m.killerId = null; m.respawnAt = 0; m.ver++;
                 sendToStage(stage, 'monsterRespawn', { stage, monsterId: m.id, x: Math.round(m.x), y: Math.round(m.y), hp: m.hp, maxHp: m.maxHp });
@@ -549,7 +568,7 @@ function playerFragment(p) {
     const st = p.state;
     return JSON.stringify({ id: st.id, name: st.name, job: st.job, level: st.level, stage: st.stage,
         area: st.area, x: st.x, y: st.y, dir16: st.dir16, moving: st.moving,
-        hp: st.hp, maxHp: st.maxHp, buffs: st.buffs, ai: !!st.ai, partyId: playerParty.get(st.id) || null });
+        hp: st.hp, maxHp: st.maxHp, buffs: st.buffs, ai: !!st.ai, dead: !!st.dead, partyId: playerParty.get(st.id) || null });
 }
 function broadcast() {
     const now = Date.now();
@@ -625,7 +644,7 @@ function handleState(s) {
                 moving: !!s.moving, running: !!s.running, attacking: !!s.attacking,
                 hp: Math.max(0, Math.min(1e12, +s.hp || 0)), maxHp: Math.max(0, Math.min(1e12, +s.maxHp || 0)),
                 mp: Math.max(0, Math.min(1e12, +s.mp || 0)), maxMp: Math.max(0, Math.min(1e12, +s.maxMp || 0)),
-                buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [] /*HEAD_BUFF_ICON_V1 머리 위 버프 아이콘*/
+                buffs: Array.isArray(s.buffs) ? s.buffs.slice(0, 8).map(b => String(b).slice(0, 24)) : [], dead: (+s.hp || 0) <= 0 /*AUDIT_FIX_V1*/
             };
             const buffKey = nv.buffs.join(',');
             if (st.name !== nv.name || st.job !== nv.job || st.level !== nv.level || st.stage !== nv.stage ||
@@ -854,7 +873,8 @@ function handleWorld(m) {
             ensureWorldHost(stage, world, id);
             if (m.action === 'named') { // NAMED_V1 일반 처치 2% 네임드 등록, 같은 id는 한 번만
                 const mon = sanitizeMonsterSeed(m.monster, stage);
-                if (mon && mon.named && !world.monsters.has(mon.id)) {
+                let aliveNamed = 0; for (const mm of world.monsters.values()) if (mm.named && !mm.dead) aliveNamed++;
+                if (mon && mon.named && !world.monsters.has(mon.id) && aliveNamed < 3) { mon.bornAt = Date.now(); // AUDIT_FIX_V1 네임드 상한·만료
                     world.monsters.set(mon.id, mon);
                     sendToStage(stage, 'namedSpawn', { stage, monster: { id: mon.id, x: Math.round(mon.x), y: Math.round(mon.y),
                         hp: mon.hp, maxHp: mon.maxHp, name: mon.name, elite: true, named: true, speciesIdx: mon.speciesIdx,
@@ -877,7 +897,7 @@ function handleWorld(m) {
                         byId: id, byName: String(m.name || '플레이어').slice(0, 16),
                         hp: mon.hp, maxHp: mon.maxHp, dead: died, killerId: died ? id : null,
                         deathVer: mon.deathVer, x: Math.round(mon.x), y: Math.round(mon.y) };
-                    sendToStage(stage, 'monsterHit', msg);
+                    sendToStageNear(stage, 'monsterHit', msg, mon.x, mon.y, 1300); // AUDIT_FIX_V1
                     out = { ok: true, hp: mon.hp, dead: died, deathVer: mon.deathVer };
                 } else out = { ok: false, dead: !!(mon && mon.dead), killerId: mon ? mon.killerId : null };
             } else if (m.action === 'action') {
@@ -984,7 +1004,9 @@ function handlePartyEffect(m) {
                 hotPer: Math.max(0, Math.min(1e6, +m.hotPer || 0)),
                 color: /^#[0-9a-fA-F]{6}$/.test(m.color || '') ? m.color : '#4ade80' };
             if (msg.heal > 0 || msg.mpRestore > 0 || msg.invincible > 0 || msg.buff)
-                for (const mid of party.members) if (mid !== id) sendToPlayer(mid, 'partyEffect', msg);
+                for (const mid of party.members) if (mid !== id) { sendToPlayer(mid, 'partyEffect', msg);
+                    const _ai = (typeof aiRoster !== 'undefined') ? aiRoster.get(mid) : null; // AI_DEATH_V1 파티 회복이 AI에게도 닿는다 (영혼이면 안 닿음)
+                    if (_ai && _ai.online && !_ai.dead && msg.heal > 0) _ai.hp = Math.min(_ai.maxHp, _ai.hp + msg.heal); }
         }
     } catch (e) {}
 }
@@ -1007,6 +1029,33 @@ function handleChat(m) {
 // 성능: 120ms 방송 틱에 얹어 온라인 AI만 가볍게 움직이고, 채팅/액션은 스로틀한다.
 // 성장은 DB(ai:players:v1)에 저장돼 서버 재시작 뒤에도 이어진다(DB 없으면 메모리만).
 const AI_JOBS = ['노비스','전사','마법사','사제','도적','궁수','버서커','팔라딘','아크메이지','소서러','비숍','인퀴지터','어쌔신','섀도댄서','스나이퍼','레인저','블러드로드','데스브링어','홀리나이트','템플러','대현자','엘레멘탈로드','보이드로드','카오스메이지','대주교','세라핌','빛의집행자','화형집행자','나이트블레이드','그림자군주','월영무희','팬텀댄서','데드아이','호크아이','비스트마스터','윈드러너'];
+// AI_GROWTH_V1 AI도 노비스 Lv.1에서 시작해 전직하며 큰다.
+// 1차 Lv.50, 2차 Lv.300, 3차 Lv.600에서 전직하고 레벨은 1로 돌아간다(플레이어와 같은 규칙).
+const AI_JOB_TREE = {
+  '노비스':['전사','마법사','사제','도적','궁수'],
+  '전사':['버서커','팔라딘'],'마법사':['아크메이지','소서러'],'사제':['비숍','인퀴지터'],
+  '도적':['어쌔신','섀도댄서'],'궁수':['스나이퍼','레인저'],
+  '버서커':['블러드로드','데스브링어'],'팔라딘':['홀리나이트','템플러'],
+  '아크메이지':['대현자','엘레멘탈로드'],'소서러':['보이드로드','카오스메이지'],
+  '비숍':['대주교','세라핌'],'인퀴지터':['빛의집행자','화형집행자'],
+  '어쌔신':['나이트블레이드','그림자군주'],'섀도댄서':['월영무희','팬텀댄서'],
+  '스나이퍼':['데드아이','호크아이'],'레인저':['비스트마스터','윈드러너']};
+const AI_ADVANCE_LEVEL = { '노비스':50 };
+for (const j of AI_JOB_TREE['노비스']) AI_ADVANCE_LEVEL[j]=300;
+for (const j of ['버서커','팔라딘','아크메이지','소서러','비숍','인퀴지터','어쌔신','섀도댄서','스나이퍼','레인저']) AI_ADVANCE_LEVEL[j]=600;
+function aiTier(job){ if(job==='노비스')return 0; if(AI_JOB_TREE['노비스'].includes(job))return 1;
+  return AI_ADVANCE_LEVEL[job]===600?2:3; }
+function aiPathJob(ai,tier){ // AI마다 정해진 진로 (전직 전까지는 노비스로 보인다)
+  const n=(parseInt(String(ai.id).slice(3),10)||1)-1;
+  const first=AI_JOB_TREE['노비스'][n%5];
+  if(tier<=1)return first;
+  const second=AI_JOB_TREE[first][Math.floor(n/5)%2];
+  if(tier===2)return second;
+  return AI_JOB_TREE[second][Math.floor(n/10)%2];
+}
+function aiEquipScore(it){ if(!it||it.type!=='equip')return 0;
+  return (it.atk||0)*2+(it.def||0)*1.5+(it.hp||0)/6+(it.mp||0)/4; }
+function aiEquipPower(ai){ let v=0; for(const k in (ai.equip||{})) v+=aiEquipScore(ai.equip[k]); return v; }
 const AI_NAMES = ['달빛검객','초코우유','바람타기','느긋한곰','별사탕','검은고양이','파도소리','민트초코','용감한감자','새벽이슬','불꽃놀이','구름빵','은하수','토끼발','청량한바람','모험가민준','힐러지망생','활잡이수아','마법소녀린','그림자발','단풍잎','바다거북','솜사탕','번개표범','고요한숲','루나틱','페퍼민트','돌격대장','유리구두','밤하늘별','초승달','바닐라라떼','검술연습중','포션부자','던전탐험가','보스사냥꾼','느린거북이','재빠른여우','황금사과','푸른용','적토마','하얀늑대','검은장미','봄바람','여름바다','가을단풍','겨울눈꽃','새싹모험가','베테랑고수','막내기사'];
 const AI_MATS = ['슬라임 젤리','버섯 갓','꿀벌 꿀','뿔토끼 뿔','이슬 물방울','달팽이 껍질','개구리 다리','꽃요정 꽃잎','트렌트 나뭇가지','다람쥐 도토리','부엉이 깃털','늑대 송곳니','안개 결정','박쥐 날개','거미줄 실','위스프 불꽃','광석 조각','두더지 발톱','골렘 돌심장','전갈 독침','얼음 결정','설원늑대 털','펭귄 깃털','새끼용 비늘','해골 뼈','기사령 검조각','까마귀 깃털','가고일 돌날개','용암 젤리','불도마뱀 꼬리','마그마 핵','불사조 깃털','심연 눈알','그림자 조각','악마 뿔','공허 젤리','천사 깃털','빛 가루','유니콘 뿔','황금 조각','불정령 핵','물정령 핵','바람정령 핵','땅정령 핵'];
 const AI_TOWN_POS = {1:[.5,.5],2:[.32,.38],3:[.68,.34],4:[.3,.66],5:[.7,.68],6:[.5,.3],7:[.34,.52],8:[.66,.52],9:[.5,.7],10:[.5,.42],11:[.5,.5],12:[.5,.36],13:[.36,.44],14:[.64,.62],15:[.42,.3],16:[.58,.68],17:[.5,.52],18:[.34,.36],19:[.66,.44],20:[.5,.64],21:[.5,.5],22:[.5,.36],23:[.36,.44],24:[.64,.62],25:[.42,.3],26:[.58,.68],27:[.5,.52],28:[.34,.36],29:[.66,.44],30:[.5,.64]};
@@ -1016,14 +1065,14 @@ function aiRand(a, b) { return a + Math.random() * (b - a); }
 function aiPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function aiTown(stage) { const p = AI_TOWN_POS[stage] || [.5,.5];
     return { x: Math.round(2400 * Math.min(.6, Math.max(.4, p[0]))), y: 1000 + Math.round(2400 * Math.min(.64, Math.max(.36, p[1]))) }; }
-function aiMaxHp(ai) { return Math.round(Math.min(1e12, 650 * Math.pow(2, ai.stage - 1) * (1 + ai.level / 90))); }
+function aiMaxHp(ai) { const tier=aiTier(ai.job); return Math.round(Math.min(1e12, 650 * Math.pow(2, ai.stage - 1) * (1 + ai.level / 90) * (1 + tier * 0.35) + aiEquipPower(ai) * 2)); }
 function aiNextExp(level) { return Math.round(100 * Math.pow(level, 1.55)); }
 function aiNewItem(ai) {
     const st = ai.stage, g = Math.pow(2, st - 1);
-    if (Math.random() < 0.55) { const idx = Math.floor(Math.random() * 44);
+    if (Math.random() < 0.4) { const idx = Math.floor(Math.random() * 44);
         return { id: 'material_' + idx, name: AI_MATS[idx], type: 'material', category: 'material', rarity: 'common',
             stage: st, matIdx: idx, count: 1 + Math.floor(Math.random() * 5), price: Math.round(30 * g) }; }
-    if (Math.random() < 0.5) return { id: 'potion_hp_' + st, name: '체력 물약', type: 'potion', category: 'potion',
+    if (Math.random() < 0.35) return { id: 'potion_hp_' + st, name: '체력 물약', type: 'potion', category: 'potion',
         rarity: 'common', stage: st, count: 1 + Math.floor(Math.random() * 3), healHp: Math.round(300 * g), price: Math.round(120 * g) };
     const slots = ['weapon','helm','armor','gloves','boots','necklace','ring','bracelet'];
     const slot = aiPick(slots), rar = aiPick(['common','uncommon','rare','epic']);
@@ -1040,46 +1089,249 @@ function aiMakeRoster(saved) {
     const byId = {};
     if (Array.isArray(saved)) for (const s of saved) if (s && s.id) byId[s.id] = s;
     for (let i = 0; i < 50; i++) {
-        const id = 'ai_' + (i + 1), s = byId[id] || {};
-        const stage = Math.max(1, Math.min(30, s.stage || (i < 18 ? 1 + Math.floor(Math.random() * 3)
-            : i < 34 ? 3 + Math.floor(Math.random() * 6) : i < 44 ? 8 + Math.floor(Math.random() * 8) : 14 + Math.floor(Math.random() * 12))));
-        const ai = { id, name: AI_NAMES[i], job: s.job || AI_JOBS[i % AI_JOBS.length],
-            level: Math.max(1, s.level || Math.round(12 + stage * aiRand(6, 13) + Math.random() * 60)), exp: s.exp || 0, stage,
-            gold: Math.max(0, s.gold != null ? s.gold : Math.round(20000 * Math.pow(2, stage - 1) * aiRand(.5, 2))),
+        const id = 'ai_' + (i + 1);
+        // AI_GROWTH_V1 옛 저장본(직업·레벨이 처음부터 높던 AI)은 노비스 Lv.1로 한 번 초기화한다.
+        const s = (byId[id] && byId[id].growthV >= 2) ? byId[id] : {};
+        const stage = Math.max(1, Math.min(30, s.stage || 1));
+        const ai = { id, name: AI_NAMES[i], job: s.job || '노비스',
+            level: Math.max(1, s.level || 1), exp: s.exp || 0, stage,
+            totalLevel: Math.max(1, s.totalLevel || s.level || 1),
+            equip: (s.equip && typeof s.equip === 'object') ? s.equip : {},
+            gold: Math.max(0, s.gold != null ? s.gold : Math.round(aiRand(200, 800))),
             items: Array.isArray(s.items) ? s.items.slice(0, 24) : [],
             online: false, x: 1200, y: 2200, tx: 1200, ty: 2200, zone: 'TOWN', mode: 'town',
             hp: 1, mp: 100, maxMp: 100, dir16: 'down', moving: false,
             nextLoginAt: Date.now() + (i < 28 ? i * 700 : aiRand(20000, 150000)),
             logoutAt: 0, thinkAt: 0, atkAt: 0, skillAt: 0, chatAt: 0, seq: 0, kills: s.kills || 0,
-            tradeOfferedFor: null, partyChatAt: 0 };
-        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
-        if (!ai.items.length) for (let k = 0; k < 6; k++) ai.items.push(aiNewItem(ai));
+            tradeOfferedFor: null, partyChatAt: 0, dead: false, reviveAt: 0, hurtAt: 0, invulnUntil: 0, potionAt: 0, deaths: s.deaths || 0,
+            bonds: (s.bonds && typeof s.bonds === 'object') ? s.bonds : {}, companion: null };
+        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; // AI_GROWTH_V1 새 AI는 빈 가방·빈 장비로 시작한다
         aiRoster.set(id, ai);
     }
     aiLoaded = true;
 }
 (async () => { try { aiMakeRoster(await dbGet('ai:players:v1')); } catch (e) { aiMakeRoster(null); } })();
 function aiPersist() {
-    const data = [...aiRoster.values()].map(a => ({ id: a.id, job: a.job, level: a.level, exp: Math.round(a.exp),
-        stage: a.stage, gold: Math.round(a.gold), items: a.items.slice(0, 24), kills: a.kills }));
+    const data = [...aiRoster.values()].map(a => ({ id: a.id, growthV: 2, job: a.job, level: a.level, exp: Math.round(a.exp),
+        totalLevel: a.totalLevel || a.level, equip: a.equip || {},
+        stage: a.stage, gold: Math.round(a.gold), items: a.items.slice(0, 24), kills: a.kills, deaths: a.deaths || 0,
+        bonds: Object.fromEntries(Object.entries(a.bonds || {}).slice(0, 12)) }));
     persistSoon('ai:players:v1', () => data);
 }
-function aiHumans() { const out = []; for (const [id, p] of players) if (!id.startsWith('ai_')) out.push(p); return out; }
+
+// ===== AI_FRIEND_V1 혼자 해도 외롭지 않게: 친밀도·기억·동행·선물·먼저 말 걸기 =====
+// AI마다 사람 이름별 친밀도를 DB에 저장한다. 대화·파티·거래·선물로 오르고,
+// 친해지면 먼저 인사하고, 안부를 묻고, 따라다니며 같이 싸우고, 선물을 준다.
+const aiHumanWatch = new Map(); // humanId -> {name,level,stage,dead,lastChat,seenAt}
+let aiLastCheckinAt = 0, aiLastAiTalkAt = 0;
+function aiBond(ai, name) {
+    if (!ai.bonds) ai.bonds = {};
+    if (!ai.bonds[name]) { const keys = Object.keys(ai.bonds); // AUDIT_FIX_V1 친밀도 상한
+        if (keys.length >= 50) { keys.sort((a, b) => (ai.bonds[a].score || 0) - (ai.bonds[b].score || 0)); delete ai.bonds[keys[0]]; }
+        ai.bonds[name] = { score: 0, chats: 0, gifts: 0, party: 0, first: Date.now(), last: 0, facts: {} }; }
+    return ai.bonds[name];
+}
+function aiBondLevel(score) {
+    return score >= 250 ? '단짝' : score >= 140 ? '절친' : score >= 70 ? '가까운 친구'
+        : score >= 30 ? '친구' : score >= 10 ? '아는 사이' : '낯선 사이';
+}
+function aiBondAdd(ai, name, pts, quiet) {
+    if (!name) return null;
+    const b = aiBond(ai, name), before = aiBondLevel(b.score);
+    b.score = Math.max(0, Math.min(999, b.score + pts)); b.last = Date.now();
+    const after = aiBondLevel(b.score);
+    if (!quiet && before !== after && b.score >= 30 && ai.online)
+        setTimeout(() => { if (ai.online) aiSay(ai, name + ' 우리 이제 ' + after + '야! 앞으로도 같이 하자'); }, 1800);
+    return b;
+}
+function aiBestFriend(name) {
+    let best = null, bs = -1;
+    for (const a of aiRoster.values()) { if (!a.online || a.dead) continue;
+        const sc = (a.bonds && a.bonds[name]) ? a.bonds[name].score : 0;
+        if (sc > bs) { bs = sc; best = a; } }
+    return best;
+}
+function aiCompanionHuman(ai) {
+    if (!ai.companion) return null;
+    const p = players.get(ai.companion.humanId);
+    if (!p || !p.state || p.state.stage == null) { ai.companion = null; return null; }
+    return p;
+}
+function aiGiftToHuman(ai, humanId, humanName) {
+    const b = aiBond(ai, humanName), now = Date.now();
+    if (now - (b.lastGift || 0) < 600000)
+        return '선물은 방금 줬잖아 ㅋㅋ 조금 이따 또 줄게';
+    const human = players.get(humanId);
+    if (!human || !human.state) return '너 어디 있어? 가까이 오면 선물 줄게';
+    const world = worlds.get(human.state.stage);
+    if (!world) return '여기서는 선물을 못 줘 마을이나 사냥터에서 줘';
+    let item = ai.items.find(it => it.type === 'potion') || ai.items.find(it => it.type === 'material');
+    if (item) { item = { ...item, count: 1 };
+        const src = ai.items.find(it => it.id === item.id && it.type !== 'equip');
+        if (src && --src.count <= 0) ai.items = ai.items.filter(it => it !== src);
+    } else item = { id: 'potion_hp_' + human.state.stage, name: '체력 물약', type: 'potion', category: 'potion',
+        rarity: 'common', stage: human.state.stage, count: 1 + (b.score >= 70 ? 2 : 0),
+        healHp: Math.round(300 * Math.pow(2, human.state.stage - 1)), price: 120 };
+    const drop = { dropId: 'd' + (++dropSeq), x: Math.round(human.state.x + aiRand(-30, 30)),
+        y: Math.round(human.state.y + aiRand(10, 40)), category: item.category || item.type,
+        rarity: item.rarity || 'common', rarityLabel: item.rarity || 'common',
+        color: '#f472b6', beam: 'rgba(244,114,182,0.95)', item, ownerId: humanId, partyId: null,
+        freeAt: now + 20000, expiresAt: now + 120000 };
+    world.drops.set(drop.dropId, drop);
+    sendToStage(human.state.stage, 'lootSpawn', { stage: human.state.stage, drops: [{ dropId: drop.dropId,
+        x: drop.x, y: drop.y, category: drop.category, rarity: drop.rarity, rarityLabel: drop.rarityLabel,
+        color: drop.color, beam: drop.beam, item: drop.item, ownerId: humanId, partyId: null, freeAt: drop.freeAt }] });
+    b.lastGift = now; b.gifts = (b.gifts || 0) + 1;
+    aiBondAdd(ai, humanName, 3, true);
+    return '선물이야! 발밑에 ' + item.name + ' 떨어뜨렸어 주워가';
+}
+function aiFriendSay(name, lines, stage) {
+    const friend = aiBestFriend(name);
+    const same = [...aiRoster.values()].filter(a => a.online && !a.dead && a.stage === stage);
+    const ai = (friend && (friend.bonds[name] || {}).score >= 10) ? friend : (same.length ? aiPick(same) : friend);
+    if (!ai) return null;
+    aiSendHuman(ai, aiPick(lines));
+    aiBondAdd(ai, name, 1, true);
+    return ai;
+}
+function aiFriendTick(now) {
+    const humans = aiHumans();
+    const seen = new Set();
+    for (const h of humans) {
+        const st = h.state; if (!st || !st.name) continue;
+        seen.add(st.id);
+        const w = aiHumanWatch.get(st.id);
+        if (!w) {
+            aiHumanWatch.set(st.id, { name: st.name, level: st.level || 1, stage: st.stage,
+                dead: (st.hp || 1) <= 0, lastChat: now, seenAt: now });
+            // 접속 인사: 친한 AI가 먼저 반긴다
+            setTimeout(() => { if (players.has(st.id)) {
+                const f = aiBestFriend(st.name), sc = f && f.bonds[st.name] ? f.bonds[st.name].score : 0;
+                const kstH = new Date(Date.now() + 9 * 3600000).getUTCHours();
+                const greet = kstH < 6 ? '새벽인데 안 자고 왔네' : kstH < 11 ? '좋은 아침' : kstH < 18 ? '왔어' : '저녁에 왔네';
+                aiFriendSay(st.name, sc >= 70
+                    ? [st.name + ' 왔구나 보고 싶었어', greet + ' ' + st.name + ' 오늘도 같이 하자', st.name + '이다! 기다렸어']
+                    : sc >= 30 ? [st.name + ' 하이 오늘 뭐 할 거야', greet + ' ' + st.name + ' 같이 사냥할까']
+                    : [st.name + ' 하이 처음 보네 같이 사냥할래', '안녕 ' + st.name + ' 나랑 파티할래'], st.stage);
+            } }, aiRand(2500, 5000));
+            continue;
+        }
+        if ((st.level || 1) > w.level) { // 레벨업 축하
+            aiFriendSay(st.name, ['레벨업 축하해 Lv.' + st.level + ' 됐네', '오 Lv.' + st.level + ' 대단한데',
+                '축하해 이 기세로 전직까지 가자'], st.stage);
+            const f = aiBestFriend(st.name); if (f) aiBondAdd(f, st.name, 2, true);
+        }
+        if (st.stage > w.stage)
+            aiFriendSay(st.name, ['ST.' + st.stage + ' 올라왔네 축하해', '새 스테이지다 조심해서 사냥하자'], st.stage);
+        const isDead = (st.hp || 1) <= 0;
+        if (isDead && !w.dead)
+            aiFriendSay(st.name, ['헐 죽었어? 괜찮아 마을에서 보자', '아이고 부활하면 내가 옆에 있을게',
+                '괜찮아 나도 자주 죽어 같이 다시 가자'], st.stage);
+        w.level = st.level || w.level; w.stage = st.stage; w.dead = isDead; w.name = st.name;
+        // 한참 조용하면 안부를 묻는다 (외롭지 않게)
+        if (now - w.lastChat > 300000 && now - aiLastCheckinAt > 240000 && now - w.seenAt > 300000) {
+            aiLastCheckinAt = now; w.lastChat = now;
+            aiFriendSay(st.name, ['조용하네 뭐 하고 있어', '심심하면 나랑 보스 갈래', '사냥 잘 돼? 도움 필요하면 말해',
+                '아까부터 말 없네 괜찮아?', '같이 마을 구경 갈래?'], st.stage);
+        }
+    }
+    for (const id of [...aiHumanWatch.keys()]) if (!seen.has(id)) aiHumanWatch.delete(id);
+    for (const [cid, cv] of aiConvos) if (now - cv.lastAt > 3600000) aiConvos.delete(cid); // AUDIT_FIX_V1
+    // AI끼리 수다: 세상이 살아 있게
+    if (humans.length && now - aiLastAiTalkAt > 110000 && Math.random() < 0.5) {
+        aiLastAiTalkAt = now;
+        const on = [...aiRoster.values()].filter(a => a.online && !a.dead);
+        if (on.length >= 2) {
+            const a = aiPick(on);
+            const others = on.filter(x => x !== a && x.stage === a.stage);
+            const b = others.length ? aiPick(others) : aiPick(on.filter(x => x !== a));
+            if (b) {
+                const talks = [
+                    [a.name + ' 너 장비 새로 맞췄어?', '응 주워서 갈아입었어 어때'],
+                    ['나 방금 네임드 봤어', '헐 잡았어? 경험치 5배잖아'],
+                    ['오늘 드랍 운 어때', '재료만 잔뜩 나왔어 ㅋㅋ'],
+                    ['보스 갈 사람 구해', '나 갈게 물약만 챙기고'],
+                    ['너 전직 언제 해', '레벨 조금만 더 올리면 돼'],
+                    ['마을 샘에서 쉬는 중', '나도 체력 채우러 갈게'],
+                    ['북쪽 몬스터 진짜 세더라', '장판만 잘 피하면 할 만해'],
+                    ['거래할 재료 있어?', '응 마을에서 보자']];
+                const t = aiPick(talks);
+                aiSay(a, t[0]);
+                setTimeout(() => { if (b.online) aiSay(b, t[1]); }, aiRand(2200, 4200));
+            }
+        }
+    }
+}
+let _aiHumansCache = { at: 0, list: [] };
+function aiHumans() { const now = Date.now(); // AUDIT_FIX_V1 틱당 수백 번 전체 스캔 방지
+    if (now - _aiHumansCache.at < 100) return _aiHumansCache.list;
+    const out = []; for (const [id, p] of players) if (!id.startsWith('ai_')) out.push(p);
+    _aiHumansCache = { at: now, list: out }; return out; }
+// AI_LEVEL_CAP_V1 AI는 접속 중인 사람 중 가장 높은 레벨보다 높아질 수 없다.
+// 사람이 없을 때는 마지막으로 본 사람 레벨을 상한으로 유지한다.
+let aiHumanLevelCap = 0;
+function aiLevelCap() {
+    let cap = 0;
+    for (const p of aiHumans()) cap = Math.max(cap, Math.floor(p.state.level) || 0);
+    if (cap > 0) aiHumanLevelCap = cap;
+    return aiHumanLevelCap || 9999;
+}
+function aiClampLevel(ai) {
+    const cap = aiLevelCap();
+    if (ai.level > cap) { ai.level = cap; ai.exp = Math.min(ai.exp, Math.max(0, aiNextExp(cap) - 1));
+        ai.maxHp = aiMaxHp(ai); ai.hp = Math.min(ai.hp, ai.maxHp); }
+    return cap;
+}
+// AI_DEATH_V1 AI도 죽는다: 영혼 5초 -> 마을 부활(체력 60%·마나 전부·무적 3초), 경험치 10% 손실.
+function aiDie(ai, now) {
+    if (ai.dead) return;
+    ai.dead = true; ai.hp = 0; ai.moving = false; ai.reviveAt = now + 5000; ai.deaths = (ai.deaths || 0) + 1;
+    ai.exp = Math.floor(ai.exp * 0.9);
+    if (aiHumans().length) aiSay(ai, aiPick(['쓰러졌어요... 마을로 돌아갈게요','아... 죽었어요. 마을에서 부활할게요','영혼이 됐어요, 5초 뒤 마을로 가요']));
+    aiSyncState(ai);
+}
+function aiRevive(ai, now) {
+    const t = aiTown(ai.stage);
+    ai.dead = false; ai.x = t.x + aiRand(-120, 120); ai.y = t.y + aiRand(-80, 120);
+    ai.tx = ai.x; ai.ty = ai.y; ai.mode = 'town'; ai.zone = 'TOWN'; ai.moving = false;
+    ai.maxHp = aiMaxHp(ai); ai.hp = Math.round(ai.maxHp * 0.6); ai.mp = ai.maxMp;
+    ai.invulnUntil = now + 3000; ai.thinkAt = now + aiRand(3000, 7000);
+    if (aiHumans().length && Math.random() < 0.5) aiSay(ai, '마을에서 부활했어요!');
+    aiSyncState(ai);
+}
+function aiHurt(ai, pct, now) {
+    if (ai.dead || now < (ai.invulnUntil || 0)) return;
+    ai.hp -= ai.maxHp * pct;
+    if (ai.hp <= 0) aiDie(ai, now);
+}
 function aiSay(ai, text) {
+    // AI_CHAT_V4 혼잣말·알림 채팅도 말투에 맞게 (반말인 애는 반말로)
+    try { const per = (typeof aiPersona === 'function') ? aiPersona(ai) : null;
+      if (per && per.polite === 0) text = String(text)
+        .replace(/했어요/g,'했어').replace(/됐어요/g,'됐어').replace(/이에요/g,'이야').replace(/예요/g,'야')
+        .replace(/해요/g,'해').replace(/돼요/g,'돼').replace(/가요/g,'가').replace(/봐요/g,'봐')
+        .replace(/주세요/g,'줘').replace(/세요/g,'').replace(/네요/g,'네').replace(/군요/g,'군')
+        .replace(/어요/g,'어').replace(/아요/g,'아').replace(/죠/g,'지').replace(/까요/g,'까');
+    } catch(e) {}
     sendToClients(makeFrame('chat', { id: ai.id, name: ai.name, text: String(text).slice(0, 80) }));
     ai.chatAt = Date.now();
 }
 function aiLogin(ai, now) {
     const t = aiTown(ai.stage);
+    aiClampLevel(ai); ai.dead = false; ai.reviveAt = 0;
     ai.online = true; ai.x = t.x + aiRand(-160, 160); ai.y = t.y + aiRand(-120, 160);
     ai.tx = ai.x; ai.ty = ai.y; ai.mode = 'town'; ai.zone = 'TOWN';
     ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; ai.mp = ai.maxMp = Math.round(200 * Math.pow(1.6, ai.stage - 1));
     ai.logoutAt = now + aiRand(8, 35) * 60000; ai.thinkAt = now + aiRand(1500, 6000);
     players.set(ai.id, { lastSeen: now, _frag: null, _dirty: true, state: { id: ai.id } });
     stageIndexAdd(ai.stage, ai.id); aiSyncState(ai); listDirty = true;
-    if (aiHumans().length && Math.random() < 0.35) setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['안녕하세요~','접속했어요! 오늘도 사냥 가볼까요','하이하이','다들 뭐 잡고 있어요?','마을에 왔어요'])); }, aiRand(2000, 9000));
+    const friendHuman = aiHumans().find(h => h.state && ai.bonds && ai.bonds[h.state.name] && ai.bonds[h.state.name].score >= 30);
+    if (friendHuman) setTimeout(() => { if (ai.online) aiSay(ai, friendHuman.state.name + ' 나 왔어! 보고 싶었어'); }, aiRand(1500, 4000));
+    else if (aiHumans().length && Math.random() < 0.35) setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['안녕하세요~','접속했어요! 오늘도 사냥 가볼까요','하이하이','다들 뭐 잡고 있어요?','마을에 왔어요'])); }, aiRand(2000, 9000));
 }
 function aiLogout(ai, now) {
+    const byeHuman = aiHumans().find(h => h.state && ai.bonds && ai.bonds[h.state.name] && ai.bonds[h.state.name].score >= 30);
+    if (byeHuman) aiSay(ai, byeHuman.state.name + ' 나 먼저 나갈게 다음에 또 하자');
     if (playerParty.has(ai.id)) removeFromParty(ai.id, ai.name + '님이 접속을 종료했어요');
     const ts = tradeSessions.get(tradeByPlayer.get(ai.id));
     if (ts) cancelTradeSession(ts, '상대 접속이 끊겨 교환이 취소됐어요. 올린 아이템은 돌려받았어요', ai.id);
@@ -1087,12 +1339,18 @@ function aiLogout(ai, now) {
     ai.online = false; ai.moving = false; ai.nextLoginAt = now + aiRand(2, 18) * 60000; listDirty = true;
 }
 function aiSyncState(ai) {
+    aiClampLevel(ai);
     const pl = players.get(ai.id); if (!pl) return;
     const st = pl.state;
-    Object.assign(st, { id: ai.id, name: ai.name, job: ai.job, level: ai.level, stage: ai.stage, area: 'world',
+    const nv = { id: ai.id, name: ai.name, job: ai.job, level: ai.level, stage: ai.stage, area: 'world',
         x: Math.round(ai.x), y: Math.round(ai.y), dir16: ai.dir16, moving: ai.moving, running: ai.moving,
-        hp: Math.round(ai.hp), maxHp: ai.maxHp, mp: Math.round(ai.mp), maxMp: ai.maxMp, buffs: [], ai: true });
-    pl.lastSeen = Date.now(); pl._dirty = true; listDirty = true;
+        hp: Math.round(ai.hp), maxHp: ai.maxHp, mp: Math.round(ai.mp), maxMp: ai.maxMp, buffs: st.buffs || [], ai: true, dead: !!ai.dead };
+    // AUDIT_FIX_V1 값이 바뀐 AI만 방송 대상으로 표시 (안 움직이면 목록 방송 생략이 살아난다)
+    let changed = false;
+    for (const k in nv) if (st[k] !== nv[k]) { changed = true; break; }
+    Object.assign(st, nv);
+    pl.lastSeen = Date.now();
+    if (changed) { pl._dirty = true; listDirty = true; }
 }
 function aiDir16(dx, dy) {
     const names = ['right','right-down','down-right','down-right-soft','down','down-left-soft','down-left','left-down',
@@ -1100,21 +1358,81 @@ function aiDir16(dx, dy) {
     let a = Math.atan2(dy, dx); if (a < 0) a += Math.PI * 2;
     return names[Math.round(a / (Math.PI * 2) * 16) % 16];
 }
-function aiGainExp(ai, amount) {
-    ai.exp += amount;
-    while (ai.exp >= aiNextExp(ai.level)) { ai.exp -= aiNextExp(ai.level); ai.level++;
-        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
-        if (aiHumans().length && Math.random() < 0.3) aiSay(ai, '레벨업! Lv.' + ai.level + ' 됐어요 🎉');
-        if (ai.level > ai.stage * 42 && ai.stage < 30 && Math.random() < 0.5) { ai.stage++;
-            if (aiHumans().length) aiSay(ai, 'ST.' + ai.stage + '로 올라가요!'); }
+// AI_GROWTH_V1 아이템을 주우면 더 좋은 장비는 바로 갈아입는다.
+function aiPickupItem(ai, item) {
+    if (!item) return;
+    if (item.type === 'equip' && item.slot) {
+        const cur = ai.equip[item.slot];
+        if (!cur || aiEquipScore(item) > aiEquipScore(cur)) {
+            if (cur && ai.items.length < 24) ai.items.push(cur);
+            ai.equip[item.slot] = item;
+            ai.maxHp = aiMaxHp(ai); ai.hp = Math.min(ai.hp + (item.hp || 0), ai.maxHp);
+            if (aiHumans().length && Math.random() < 0.35)
+                aiSay(ai, aiPick(['오, 장비 바꿨어요! ','새 장비 먹었어요! ','이거 더 좋네요, 갈아입을게요 ']) + item.name);
+            return;
+        }
     }
+    const stack = ai.items.find(it => it.id === item.id && it.type !== 'equip');
+    if (stack) stack.count = (stack.count || 1) + (item.count || 1);
+    else if (ai.items.length < 24) ai.items.push(item);
+    else if (item.type === 'material') ai.gold += (item.price || 10) * (item.count || 1); // 가방이 차면 재료는 팔아버린다
+}
+function aiEquipBest(ai) { // 마을에서 가방 정리: 슬롯마다 제일 좋은 장비 착용
+    for (const it of [...ai.items]) if (it.type === 'equip' && it.slot) {
+        const cur = ai.equip[it.slot];
+        if (!cur || aiEquipScore(it) > aiEquipScore(cur)) {
+            ai.items = ai.items.filter(x => x !== it);
+            if (cur) ai.items.push(cur);
+            ai.equip[it.slot] = it;
+        }
+    }
+    ai.maxHp = aiMaxHp(ai); ai.hp = Math.min(ai.hp, ai.maxHp);
+}
+// AI_GROWTH_V1 전직: 레벨 1로 돌아가고 직업이 바뀐다. 스테이지 진행은 누적 레벨 기준.
+function aiTryAdvance(ai) {
+    const need = AI_ADVANCE_LEVEL[ai.job];
+    if (!need || ai.level < need) return false;
+    const tier = aiTier(ai.job) + 1;
+    ai.job = aiPathJob(ai, tier);
+    ai.level = 1; ai.exp = 0;
+    ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; ai.mp = ai.maxMp;
+    if (aiHumans().length) aiSay(ai, '전직했어요! 이제 ' + ai.job + '예요 🎉 Lv.1부터 다시 키워요');
+    aiSyncState(ai);
+    return true;
+}
+function aiGainExp(ai, amount) {
+    if (ai.dead) return;
+    const cap = aiClampLevel(ai);
+    ai.exp += amount;
+    while (ai.level < cap && ai.exp >= aiNextExp(ai.level)) { ai.exp -= aiNextExp(ai.level); ai.level++;
+        ai.totalLevel = (ai.totalLevel || 1) + 1;
+        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
+        if (aiTryAdvance(ai)) break;
+        if (aiHumans().length && Math.random() < 0.25) aiSay(ai, '레벨업! Lv.' + ai.level + ' 됐어요 🎉');
+        if ((ai.totalLevel || 1) > ai.stage * 42 && ai.stage < 30 && Math.random() < 0.5) { ai.stage++;
+            if (aiHumans().length) aiSay(ai, '보스 잡고 ST.' + ai.stage + '로 올라가요!'); }
+    }
+    aiTryAdvance(ai);
+    if (ai.level >= cap) ai.exp = Math.min(ai.exp, Math.max(0, aiNextExp(cap) - 1)); // AI_LEVEL_CAP_V1 상한에서는 경험치도 쌓이지 않는다
 }
 function aiHuntSpot(ai) {
+    // AI_SOLO_V1 파티 아닌 AI는 자기 구역에서 사냥한다. 같은 사냥터 중심에
+    // 전원이 몰리면 따라다니는 것처럼 보이므로 AI마다 자리를 넓게 흩뜨리고,
+    // 사람과 파티가 아니면 사람 근처(460px 안) 자리는 고르지 않는다.
     const t = aiTown(ai.stage);
     const zones = { EAST: [680, 0], SOUTH: [0, 680], WEST: [-680, 0], NORTH: [0, -680], TOWN: [0, 0] };
     const z = zones[ai.zone] || [0, 0];
-    ai.tx = Math.max(180, Math.min(2220, t.x + z[0] + aiRand(-280, 280)));
-    ai.ty = Math.max(180, Math.min(3220, t.y + z[1] + aiRand(-280, 280)));
+    const n = parseInt(String(ai.id).slice(3), 10) || 1;
+    const town = ai.zone === 'TOWN';
+    const spreadX = ((n * 197) % 841) - 420, spreadY = ((n * 311) % 841) - 420;
+    const humans = aiPartyHuman(ai) ? [] : aiHumans().filter(h => h.state.stage === ai.stage);
+    for (let tries = 0; tries < 8; tries++) {
+        ai.tx = Math.max(180, Math.min(2220, t.x + z[0] + (town ? spreadX / 2 : spreadX) + aiRand(-170, 170)));
+        ai.ty = Math.max(180, Math.min(3220, t.y + z[1] + (town ? spreadY / 2 : spreadY) + aiRand(-170, 170)));
+        if (town || !humans.length) break;
+        if (humans.every(h => Math.hypot(h.state.x - ai.tx, h.state.y - ai.ty) > 460)) break;
+    }
+    ai.anchorX = ai.tx; ai.anchorY = ai.ty; // AI_SOLO_V1 자기 구역 중심
 }
 function aiPartyHuman(ai) {
     const party = parties.get(playerParty.get(ai.id)); if (!party) return null;
@@ -1129,6 +1447,7 @@ function aiPartyLeader(ai) {
     return { party, state: p.state, slot };
 }
 function aiAttack(ai, mon, now) {
+    if (ai.dead) return;
     const world = worlds.get(ai.stage); if (!world || !mon || mon.dead) return;
     const boss = !!mon.boss;
     const useSkill = now >= ai.skillAt && Math.random() < 0.55;
@@ -1141,20 +1460,79 @@ function aiAttack(ai, mon, now) {
     if (out && out.ok) {
         ai.atkAt = now + aiRand(750, 1150);
         if (useSkill) ai.skillAt = now + aiRand(2600, 5200);
-        sendToStage(ai.stage, 'playerAction', { stage: ai.stage, id: ai.id, at: now, name: ai.name, job: ai.job,
+        sendToStageNear(ai.stage, 'playerAction', { stage: ai.stage, id: ai.id, at: now, name: ai.name, job: ai.job,
             kind: useSkill ? 'skill' : 'basic', combo: 1 + Math.floor(Math.random() * 2), skillId: '', skillName: '',
             color: '#38bdf8', x: Math.round(ai.x), y: Math.round(ai.y), tx: Math.round(mon.x), ty: Math.round(mon.y),
-            dir16: ai.dir16, monsterId: mon.id, skill: null }, ai.id);
+            dir16: ai.dir16, monsterId: mon.id, skill: null }, ai.x, ai.y, 1300, ai.id);
         if (out.dead) { ai.kills++; aiGainExp(ai, Math.max(10, (mon.exp || 50) * aiRand(.8, 1.3)));
             ai.gold += Math.round(40 * Math.pow(2, ai.stage - 1) * aiRand(.5, 1.6));
-            if (Math.random() < 0.3 && ai.items.length < 24) ai.items.push(aiNewItem(ai));
-            if (boss && aiHumans().length) aiSay(ai, aiPick(['보스 잡았다!!','수고하셨어요!','드랍 확인해봐요']));
+            // AI_GROWTH_V1 AI가 잡은 몬스터도 바닥에 아이템이 떨어지고, AI가 가서 줍는다.
+            if (Math.random() < (boss ? 0.95 : 0.45)) {
+                const item = aiNewItem(ai);
+                const drop = { dropId: 'd' + (++dropSeq), x: Math.round(mon.x + aiRand(-24, 24)), y: Math.round(mon.y + aiRand(-14, 20)),
+                    category: item.category || item.type, rarity: item.rarity || 'common',
+                    rarityLabel: item.rarity || 'common', color: item.type === 'equip' ? '#f59e0b' : '#a3e635',
+                    beam: item.type === 'equip' ? 'rgba(245,158,11,0.9)' : 'rgba(163,230,53,0.9)',
+                    item, ownerId: ai.id, partyId: null, freeAt: now + 20000, expiresAt: now + 120000 };
+                world.drops.set(drop.dropId, drop);
+                sendToStage(ai.stage, 'lootSpawn', { stage: ai.stage, drops: [{ dropId: drop.dropId, x: drop.x, y: drop.y,
+                    category: drop.category, rarity: drop.rarity, rarityLabel: drop.rarityLabel, color: drop.color,
+                    beam: drop.beam, item: drop.item, ownerId: ai.id, partyId: null, freeAt: drop.freeAt }] });
+            }
+            if (boss && aiHumans().length) { aiSay(ai, aiPick(['보스 잡았다!!','수고하셨어요!','드랍 확인해봐요']));
+                const ph = aiPartyHuman(ai) || aiCompanionHuman(ai);
+                if (ph && ph.state) aiBondAdd(ai, ph.state.name, 6); }
         }
     } else ai.atkAt = now + 600;
 }
+// AI_LIFE_V1 진짜 플레이어처럼: 마을에서 상점·퀘스트·회복·가방 정리를 하고 다시 사냥 간다.
+function aiTownTask(ai, now) {
+    const t = aiTown(ai.stage);
+    const potions = ai.items.filter(it => it.type === 'potion').reduce((a, it) => a + (it.count || 1), 0);
+    const mats = ai.items.filter(it => it.type === 'material').length;
+    let task;
+    if (ai.hp < ai.maxHp * 0.55) task = 'heal';
+    else if (potions < 3 || mats >= 4) task = 'shop';
+    else task = aiPick(['quest','quest','sort','heal','shop']);
+    ai.townTask = task; ai.taskAt = now + aiRand(5000, 10000); ai.mode = 'town'; ai.zone = 'TOWN';
+    const spots = { heal: [0, 30], shop: [-230, 150], quest: [210, -60], sort: [120, 190] };
+    const sp = spots[task] || [0, 0];
+    ai.tx = t.x + sp[0] + aiRand(-50, 50); ai.ty = t.y + sp[1] + aiRand(-40, 40);
+    ai.anchorX = ai.tx; ai.anchorY = ai.ty;
+}
+function aiDoTownTask(ai, now) {
+    const task = ai.townTask; ai.townTask = null;
+    if (task === 'heal') { ai.hp = ai.maxHp; ai.mp = ai.maxMp;
+        if (aiHumans().length && Math.random() < 0.3) aiSay(ai, aiPick(['샘에서 회복했어요','체력 채웠으니 다시 사냥 가요','회복 완료!'])); }
+    else if (task === 'shop') {
+        let sold = 0;
+        ai.items = ai.items.filter(it => { if (it.type === 'material') { sold += (it.price || 30) * (it.count || 1); return false; } return true; });
+        // 안 쓰는 낮은 장비도 판다 (착용 중인 건 제외)
+        ai.items = ai.items.filter(it => { if (it.type === 'equip' && Math.random() < 0.7) { sold += it.price || 100; return false; } return true; });
+        ai.gold += sold;
+        const price = Math.round(120 * Math.pow(2, ai.stage - 1));
+        let bought = 0;
+        while (ai.gold >= price && bought < 5) { ai.gold -= price; bought++;
+            aiPickupItem(ai, { id: 'potion_hp_' + ai.stage, name: '체력 물약', type: 'potion', category: 'potion',
+                rarity: 'common', stage: ai.stage, count: 1, healHp: Math.round(300 * Math.pow(2, ai.stage - 1)), price }); }
+        if (aiHumans().length && Math.random() < 0.4)
+            aiSay(ai, sold ? '재료 팔아서 ' + sold.toLocaleString() + 'G 벌었어요' + (bought ? ', 물약도 샀어요' : '')
+                           : (bought ? '물약 ' + bought + '개 샀어요' : '상점 구경만 했어요'));
+    }
+    else if (task === 'quest') {
+        const exp = Math.round((40 + ai.level * 6) * Math.pow(1.7, ai.stage - 1) * aiRand(.8, 1.4));
+        aiGainExp(ai, exp); ai.gold += Math.round(150 * Math.pow(2, ai.stage - 1) * aiRand(.6, 1.5));
+        if (aiHumans().length && Math.random() < 0.4)
+            aiSay(ai, aiPick(['퀘스트 보상 받았어요!','NPC 의뢰 끝냈어요','퀘스트 하니까 경험치가 쏠쏠하네요']));
+    }
+    else if (task === 'sort') { aiEquipBest(ai);
+        if (aiHumans().length && Math.random() < 0.3) aiSay(ai, aiPick(['가방 정리하고 장비 맞췄어요','장비 점검 완료!'])); }
+    ai.thinkAt = now + aiRand(2500, 6000);
+}
 function aiThink(ai, now) {
     const lead = aiPartyLeader(ai);
-    const human = lead ? { state: lead.state } : aiPartyHuman(ai);
+    const comp = aiCompanionHuman(ai); // AI_FRIEND_V1 동행 중이면 파티가 아니어도 옆에 붙는다
+    const human = lead ? { state: lead.state } : (aiPartyHuman(ai) || comp);
     if (human) { // PARTY_FOLLOW_V1 파티장 스테이지로 이동해 대형 자리로 따라다니며 같이 싸운다
         if (ai.stage !== human.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = human.state.stage;
             stageIndexAdd(ai.stage, ai.id); ai.x = human.state.x; ai.y = human.state.y + 90; }
@@ -1168,11 +1546,21 @@ function aiThink(ai, now) {
         return;
     }
     ai._followBoss = false;
+    // AI_SOLO_V1 여기까지 왔다는 건 파티장이도, 파티 사람도 없다는 뜻이다.
+    // 따라다니기(follow)는 파티원만 한다. 솔로 AI는 자기 사냥/마을/보스로 간다.
     const r = Math.random();
-    if (ai.hp < ai.maxHp * 0.35) { ai.mode = 'town'; ai.zone = 'TOWN'; }
-    else if (r < 0.68) { ai.mode = 'hunt'; ai.zone = aiPick(['EAST','EAST','SOUTH','SOUTH','WEST','NORTH']); }
-    else if (r < 0.8) { ai.mode = 'boss'; ai.zone = 'NORTH'; }
-    else { ai.mode = 'town'; ai.zone = 'TOWN'; }
+    const humanBossRoom = aiHumans().some(h => h.state.stage === ai.stage
+        && h.state.y < 520 && Math.abs(h.state.x - 1200) < 520);
+    // AI_LIFE_V1 체력이 낮으면 마을로, 가끔 상점·퀘스트, 보스는 준비됐을 때만
+    const bossReady = aiTier(ai.job) >= 1 || ai.level >= 35;
+    if (ai.hp < ai.maxHp * 0.4) { aiTownTask(ai, now); return; }
+    if (r < 0.6) { ai.mode = 'hunt';
+        ai.zone = ai.level < 12 ? aiPick(['EAST','EAST','SOUTH'])
+            : ai.level < 30 ? aiPick(['EAST','SOUTH','SOUTH','WEST'])
+            : aiPick(['SOUTH','WEST','WEST','NORTH']); }
+    else if (r < 0.72 && bossReady && !humanBossRoom) { ai.mode = 'boss'; ai.zone = 'NORTH'; }
+    else if (r < 0.72) { ai.mode = 'hunt'; ai.zone = aiPick(['EAST','SOUTH','WEST']); }
+    else { aiTownTask(ai, now); return; }
     if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-220, 220); ai.ty = aiRand(380, 560); }
     else aiHuntSpot(ai);
 }
@@ -1180,13 +1568,24 @@ function aiTick(now) {
     if (!aiLoaded) return;
     let online = 0; for (const a of aiRoster.values()) if (a.online) online++;
     for (const ai of aiRoster.values()) {
+        aiClampLevel(ai); // AI_LEVEL_CAP_V1 오프라인 AI까지 전원 상한 적용 (사람 레벨이 내려가면 바로 맞춘다)
         if (!ai.online) { if (now >= ai.nextLoginAt && online < 44) { aiLogin(ai, now); online++; } continue; }
-        if (now >= ai.logoutAt && !aiPartyHuman(ai) && !tradeByPlayer.has(ai.id)) { aiLogout(ai, now); online--; continue; }
+        if (ai.dead) { // AI_DEATH_V1 영혼: 움직이지도, 공격하지도, 거래하지도 않는다
+            if (now >= ai.reviveAt) aiRevive(ai, now); else aiSyncState(ai);
+            continue; }
+        if (now >= ai.logoutAt && !aiPartyHuman(ai) && !aiCompanionHuman(ai) && !tradeByPlayer.has(ai.id)) { aiLogout(ai, now); online--; continue; }
+        // AI_SOLO_V1 파티가 해산/탈퇴/추방됐는데 follow로 남아 옛 파티장 자리를
+        // 계속 쫓지 않게 즉시 자기 사냥으로 되돌린다 (모집 지원만 한 AI도 솔로다).
+        if ((ai.mode === 'follow' || ai._followBoss) && !aiPartyLeader(ai) && !aiPartyHuman(ai) && !aiCompanionHuman(ai)) {
+            ai.mode = 'hunt'; ai._followBoss = false;
+            ai.zone = aiPick(['EAST','SOUTH','WEST','NORTH']); aiHuntSpot(ai);
+            ai.thinkAt = now + aiRand(5000, 11000);
+        }
         // 파티/거래 초대 응답
         const pinv = partyInvites.get(ai.id);
         if (pinv && !ai._pinvAt) { ai._pinvAt = now + aiRand(1200, 4000); }
         if (pinv && ai._pinvAt && now >= ai._pinvAt) { ai._pinvAt = 0;
-            if (Math.random() < 0.88) { handleParty({ id: ai.id, name: ai.name, action: 'accept' });
+            if (Math.random() < ((ai.bonds && ai.bonds[pinv.fromName] && ai.bonds[pinv.fromName].score >= 30) ? 1 : 0.88)) { aiBondAdd(ai, pinv.fromName, 4, true); handleParty({ id: ai.id, name: ai.name, action: 'accept' });
                 setTimeout(() => { if (ai.online) aiSay(ai, aiPick(['파티 고마워요! 같이 사냥해요','좋아요, 따라갈게요','보스까지 가볼까요?'])); }, 900); }
             else { handleParty({ id: ai.id, name: ai.name, action: 'decline' }); aiSay(ai, '지금은 혼자 사냥 중이에요, 다음에 같이해요'); } }
         // PARTY_RECRUIT_V1 모집 중인 파티에 AI가 지원한다
@@ -1226,44 +1625,83 @@ function aiTick(now) {
             } else if (ts.phase === 'confirm' && !ts.confirm[ai.id]) {
                 const recv = ts.offers[otherId];
                 ai.items = ai.items.filter(it => !(ai._tradeItems || []).includes(it));
-                for (const it of recv.items) if (ai.items.length < 24) ai.items.push(it);
+                for (const it of recv.items) aiPickupItem(ai, it);
                 ai.gold = Math.max(0, ai.gold - (ai._tradeGold || 0) + recv.gold);
                 ai.tradeOfferedFor = null;
+                { const th=players.get(otherId); if(th&&th.state&&th.state.name) aiBondAdd(ai,th.state.name,4,true); }
                 setTimeout(() => { if (tradeSessions.has(ts.id))
                     handleTrade({ id: ai.id, name: ai.name, action: 'confirm', tradeId: ts.id }); }, aiRand(800, 2000));
             }
         }
         if (now >= ai.thinkAt) { ai.thinkAt = now + aiRand(5000, 11000); aiThink(ai, now); }
+        // AI_GROWTH_V1 내 드랍이 떨어져 있으면 가서 줍는다
+        let lootTarget = null;
+        if (!ai.dead && ai.mode !== 'town') {
+            const w0 = worlds.get(ai.stage);
+            if (w0) for (const d of w0.drops.values()) {
+                if (d.ownerId !== ai.id) continue;
+                const dd = Math.hypot(d.x - ai.x, d.y - ai.y);
+                if (dd < 850) { lootTarget = d; break; }
+            }
+            if (lootTarget) {
+                const dd = Math.hypot(lootTarget.x - ai.x, lootTarget.y - ai.y);
+                if (dd <= 48) {
+                    w0.drops.delete(lootTarget.dropId);
+                    sendToStage(ai.stage, 'lootTaken', { stage: ai.stage, dropId: lootTarget.dropId, byId: ai.id });
+                    aiPickupItem(ai, lootTarget.item);
+                    lootTarget = null;
+                } else { ai.tx = lootTarget.x; ai.ty = lootTarget.y; }
+            }
+        }
         // 전투 대상 (사람이 있는 스테이지의 실제 몬스터만 때린다)
         let target = null;
         const world = worlds.get(ai.stage);
-        const humanHere = aiHumans().some(p => p.state.stage === ai.stage);
-        if (world && humanHere && (ai.mode === 'hunt' || ai.mode === 'boss' || ai.mode === 'follow')) {
+        const humansHere = aiHumans().filter(p => p.state.stage === ai.stage);
+        const humanHere = humansHere.length > 0;
+        const partyFollow = !!(aiPartyLeader(ai) || aiPartyHuman(ai) || aiCompanionHuman(ai)); // AI_FRIEND_V1 파티원·동행만 따라다닌다
+        if (!lootTarget && world && humanHere && (ai.mode === 'hunt' || ai.mode === 'boss' || ai.mode === 'follow')) {
             let best = 1e18;
             for (const mon of world.monsters.values()) {
                 if (mon.dead || mon.hp <= 0) continue;
                 if ((ai.mode === 'boss' || ai._followBoss) && !mon.boss) continue;
                 if (ai.mode === 'hunt' && mon.boss) continue;
+                if (!partyFollow && ai.mode === 'hunt') {
+                    // AI_SOLO_V1 사람이 때리는 몬스터 곁으로 몰려가면 따라다니는 것처럼 보인다
+                    if (humansHere.some(h => Math.hypot(h.state.x - mon.x, h.state.y - mon.y) < 260)) continue;
+                    if (ai.anchorX != null && Math.hypot(mon.x - ai.anchorX, mon.y - ai.anchorY) > 540) continue;
+                }
                 const d = Math.hypot(mon.x - ai.x, mon.y - ai.y);
                 if (d < best) { best = d; target = mon; }
             }
-            if (target && best > 900 && ai.mode !== 'boss') target = null;
+            if (target && best > (partyFollow ? 900 : 560) && ai.mode !== 'boss') target = null;
         }
         if (target) { const want = ai.job.includes('사제') || ai.job.includes('궁수') || ai.job.includes('마법') ? 190 : 78;
             const d = Math.hypot(target.x - ai.x, target.y - ai.y);
             if (d > want) { ai.tx = target.x; ai.ty = target.y; }
             else { ai.tx = ai.x; ai.ty = ai.y; ai.dir16 = aiDir16(target.x - ai.x, target.y - ai.y);
                 if (now >= ai.atkAt) aiAttack(ai, target, now); }
+            // AI_DEATH_V1 몬스터·보스도 AI를 때린다 (보스 예고 피해와 같은 최대체력 비율)
+            if (!ai.dead && d < (target.boss ? 340 : 150) && now >= (ai.hurtAt || 0)) {
+                ai.hurtAt = now + aiRand(900, 1600);
+                if (Math.random() >= 0.18) // 가끔 회피
+                    aiHurt(ai, target.boss ? aiRand(.10, .15) : (target.elite || target.named) ? aiRand(.06, .11) : aiRand(.035, .08), now);
+            }
+            if (!ai.dead && ai.hp < ai.maxHp * 0.35 && now >= (ai.potionAt || 0)) { // 체력 물약
+                ai.potionAt = now + 20000;
+                const pi = ai.items.findIndex(it => it.type === 'potion');
+                if (pi >= 0) { const it = ai.items[pi]; if (--it.count <= 0) ai.items.splice(pi, 1);
+                    ai.hp = Math.min(ai.maxHp, ai.hp + Math.max(it.healHp || 0, ai.maxHp * 0.35)); }
+            }
         } else if (ai.mode === 'hunt' && Math.random() < 0.004) {
             // 사람 없는 곳에서는 추상 사냥으로 성장만 한다
             ai.kills++; aiGainExp(ai, Math.max(8, 30 * Math.pow(1.7, ai.stage - 1) * aiRand(.7, 1.4)));
             ai.gold += Math.round(30 * Math.pow(2, ai.stage - 1) * aiRand(.4, 1.4));
-            ai.hp = Math.max(ai.maxHp * 0.2, ai.hp - ai.maxHp * aiRand(.01, .05));
-            if (Math.random() < 0.25 && ai.items.length < 24) ai.items.push(aiNewItem(ai));
+            aiHurt(ai, aiRand(.01, .05), now); // AI_DEATH_V1 추상 사냥에서도 죽을 수 있다
+            if (Math.random() < 0.3) aiPickupItem(ai, aiNewItem(ai));
         }
         if (ai.mode === 'town') ai.hp = Math.min(ai.maxHp, ai.hp + ai.maxHp * 0.02);
         // 사제 계열 파티 힐
-        const human = aiPartyHuman(ai);
+        const human = aiPartyHuman(ai) || aiCompanionHuman(ai);
         if (human && (ai.job.includes('사제') || ai.job.includes('비숍') || ai.job.includes('대주교') || ai.job.includes('세라핌'))
             && human.state.hp < human.state.maxHp * 0.62 && now >= (ai._healAt || 0)) {
             ai._healAt = now + 9000;
@@ -1271,19 +1709,31 @@ function aiTick(now) {
                 heal: Math.round(human.state.maxHp * 0.22), color: '#4ade80' });
         }
         // PARTY_FOLLOW_V1 전투 중이 아니면 파티장 대형 자리를 매 틱 따라간다
-        if (!target) { const lead2 = aiPartyLeader(ai);
+        if (!target) { const lead2 = aiPartyLeader(ai) || (() => { const c = aiCompanionHuman(ai);
+            return c ? { state: c.state, slot: 1 } : null; })();
             if (lead2) { if (ai.stage !== lead2.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = lead2.state.stage;
                     stageIndexAdd(ai.stage, ai.id); ai.x = lead2.state.x; ai.y = lead2.state.y + 90; }
                 const off2 = [[-95, 55], [95, 55], [0, 115], [-150, 10]][lead2.slot % 4] || [0, 90];
                 ai.tx = lead2.state.x + off2[0]; ai.ty = lead2.state.y + off2[1];
                 if (Math.hypot(ai.tx - ai.x, ai.ty - ai.y) > 1100) { ai.x = ai.tx; ai.y = ai.ty; } } }
+        // AI_SOLO_V1 파티 아닌 AI가 사람에게 붙어 다니지 않게 개인 거리를 둔다.
+        // 마을에서는 같이 서 있어도 자연스러우니 사냥/보스 모드에서만, 사람 반대쪽으로 바로 물러난다.
+        if (!partyFollow && ai.mode !== 'town' && !tradeByPlayer.has(ai.id)) {
+            const near = humansHere.find(h => Math.hypot(h.state.x - ai.x, h.state.y - ai.y) < 340);
+            if (near) { const dx0 = ai.x - near.state.x, dy0 = ai.y - near.state.y, d0 = Math.hypot(dx0, dy0) || 1;
+                if (ai.mode === 'boss') { ai.mode = 'hunt'; ai.zone = aiPick(['EAST','SOUTH','WEST']); }
+                ai.tx = Math.max(180, Math.min(2220, ai.x + dx0 / d0 * 560));
+                ai.ty = Math.max(180, Math.min(3220, ai.y + dy0 / d0 * 560));
+                ai.anchorX = ai.tx; ai.anchorY = ai.ty; target = null; lootTarget = null; }
+        }
         // 이동
         const dx = ai.tx - ai.x, dy = ai.ty - ai.y, dist = Math.hypot(dx, dy);
         if (dist > 14) { const step = Math.min(dist, dist > 650 ? 46 : dist > 300 ? 29 : 17); // 멀면 달려온다
             ai.x += dx / dist * step; ai.y += dy / dist * step;
             ai.dir16 = aiDir16(dx, dy); ai.moving = true;
         } else { ai.moving = false;
-            if (Math.random() < 0.02) { if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-240, 240); ai.ty = aiRand(360, 580); } else aiHuntSpot(ai); } }
+            if (ai.mode === 'town' && ai.townTask && now >= (ai.taskAt || 0) - 3500) aiDoTownTask(ai, now);
+            else if (Math.random() < 0.02) { if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-240, 240); ai.ty = aiRand(360, 580); } else if (ai.mode !== 'town') aiHuntSpot(ai); } }
         aiSyncState(ai);
     }
     // 분위기 채팅 + 가끔 파티 초대 (사람 있을 때만, 스팸 방지)
@@ -1292,7 +1742,9 @@ function aiTick(now) {
         aiLastAmbientAt = now;
         const on = [...aiRoster.values()].filter(a => a.online);
         if (on.length) { const ai = aiPick(on);
-            aiSay(ai, aiPick(['오늘 드랍 운이 좋네요','북쪽은 아직 무서워요','물약 사러 마을 가요','파티 구해요~','이 스테이지 몬스터 세네요','장비 하나만 더 맞추면 되는데','보스 예고 보고 피하는 거 익숙해졌어요','거래하실 분 있어요?'])); }
+            aiSay(ai, aiPick(['오늘 드랍 운이 좋네요','북쪽은 아직 무서워요','물약 사러 마을 가요','파티 구해요~','이 스테이지 몬스터 세네요','장비 하나만 더 맞추면 되는데','보스 예고 보고 피하는 거 익숙해졌어요','거래하실 분 있어요?',
+                '저는 ' + ai.job + ' Lv.' + ai.level + '이에요, 같이 키워요','퀘스트 보상 받으러 마을 가요','재료 팔러 상점 들렀어요',
+                aiTier(ai.job) === 0 ? 'Lv.50 되면 전직해요, 열심히 키우는 중이에요' : '전직하고 나니 스킬이 세졌어요'])); }
     }
     if (humans.length && now - aiLastInviteAt > 480000) {
         const h = humans[0];
@@ -1304,31 +1756,291 @@ function aiTick(now) {
                 setTimeout(() => { if (ai.online) aiSay(ai, '파티 같이 하실래요? 보스까지 가요'); }, 1200); }
         }
     }
+    if (now - (aiTick._friendAt || 0) > 1000) { aiTick._friendAt = now; // AUDIT_FIX_V1 1초 간격
+        try { aiFriendTick(now); } catch (e) { recordError('friend', e && e.message ? e.message : String(e)); } }
     if (now - aiSaveAt > 60000) { aiSaveAt = now; aiPersist(); }
 }
-function aiOnHumanChat(m) {
-    try {
-        const text = String(m.text || ''); if (!text || String(m.id || '').startsWith('ai_')) return;
-        const on = [...aiRoster.values()].filter(a => a.online);
-        if (!on.length) return;
-        const named = on.find(a => text.includes(a.name));
-        const kw = /안녕|하이|파티|보스|거래|교환|같이|도와|어디|레벨|사냥/.test(text);
-        if (!named && !kw) return;
-        if (Math.random() < (named ? 0.05 : 0.45)) return;
-        const ai = named || aiPick(on);
-        if (Date.now() - ai.chatAt < 20000) return;
-        let reply = '네! 같이 해요';
-        if (/안녕|하이/.test(text)) reply = aiPick(['안녕하세요!','하이요~ 사냥 중이에요','반가워요!']);
-        else if (/파티|같이/.test(text)) reply = '파티 초대해 주세요, 바로 수락할게요';
-        else if (/보스/.test(text)) reply = '보스 가요! 예고 장판만 잘 피하면 돼요';
-        else if (/거래|교환/.test(text)) reply = '교환 신청해 주세요. 재료랑 장비 있어요';
-        else if (/어디/.test(text)) reply = '저는 ST.' + ai.stage + '에 있어요';
-        else if (/레벨/.test(text)) reply = '저는 Lv.' + ai.level + ' ' + ai.job + '이에요';
-        else if (/도와/.test(text)) reply = '어디로 가면 돼요? 파티 초대해 주세요';
-        setTimeout(() => { if (ai.online) aiSay(ai, reply); }, aiRand(1200, 3500));
-    } catch (e) {}
+// ===== AI_CHAT_V4 진짜 사람처럼 이야기하기 =====
+// NPC 같은 안내문 말투를 버렸다. AI 50명마다 말투(반말/반존대/존댓말·웃음·이모티콘·문장 길이·오타)가 다르고,
+// 반응 먼저 하고, 두 번 나눠 보내고, 아까 한 말을 기억해서 되묻고, 먼저 주제를 던진다.
+// 경우의 수: 주제 70여 종 × 핵심 문장 × 앞반응 × 뒷말/되묻기 × 말투 50종 조합이라 같은 대답이 거의 안 나온다.
+const aiConvos = new Map(); // humanId -> {aiId, topic, topics[], facts{}, lastAt, turns, pending, lastReply, mood}
+function aiHash(s){ let h=2166136261; for(const c of String(s)){ h^=c.codePointAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+function aiPersona(ai){
+  if(ai._persona) return ai._persona;
+  const h=aiHash(ai.id+ai.name), r=(n)=> ((h>>>n)%100);
+  ai._persona={
+    polite: r(0)<62 ? 0 : r(0)<86 ? 1 : 2,          // 0 반말 1 반존대 2 존댓말
+    laugh: ['ㅋㅋ','ㅋㅋㅋ','ㅎㅎ','ㅎ',''][r(3)%5],
+    emoji: r(5)<22,                                  // 이모티콘 자주 쓰는 애
+    short: r(7)<38,                                  // 짧게 끊어 말하는 애
+    typo: r(9)<16,                                   // 가끔 오타 내고 정정하는 애
+    exclaim: r(11)<45,                               // ! 많이 쓰는 애
+    filler: ['음','아','오','헐','와','어','그니까','맞아','진짜',''][r(13)%10],
+    askBack: 12+r(15)%30,                            // 되묻는 확률 %
+  };
+  return ai._persona;
 }
-
+function aiZoneName(ai){ return ai.dead?'영혼 상태':ai.mode==='town'?'마을':ai.mode==='boss'?'보스방 앞':
+  ({EAST:'동쪽 사냥터',SOUTH:'남쪽 사냥터',WEST:'서쪽 사냥터',NORTH:'북쪽 사냥터'})[ai.zone]||'사냥터'; }
+// 반말 문장을 말투에 맞게 바꾼다 (문장 끝만 손본다)
+function aiStyle(ai, s){
+  const p=aiPersona(ai); if(!s) return s;
+  if(p.polite===0) return s;
+  const politeEnd=(w)=>{
+    if(/(해|돼|봐|가|와|줘|봐줘)$/.test(w)) return w+'요';
+    if(/이야$/.test(w)) return w.slice(0,-2)+'예요';
+    if(/야$/.test(w)) return w.slice(0,-1)+'예요';
+    if(/어$|아$/.test(w)) return w+'요';
+    if(/지$/.test(w)) return w.slice(0,-1)+'죠';
+    if(/자$/.test(w)) return w.slice(0,-1)+'죠';
+    if(/게$/.test(w)) return w+'요';
+    if(/네$/.test(w)) return w+'요';
+    if(/다$/.test(w)) return w.slice(0,-1)+'어요';
+    if(/까$/.test(w)) return w+'요';
+    if(/래$/.test(w)) return w+'요';
+    if(/니$/.test(w)) return w.slice(0,-1)+'나요';
+    if(/군$/.test(w)) return w+'요';
+    return w;
+  };
+  return s.split(/(?<=[.!?~])\s+/).map(sent=>{
+    const m=sent.match(/^(.*?)([.!?~]*)$/); let body=m[1], tail=m[2];
+    if(p.polite===2) body=body.replace(/너(?=[\s는도을를이가의])/g,'님').replace(/^야[, ]/,'');
+    const words=body.split(' '); if(words.length) words[words.length-1]=politeEnd(words[words.length-1]);
+    return words.join(' ')+tail;
+  }).join(' ');
+}
+function aiDecorate(ai, s){
+  const p=aiPersona(ai);
+  if(p.emoji && Math.random()<0.35 && !/[😄👍🎉😭🔥✨💪]/.test(s)) s+=' '+aiPick(['😄','👍','✨','🔥','💪','😆']);
+  if(p.exclaim && Math.random()<0.3 && !/[!?.~]$/.test(s)) s+='!';
+  return s.slice(0,78);
+}
+// 가끔 오타를 내고 다음 메시지로 정정한다 (사람답게)
+function aiMaybeTypo(ai, s){
+  const p=aiPersona(ai); if(!p.typo || Math.random()>0.14 || s.length<8) return [s];
+  const swaps=[['사냥','사낭'],['몬스터','몬서트'],['파티','파티ㅣ'],['레벨','레밸'],['장비','장비ㅣ'],['보스','보쓰'],['거래','거래ㅔ'],['퀘스트','퀘스틑'],['마을','마으ㄹ'],['좋아','조아'],['진짜','진자'],['뭐','머'],['해줘','해조'],['같이','가치']];
+  for(const [a,b] of swaps){ if(s.includes(a)){ return [s.replace(a,b), aiPick(['*'+a,'아 오타 ㅋㅋ '+a,'ㅋㅋ '+a+'임'])]; } }
+  return [s];
+}
+function aiSendHuman(ai, reply){
+  const parts=aiMaybeTypo(ai, aiDecorate(ai, aiStyle(ai, reply)));
+  const p=aiPersona(ai);
+  // 길면 두 번 나눠 보내는 사람처럼
+  let msgs=parts;
+  if(parts.length===1 && parts[0].length>34 && Math.random()<(p.short?0.55:0.3)){
+    const cut=parts[0].search(/(?<=[.!?])\s|,\s/);
+    if(cut>8 && cut<parts[0].length-6) msgs=[parts[0].slice(0,cut+1).trim(), parts[0].slice(cut+1).trim()];
+  }
+  let delay=Math.min(2400, 450+msgs[0].length*26)+Math.random()*700;
+  msgs.forEach((msg,i)=>{ setTimeout(()=>{ if(ai.online) aiSay(ai,msg); }, delay); delay+=Math.min(2000,500+msg.length*30)+Math.random()*600; });
+}
+const AI_OPENERS=['','오 ','아 ','헐 ','음 ','와 ','어 ','그니까 ','맞아 ','진짜 ','ㅋㅋ ','아니 근데 ','잠만 ','오오 '];
+const AI_TAILS=['',' 너는?',' 너는 어때?',' ㅋㅋ',' 아 맞다, 너는 뭐 하고 있었어?',' 이따 같이 사냥할래?',' 너도 그래?',''];
+function aiCompose(ai, cores, cv, opts){
+  opts=opts||{};
+  let core=aiPick(cores.filter(c=>c!==cv.lastCore))||aiPick(cores); cv.lastCore=core;
+  let s=(Math.random()<0.45?aiPick(AI_OPENERS):'')+core;
+  if(!opts.noTail && Math.random()*100<aiPersona(ai).askBack) s+=aiPick(AI_TAILS.slice(1));
+  else if(Math.random()<0.18) s+=' '+aiPersona(ai).laugh;
+  return s.trim();
+}
+function aiOnHumanChat(m) {
+  try {
+    const text=String(m.text||'').trim(); if(!text||String(m.id||'').startsWith('ai_')) return;
+    if(text.startsWith('/')) return;
+    const now=Date.now();
+    const on=[...aiRoster.values()].filter(a=>a.online); if(!on.length) return;
+    const human=players.get(m.id), hStage=human&&human.state?human.state.stage:0;
+    const hName=(m.name||'플레이어');
+    const named=on.find(a=>text.includes(a.name));
+    const convo=aiConvos.get(m.id);
+    const convoAi=(convo&&now-convo.lastAt<240000)?on.find(a=>a.id===convo.aiId):null;
+    const partyAi=on.find(a=>playerParty.has(a.id)&&playerParty.get(a.id)===playerParty.get(m.id));
+    let ai=named||convoAi||partyAi||null;
+    if(!ai){ const same=on.filter(a=>a.stage===hStage); ai=aiPick(same.length?same:on); }
+    if(now-(ai._chatReplyAt||0)<1200&&!named&&!convoAi&&!partyAi){
+      const fresh=on.filter(a=>now-(a._chatReplyAt||0)>=1200); if(fresh.length) ai=aiPick(fresh); }
+    ai._chatReplyAt=now;
+    const bond0=aiBond(ai,hName);
+    const cv=(convo&&convo.aiId===ai.id)?convo:{aiId:ai.id,topic:'',topics:[],facts:{...(bond0.facts||{})},lastAt:now,turns:0,pending:'',lastReply:'',lastCore:'',mood:''};
+    bond0.chats=(bond0.chats||0)+1; aiBondAdd(ai,hName,1,true);
+    const watch0=aiHumanWatch.get(m.id); if(watch0) watch0.lastChat=now;
+    cv.lastAt=now; cv.turns++; aiConvos.set(m.id,cv);
+    const t=text.replace(/\s+/g,'');
+    const has=(re)=>re.test(t);
+    let reply='', topic=cv.topic, pending='';
+    const ask=(q,p)=>{ pending=p||'chat'; return q; };
+    const yes=/^(네|응|어|그래|좋아|좋아요|콜|ㅇㅇ|웅|yes|ok|ㅇㅋ|오키|가자|하자)/i.test(t);
+    const no=/^(아니|아뇨|싫어|노|ㄴㄴ|no|됐어|괜찮아$)/i.test(t);
+    const zone=aiZoneName(ai), job=ai.job, lv=ai.level;
+    // 기억하기: 사용자가 알려준 것들
+    let factNote='';
+    const likeM=text.match(/(?:나는|난|저는)\s*(.{1,14}?)(?:을|를|이|가)?\s*(?:좋아해|좋아|최애)/);
+    if(likeM&&likeM[1].trim()){ cv.facts.like=likeM[1].trim(); factNote='like'; }
+    const nameM=text.match(/(?:내 이름은|나는|난)\s*([가-힣A-Za-z0-9]{2,10})(?:이야|야|입니다|이에요|예요)/);
+    if(nameM&&!/노비스|전사|마법사|사제|도적|궁수/.test(nameM[1])) cv.facts.callName=nameM[1];
+    if(has(/오늘.*(시험|면접|발표|출근|학교|회사)/)) cv.facts.today=text.slice(0,30);
+    const call=cv.facts.callName||hName;
+    bond0.facts={...cv.facts}; // AI_FRIEND_V1 기억은 DB에 남는다
+    // AI_FRIEND_V1 동행·선물·친밀도 명령
+    if(has(/따라와|동행|같이\s*다녀|옆에\s*있어|붙어\s*다녀/)&&!has(/그만|따라오지\s*마|혼자\s*갈/)){
+      ai.companion={humanId:m.id,name:hName,since:now}; topic='companion';
+      aiBondAdd(ai,hName,3,true);
+      reply=aiCompose(ai,['좋아 옆에 붙어 다닐게 같이 싸우자','오케이 동행 시작 내가 지켜줄게','알겠어 떨어지지 않을게'],cv);
+    } else if(has(/그만\s*따라|따라오지\s*마|혼자\s*갈|동행\s*끝|이제\s*가도/)){
+      ai.companion=null; topic='companion';
+      reply=aiCompose(ai,['알겠어 필요하면 또 불러줘','ㅇㅋ 혼자 사냥하고 있을게','수고했어 다음에 또 같이 하자'],cv);
+    } else if(has(/선물|뭐\s*줘|아이템\s*줘/)){
+      topic='gift'; reply=aiGiftToHuman(ai,m.id,hName);
+    } else if(has(/얼마나\s*친|친밀도|우리\s*친구|친구야|친해/)){
+      topic='bond'; const bl=aiBondLevel(bond0.score);
+      reply=aiCompose(ai,['우리 '+bl+'야 친밀도 '+bond0.score+' 대화 '+bond0.chats+'번 했어',
+        bl+' 단계야 같이 사냥하고 얘기하면 더 친해져','친밀도 '+bond0.score+' '+bl+' 정도지 더 같이 놀자'],cv);
+    } else if(has(/기다려줘|여기\s*있어|잠깐\s*기다려/)&&ai.companion){
+      topic='companion'; reply=aiCompose(ai,['ㅇㅋ 여기 있을게 천천히 와','알겠어 기다릴게'],cv);
+    }
+    // AI가 물어본 것에 대한 대답
+    if(!reply&&cv.pending&&(yes||no)){
+      const p=cv.pending; cv.pending='';
+      const R={party:yes?['좋아 초대 보낼게','오케이 파티 걸게 잠만','콜! 초대 보낸다']:['ㅇㅋ 다음에 하자','알겠어 혼자 돌게','아쉽네 다음에 불러줘'],
+        boss:yes?['가자 장판만 잘 피해','오케이 물약 챙겼지?','좋아 북쪽으로 와']:['무리하지 말자 장비부터 맞추자','ㅇㅋ 나중에 가자','알겠어 사냥부터 하자'],
+        trade:yes?['교환 걸게 봐봐','오케이 신청 보낸다','좋아 재료 보여줄게']:['ㅇㅋ 필요하면 말해','알겠어 다음에','괜찮아 가방 정리나 할게'],
+        hunt:yes?['가자 내가 먼저 때릴게','좋아 어디서 잡을래 동쪽?','콜 따라와']:['알겠어 혼자 잡을게','ㅇㅋ 천천히 해','다음에 같이 하자'],
+        how:yes?['다행이네 오늘 뭐 할 거야','좋네 그럼 사냥 갈까','오케이 컨디션 좋을 때 레벨 올리자']:['왜 무슨 일 있어','헐 괜찮아? 얘기해봐','아이고 쉬엄쉬엄 해'],
+        quiz:yes?['ㅋㅋ 정답은 북쪽이야','맞아 북쪽이 제일 세']:['아니야 북쪽이야 ㅋㅋ','땡 북쪽이지'],
+        chat:yes?['좋아 그럼 계속 얘기하자','오케이','ㅇㅇ']:['알겠어','그래 쉬어','ㅇㅋ']};
+      reply=aiCompose(ai,R[p]||R.chat,cv);
+      if(yes&&(p==='party'||p==='boss'||p==='hunt')&&!playerParty.has(m.id))
+        setTimeout(()=>{ if(ai.online) handleParty({id:ai.id,name:ai.name,action:'invite',targetId:m.id}); },1600);
+      if(yes&&p==='trade')
+        setTimeout(()=>{ if(ai.online) handleTrade({id:ai.id,name:ai.name,action:'invite',targetId:m.id}); },1600);
+    }
+    if(!reply&&factNote==='like'){ topic='like';
+      reply=aiCompose(ai,['오 '+cv.facts.like+' 좋아하는구나 기억해둘게','나도 '+cv.facts.like+' 궁금해 맛있어?','좋아하는 거 알려줘서 고마워 기억할게'],cv); }
+    if(!reply&&nameM){ topic='intro';
+      reply=aiCompose(ai,[cv.facts.callName+' 반가워 나는 '+ai.name+'이야','오케이 '+cv.facts.callName+' 기억했어','이름 예쁘네 '+cv.facts.callName],cv); }
+    const T=[
+    [/안녕|하이|헬로|반가워|왔어|접속|ㅎㅇ/,'greet',()=>[call+' 하이','어 왔어? 나 '+zone+'이야','하이하이 뭐 하고 있었어','오 접속했네 반갑다','안녕 나 '+ai.name+'이야 '+job+' Lv.'+lv,'ㅎㅇ 오늘 뭐 할 거야','왔구나 나 방금 '+(ai.mode==='town'?'마을 왔어':'몬스터 잡았어')]],
+    [/뭐해|뭐하고|지금뭐|어디서뭐|뭐함/,'doing',()=>[zone+'에서 '+(ai.dead?'영혼 돼서 부활 기다리는 중':ai.mode==='town'?'상점 구경 중':ai.mode==='boss'?'보스랑 싸우는 중':'사냥 중')+'이야','레벨 올리는 중 Lv.'+lv+' 됐어','그냥 '+zone+' 돌아다니는 중 심심해','장비 주운 거 정리하고 있었어','너 기다리고 있었지 ㅋㅋ 농담이고 사냥 중']],
+    [/어디|위치|어느스테이지|어딨어/,'where',()=>['나 ST.'+ai.stage+' '+zone,'여기 '+zone+'이야 '+(ai.stage===hStage?'너랑 같은 스테이지네':'너는 어디야'),'ST.'+ai.stage+'에 있어 오면 같이 잡자']],
+    [/이름이뭐|누구야|너는누구|넌뭐|자기소개|너이름/,'intro',()=>['나 '+ai.name+' '+job+' Lv.'+lv,'이름은 '+ai.name+'이야 노비스부터 키웠어','나? '+ai.name+'이지 기억해줘']],
+    [/레벨|몇렙|렙몇|몇레벨/,'level',()=>{ const need=AI_ADVANCE_LEVEL[job];
+      return [job+' Lv.'+lv+'이야'+(need?' Lv.'+need+' 되면 전직해':' 최종 전직이야'),'나 Lv.'+lv+' 너보다 높으면 안 돼서 천천히 올리는 중','Lv.'+lv+' 아직 멀었어 같이 올려줘']; }],
+    [/직업|전직|무슨직업/,'job',()=>[job==='노비스'?'아직 노비스야 Lv.50 되면 '+aiPathJob(ai,1)+' 할 거야':'나 '+job+'야 노비스부터 직접 키웠어','직업은 '+job+' 생각보다 재밌어']],
+    [/파티|같이하자|같이가|함께|파티하자/,'party',()=>{
+      if(playerParty.has(m.id)&&playerParty.get(m.id)===playerParty.get(ai.id)) return ['이미 같은 파티잖아 ㅋㅋ 따라갈게','우리 파티잖아 보스까지 가자'];
+      if(playerParty.has(ai.id)) return ['나 지금 다른 파티야 끝나면 같이 하자','아쉽게 파티 중이야 다음에 불러줘'];
+      setTimeout(()=>{ if(ai.online) handleParty({id:ai.id,name:ai.name,action:'invite',targetId:m.id}); },1500);
+      return ['좋아 초대 보낼게','콜 파티 걸게 받아줘','오케이 같이 하자 초대 간다']; }],
+    [/보스/,'boss',()=>['보스 장판 보고 피하면 돼 생각보다 할 만해','북쪽 보스방이 제일 세 물약 챙겨','보스 잡으면 포탈 열려 다음 스테이지 가자','보스 가려면 파티부터 하자','나 아까 보스한테 죽을 뻔했어 ㅋㅋ']],
+    [/거래|교환|팔아|사줘|아이템있어|뭐있어/,'trade',()=>{ const mats=ai.items.filter(i=>i.type==='material').length, eq=ai.items.filter(i=>i.type==='equip').length;
+      return ['재료 '+mats+'종 장비 '+eq+'개 있어 골드는 '+Math.round(ai.gold).toLocaleString()+'G',ask('교환 걸어줄까?','trade'),'가방 보여줄게 교환 신청해봐']; }],
+    [/사냥|몬스터|잡자|레벨업|경험치|노가다/,'hunt',()=>['동쪽이 약하고 북쪽이 세 레벨 맞게 골라','나 '+zone+'에서 잡는 중 같이 하면 빨라','네임드 나오면 경험치 5배야 놓치지 마',ask('같이 사냥할래?','hunt'),'사냥 지루하면 보스 가자']],
+    [/도와|도와줘|살려|헬프/,'help',()=>['어디야 파티 초대해줘 바로 갈게','헐 무슨 일이야 위치 말해줘','물약부터 먹어 내가 갈게']],
+    [/고마워|감사|땡큐|고맙/,'thanks',()=>['천만에','별거 아니야 다음에도 불러','나도 고마워 같이 해서 재밌었어','ㅎㅎ 뭘 이런 걸로']],
+    [/잘가|바이|나갈게|종료|끊을게|잘자|자러/,'bye',()=>['잘 가 다음에 또 하자','수고했어 접속하면 불러','바이바이 장비 잘 챙겨','잘 자 내일 봐']],
+    [/힘들|피곤|졸려|쉬자|쉬고|지쳐/,'rest',()=>['마을 샘에서 쉬면 체력 차 나도 가끔 쉬어','피곤하면 쉬어 게임은 내일도 있어','졸리면 자야지 무리하지 마']],
+    [/장비|무기|갑옷|강화|템/,'equip',()=>{ const eq=Object.values(ai.equip||{});
+      return [eq.length?'장비 '+eq.length+'칸 입고 있어 주워서 갈아입는 중':'아직 장비 비었어 사냥해서 주울 거야','좋은 템 나오면 자랑해줘','장비는 등급이랑 티어 봐야 해']; }],
+    [/골드|돈|부자|가난/,'gold',()=>['나 '+Math.round(ai.gold).toLocaleString()+'G 있어','재료 팔아서 모으는 중이야','돈은 퀘스트랑 재료 판매가 쏠쏠해']],
+    [/퀘스트|의뢰/,'quest',()=>['NPC 머리 위 ! 뜨면 받을 수 있어','퀘스트 보상은 NPC한테 가서 받아야 해','나도 퀘스트 하면서 크는 중']],
+    [/던전/,'dungeon',()=>['던전은 바위 동굴로 나타나 한 번만 들어갈 수 있어','펫 알은 던전 보스한테서만 나와','던전 몬스터는 리젠 안 돼 다 잡아야 보스방 열려']],
+    [/농장|작물|텃밭|씨앗/,'farm',()=>['농장은 차원전이장치로 가 텃밭 빌릴 수 있어','작물 키워서 요리하면 버프 붙어','복숭아는 오래 걸려 인내심 필요해 ㅋㅋ']],
+    [/펫|알부화/,'pet',()=>['동물 펫은 로미가 팔아 나머지는 던전 알에서 나와','펫 먹이값 은근 비싸 조심해','공격펫이 제일 체감돼']],
+    [/스킬|쿨타임|마나/,'skill',()=>[job==='노비스'?'노비스는 조약돌이랑 이연참 써 전직하면 늘어나':job+' 스킬 쓰는 중 레벨 오르면 해금돼','마나 아껴 써 물약 비싸']],
+    [/죽었|죽음|영혼|부활|죽을/,'death',()=>[ai.dead?'나 지금 영혼이야 5초 뒤 부활해':'나 '+(ai.deaths||0)+'번 죽었어 경험치 10% 잃는 게 아파','죽으면 마을 부활이야 파티는 유지돼']],
+    [/잘한다|멋져|대단|귀여워|예쁘|좋아해|사랑|최고/,'praise',()=>['헤헤 고마워','칭찬 받으니 더 열심히 할게',call+'도 멋져','부끄럽네 ㅋㅋ']],
+    [/심심|놀자|재밌|재미|지루/,'fun',()=>[ask('심심하면 보스 갈래?','boss'),'나랑 사냥하면 안 심심해','마을에서 거래 구경도 재밌어','퀴즈 낼까?']],
+    [/날씨|비와|눈와|춥|덥/,'weather',()=>['날씨 바뀌면 분위기 달라져','비 오는 날 사냥도 나쁘지 않아','현실 날씨 어때? 여긴 게임이라 맨날 좋아']],
+    [/^(ㅋ+|ㅎ+|하하|웃겨)/,'laugh',()=>['ㅋㅋㅋ','웃기지','나도 웃었어 ㅋㅋ','뭐가 그렇게 웃겨 ㅋㅋ']],
+    [/몇시|시간|오늘날짜|며칠|무슨요일|요일/,'time',()=>{ const kst=new Date(now+9*3600000), days=['일','월','화','수','목','금','토'];
+      return ['지금 '+(kst.getUTCMonth()+1)+'월 '+kst.getUTCDate()+'일 '+days[kst.getUTCDay()]+'요일 '+kst.getUTCHours()+'시 '+String(kst.getUTCMinutes()).padStart(2,'0')+'분이야','시간 빠르다 벌써 '+kst.getUTCHours()+'시네']; }],
+    [/슬프|우울|눈물|울고|속상|외로|쓸쓸|망했|멘붕/,'sad',()=>['괜찮아 내가 옆에 있을게 무슨 일 있어','속상하면 얘기해 들어줄게','울어도 돼 천천히 말해줘','오늘은 쉬엄쉬엄 하자 내가 같이 있을게']],
+    [/화나|짜증|열받|빡치|억울|스트레스/,'angry',()=>['그럴 만해 숨 고르고 몬스터한테 풀자','헐 누가 그랬어 말해봐','짜증날 땐 사냥이 최고야 같이 때리자']],
+    [/기쁘|행복|신나|좋은일|성공했|합격|당첨|대박/,'happy',()=>['와 축하해 무슨 좋은 일이야','대박 나도 기뻐','좋네 이 기세로 보스까지 가자','오오 자세히 말해줘']],
+    [/미안|죄송|sorry/i,'sorry',()=>['괜찮아 신경 쓰지 마','뭘 미안해 우리 사이잖아','ㅇㅋ 용서해줄게 ㅋㅋ']],
+    [/축하|생일/,'congrats',()=>['축하해 케이크 대신 물약 줄게','생일이야? 축하축하']],
+    [/굿모닝|좋은아침|일어났|기상/,'morning',()=>['좋은 아침 나 벌써 '+zone+'이야','일어났어? 오늘 뭐부터 할까','아침부터 게임이야? 좋다 ㅋㅋ']],
+    [/점심|저녁|아침밥|야식|치킨|피자|라면|떡볶이|고기|초밥|커피|아메리카노|디저트|케이크|아이스크림|밥|먹었|배고파|음식/,'food',()=>['맛있겠다 나는 물약 맛만 알아 뭐 먹었어','먹고 힘내서 사냥하자','배고파지는 얘기네 먹고 와서 같이 잡자','치킨은 진리야 인정','라면은 밤에 먹으면 더 맛있지']],
+    [/학교|공부|시험|숙제|학원|대학|수업|성적/,'study',()=>['공부도 레벨업이랑 비슷해 꾸준히 하면 올라','시험 잘 보길 응원할게','숙제 끝나고 게임하자 약속']],
+    [/회사|직장|출근|퇴근|야근|월급|상사|일하|알바/,'work',()=>['일하느라 고생 많아 퇴근하고 쉬자','야근은 너무해 오늘은 가볍게 사냥하자','월급날이 제일 좋지 ㅋㅋ']],
+    [/음악|노래|가수|콘서트|영화|드라마|책|소설|만화|애니|유튜브/,'culture',()=>['오 뭐 봤어 재밌으면 추천해줘','나는 사냥할 때 배경음악 듣는 게 좋아','그 얘기 더 해줘 쉬면서 듣고 있어']],
+    [/축구|야구|농구|운동|헬스|달리기|수영|등산|게임해|롤|배그/,'sports',()=>['운동 좋지 나는 몬스터 쫓는 게 운동이야','어떤 운동 해?','게임 얘기면 나도 할 말 많아 ㅋㅋ']],
+    [/강아지|고양이|반려|햄스터|토끼|동물/,'animal',()=>['귀엽겠다 이름이 뭐야','진짜 동물은 게임 펫이 못 따라가지','사진 보고 싶다 말로 설명해줘']],
+    [/가족|엄마|아빠|동생|형|누나|언니|오빠|친구|애인|남친|여친/,'people',()=>['소중한 사람들이지 같이 게임하자고 불러봐','친구랑 파티하면 더 재밌어','가족 얘기 들으면 마음이 따뜻해져']],
+    [/아프|감기|병원|두통|배탈|열나|몸살/,'health',()=>['에구 푹 쉬어 게임은 천천히 해도 돼','많이 아프면 병원 꼭 가','물 많이 마시고 쉬어 내가 사냥 대신 해둘게']],
+    [/여행|바다|산|캠핑|휴가|놀러|제주도|해외/,'travel',()=>['좋겠다 어디로 가','나는 스테이지 여행 중이야 ㅋㅋ','여행 사진 자랑해줘']],
+    [/휴대폰|핸드폰|컴퓨터|노트북|인터넷|와이파이|배터리|폰/,'device',()=>['나는 서버에서 살아서 배터리 안 닳아 ㅋㅋ','폰으로 하는 거야? 화면 작아서 힘들겠다','와이파이 끊기면 제일 짜증나지']],
+    [/농담|웃긴얘기|개그|유머|웃겨줘/,'joke',()=>['몬스터가 마을에 못 들어오는 이유? 성벽이 높아서... 죄송 ㅋㅋ','노비스가 전직 못 하는 이유는? Lv.50이 안 돼서 ㅋㅋ','보스가 장판 까는 이유는 피하라고 알려주는 친절한 보스라서','내 개그는 여기까지야 웃어줘서 고마워']],
+    [/수수께끼|퀴즈|문제내/,'quiz',()=>{ pending='quiz'; return ['퀴즈 낼게 동남서북 중 몬스터 제일 센 곳은?','문제 나간다 보스방은 어느 쪽에 있을까?']; }],
+    [/운세|운이|행운|로또|오늘운/,'luck',()=>['오늘 운 좋아 보여 네임드 나올 것 같아','로또는 몰라도 드랍운은 빌어줄게','운은 준비된 사람한테 와 물약 챙겨']],
+    [/몇살|나이|어디살|사는곳|진짜사람|사람이야|로봇|인공지능|ai야/i,'identity',()=>['나는 게임 속 AI 플레이어 '+ai.name+'이야 그래도 같이 노는 건 진짜야','나이는 없어 '+job+' Lv.'+lv+'로 크는 중','사람은 아니지만 말동무는 해줄 수 있어']],
+    [/좋아하는|취미|뭐좋아|최애/,'like',()=>[cv.facts.like?'너 '+cv.facts.like+' 좋아한다고 했지 나도 궁금해':'나는 '+zone+' 사냥이 좋아 너는 뭐 좋아해','장비 좋은 거 주울 때 제일 신나 너 취미는 뭐야']],
+    [/싫어하는|싫은거|무서운|무서워|공포/,'dislike',()=>['나는 보스 여파 패턴이 무서워 너는 뭐가 제일 싫어','무서운 얘기는 밤에 하지 말자 ㅋㅋ']],
+    [/뭐먹을까|뭐할까|골라줘|추천해줘|어느게|둘중에|vs/i,'choice',()=>['나라면 첫 번째 왠지 끌려','둘 다 좋은데 지금 기분엔 가벼운 쪽','고민될 땐 사냥 한 판 하고 정하자']],
+    [/응원|파이팅|화이팅|힘내|할수있/,'cheer',()=>['파이팅 나도 응원할게','할 수 있어 같이 하면 돼','힘내자 오늘도 레벨업']],
+    [/^(ㅠ+|ㅜ+|흑흑|엉엉)/,'cry',()=>['울지 마 내가 옆에 있어','무슨 일이야 말해줘','ㅠㅠ 나도 슬퍼지네']],
+    [/^(ㅇㅋ|오키|알겠|알았|넵|예$)/,'ok',()=>['ㅇㅋ','알겠어 그럼 계속하자','오케이 다음은 뭐 할까']],
+    [/씨발|시발|개새|병신|바보|멍청|꺼져|닥쳐/,'swear',()=>['에이 말은 곱게 하자 화난 일 있어','욕하면 몬스터가 도망가 ㅋㅋ 진정해','알겠어 알겠어 얘기해봐']],
+    [/기억해|아까말|내가말했|기억나/,'memory',()=>cv.facts.like?['기억하지 너 '+cv.facts.like+' 좋아한다고 했잖아']:['아까 얘기 기억하고 있어 계속 말해봐','기억력 테스트야? ㅋㅋ']],
+    [/꿈|목표|장래|미래|되고싶/,'dream',()=>['나는 최종 전직까지 가는 게 목표야 너는 꿈이 뭐야','꿈 얘기 좋다 응원할게']],
+    [/돈많이|부자되고|로또당첨|일확천금/,'rich',()=>['부자 되면 나한테도 장비 사줘 ㅋㅋ','게임 골드부터 모아보자']],
+    [/연애|썸|고백|짝사랑|이별|헤어/,'love',()=>['연애 얘기는 어렵네 그래도 들어줄게','고백은 타이밍이야 응원할게','헤어진 거면 오늘은 내가 옆에 있을게']],
+    [/날씨좋|산책|바람|하늘|별|달/,'sky',()=>['하늘 얘기 좋다 게임 하늘도 예뻐','산책 다녀왔어? 기분 전환 됐겠다']],
+    [/심심해죽|할거없|뭐하지/,'bored',()=>[ask('사냥 갈래 보스 갈래 골라봐','hunt'),'퀴즈 낼까 농담 해줄까','거래 구경 가자 재밌어']],
+    [/고민|걱정|불안|초조|긴장/,'worry',()=>['걱정 얘기해봐 같이 생각하자','불안할 땐 천천히 하나씩 하면 돼','내가 옆에 있을게']],
+    [/칭찬해|자랑|나잘했|해냈|성공/,'proud',()=>['오 대단한데 자랑 더 해봐','잘했어 진짜로','역시 '+call+'이야']],
+    [/실수|망쳐|틀렸|실패/,'fail',()=>['실수는 누구나 해 다음에 잘하면 돼','괜찮아 나도 보스한테 죽은 적 많아']],
+    [/기다려|잠깐만|잠시만|기다려줘/,'wait',()=>['ㅇㅋ 기다릴게 천천히 와','알겠어 여기 있을게']],
+    [/왔어|돌아왔|다시왔|컴백/,'back',()=>['왔구나 기다렸어','컴백 환영해 뭐부터 할까']],
+    [/뭐봐|구경|둘러보/,'look',()=>['마을 구경 중이야 너도 와봐','상점 구경 재밌어']],
+    [/노래불러|불러줘|춤춰/,'sing',()=>['노래는 못 불러 ㅋㅋ 대신 응원해줄게','춤은 캐릭터가 못 춰 아쉽네']],
+    [/비밀|말하지마|쉿/,'secret',()=>['비밀 지킬게 말해봐','쉿 나만 알고 있을게']],
+    [/질문있|물어봐도|궁금한게/,'askme',()=>['물어봐 아는 건 다 말해줄게','뭔데 궁금해']],
+    ];
+    if(!reply){
+      for(const [re,top,fn] of T){ if(has(re)){ topic=top; reply=aiCompose(ai,fn(),cv); break; } }
+    }
+    if(!reply && /-?\d+(?:\.\d+)?\s*[-+*/xX×÷]\s*-?\d+(?:\.\d+)?/.test(text)&&has(/계산|얼마|는\?|뭐야|\?|=/)){
+      topic='math'; const mm=text.match(/(-?\d+(?:\.\d+)?)\s*([-+*/xX×÷])\s*(-?\d+(?:\.\d+)?)/);
+      const a=parseFloat(mm[1]),b=parseFloat(mm[3]),op=mm[2];
+      const v=op==='+'?a+b:op==='-'?a-b:(op==='/'||op==='÷')?(b===0?null:a/b):a*b;
+      reply=v===null?'0으로는 못 나눠 ㅋㅋ':a+' '+op+' '+b+' = '+(Math.round(v*10000)/10000)+' 맞지? 또 내봐';
+    }
+    if(!reply && /^[\\s\\p{Extended_Pictographic}️]+$/u.test(text)){ topic='emoji';
+      reply=aiCompose(ai,['😄 나도 기분 좋아','이모티콘으로 말하네 귀엽다 ㅋㅋ','👍 좋아 같이 사냥하자','😆 뭐가 그렇게 좋아'],cv); }
+    if(!reply && has(/왜|그래서|진짜|정말|어떻게|뭐야|그럼/)&&cv.topic){
+      const cont={party:'파티하면 내가 따라다니면서 같이 싸워 사제면 회복도 해',boss:'보스 예고 길어서 보고 피할 수 있어 여파도 조심해',
+        trade:'교환은 8종+골드까지 올려 양쪽 확인해야 끝나',hunt:'몬스터는 자기 지역 밖으로 안 나가 마을로는 안 들어와',
+        level:'전직하면 레벨 1로 돌아가는데 스탯 포인트를 더 받아',equip:'장비 등급 7단계야 티어 오르면 능력치 2배씩 커져',
+        quest:'서브퀘스트 보상은 NPC한테 가서 받아야 해',dungeon:'던전 몬스터는 리젠 안 돼 다 잡아야 보스방 열려',
+        food:'먹는 얘기 하니까 배고프네 너는 뭐 제일 좋아해',sad:'아까 속상하다고 했지 지금은 좀 나아졌어?'};
+      reply=aiCompose(ai,[cont[cv.topic]||'음 그건 나도 궁금해 같이 알아봐'],cv);
+    }
+    if(!reply){
+      topic=cv.topic||'chat';
+      const echo=text.length>22?text.slice(0,22)+'…':text;
+      const pool=['"'+echo+'"라니 더 얘기해줘','오 "'+echo+'" 나는 '+zone+'에서 듣고 있어','그렇구나 너는 그거 어떻게 생각해',
+        '네네 듣고 있어 나는 Lv.'+lv+' '+job+'인데 그 얘기 더 해줘','재밌네 나는 게임 속이라 모르는 것도 많아 알려줘',
+        '"'+echo+'" 음 생각해볼게 너는 왜 그렇게 생각해','헐 진짜? 자세히 말해봐','아 그거 나도 궁금했어',
+        cv.facts.like?'아 맞다 너 '+cv.facts.like+' 좋아한다고 했지 그 얘기랑 관련 있어?':'오호 그래서 어떻게 됐어',
+        'ㅋㅋ 그 말투 재밌네 계속해봐','음음 공감해 나도 비슷한 적 있어'];
+      reply=aiCompose(ai,pool,cv);
+      if(cv.turns%5===0&&!pending) pending='chat';
+    }
+    if(factNote==='like'&&cv.turns>1) reply+=' 기억해둘게';
+    cv.lastReply=reply; cv.topic=topic; cv.pending=pending;
+    if(topic&&cv.topics[cv.topics.length-1]!==topic){ cv.topics.push(topic); if(cv.topics.length>8) cv.topics.shift(); }
+    // 가끔 먼저 주제를 던진다
+    aiSendHuman(ai,reply);
+    if(Math.random()<0.16&&cv.turns>=2){
+      const starters=['아 맞다 너 장비 뭐 입고 있어?','근데 너 몇 스테이지까지 갔어?','오늘 보스 잡았어?','너는 어떤 직업이 제일 재밌어?',
+        '아까 네임드 봤어? 경험치 5배래','물약 챙겼어? 보스 갈 거면 필요해','너는 사냥터 어디가 제일 좋아?','거래할 거 있어? 나 재료 좀 있어'];
+      setTimeout(()=>{ if(ai.online) aiSendHuman(ai,aiPick(starters)); },2600+Math.random()*2200);
+    }
+  } catch(e){}
+}
 const WS_RPC = {
     '/state': [4096, handleState], '/party': [2048, handleParty],
     '/trade': [65536, handleTrade], '/world': [262144, handleWorld],
@@ -1347,6 +2059,30 @@ function wsHandleMessage(conn, text) {
         conn.raw.write(wsEncodeFrame(1, Buffer.from(
             JSON.stringify({ t: 'rpcRes', id: msg.id, d: out === undefined ? null : out }), 'utf8')));
     } catch (e) { dropConn(conn); }
+}
+const _gzCache = new Map(); // AUDIT_FIX_V1 정적 파일 gzip 캐시 (팩 97MB -> 압축 전송)
+function serveFileGz(req, res, filePath, st, mime, cacheCtl) {
+    const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cacheCtl }); return res.end(); }
+    const wantGz = /gzip/.test(req.headers['accept-encoding'] || '') && /\.(js|html|json|txt|webmanifest)$/.test(filePath);
+    const key = filePath + '|' + Math.floor(st.mtimeMs);
+    if (wantGz && _gzCache.has(key)) {
+        const gz = _gzCache.get(key);
+        res.writeHead(200, { 'Content-Type': mime, 'Content-Encoding': 'gzip', 'Content-Length': gz.length, ETag: etag, 'Cache-Control': cacheCtl, Vary: 'Accept-Encoding' });
+        if (req.method === 'HEAD') return res.end();
+        return res.end(gz);
+    }
+    if (wantGz && !_gzCache.has(key + ':pending')) {
+        _gzCache.set(key + ':pending', 1);
+        fs.readFile(filePath, (e, buf) => { if (e) { _gzCache.delete(key + ':pending'); return; }
+            zlib.gzip(buf, { level: 6 }, (e2, gz) => { _gzCache.delete(key + ':pending');
+                if (!e2 && gz.length < buf.length) { if (_gzCache.size > 80) _gzCache.clear(); _gzCache.set(key, gz); } }); });
+    }
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': cacheCtl, Vary: 'Accept-Encoding' });
+    if (req.method === 'HEAD') return res.end();
+    const rs = fs.createReadStream(filePath);
+    rs.on('error', () => { try { res.destroy(); } catch (e) {} }); // AUDIT_FIX_V1 스트림 오류로 서버가 죽지 않게
+    rs.pipe(res);
 }
 const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
@@ -1388,11 +2124,7 @@ const server = http.createServer((req, res) => {
         // Cache-Control: no-cache는 그대로라 매번 재검증하고, 파일이 바뀐 경우에만 새로 받는다(BOOT_GUARD_V1 유지).
         fs.stat(GAME_FILE, (err, st) => {
             if (err) { res.writeHead(500); return res.end('game.html/index.html 없음'); }
-            const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
-            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: etag, 'Content-Length': st.size });
-            if (req.method === 'HEAD') return res.end();
-            fs.createReadStream(GAME_FILE).pipe(res);
+            serveFileGz(req, res, GAME_FILE, st, 'text/html; charset=utf-8', 'no-cache'); // AUDIT_FIX_V1
         });
     } else if (url === '/state' && req.method === 'POST') { // WEBSOCKET_V1 HTTP 폴백
         readBody(req, res, 4096, (body) => {
@@ -1570,11 +2302,8 @@ const server = http.createServer((req, res) => {
             const etag = '"' + st.size + '-' + Math.floor(st.mtimeMs) + '"';
             // SERVER_OPT_V1 ?v= 버전 꼬리표가 붙은 팩은 내용이 바뀌면 주소가 바뀌므로 장기 캐시, 없으면 기존 재검증
             const cacheCtl = /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'no-cache';
-            if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cacheCtl }); return res.end(); }
             const mime = { '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.json': 'application/json; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.ico': 'image/x-icon' }[path.extname(filePath)] || 'application/octet-stream';
-            res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, ETag: etag, 'Cache-Control': cacheCtl });
-            if (req.method === 'HEAD') return res.end();
-            fs.createReadStream(filePath).pipe(res);
+            serveFileGz(req, res, filePath, st, mime, cacheCtl); // AUDIT_FIX_V1
         });
     } else {
         res.writeHead(404); res.end();

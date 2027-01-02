@@ -991,7 +991,7 @@ input,textarea{user-select:text !important;-webkit-user-select:text !important}/
 </style>
 
 <style id="party-style">
-#party-hud{position:absolute;left:14px;top:calc(9.23% + 54px);z-index:11;width:148px;display:none;flex-direction:column;gap:4px;pointer-events:none}
+#party-hud{display:none!important;position:absolute;left:14px;top:calc(9.23% + 54px);z-index:11;width:148px;display:none;flex-direction:column;gap:4px;pointer-events:none}
 .party-hud-row{background:rgba(25,22,18,.78);border:1.5px solid rgba(125,211,252,.75);border-radius:10px;padding:4px 7px;color:#fff7e8;font-size:11px;font-weight:800}
 .party-hud-row .ph-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .party-hud-bar{height:6px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden;margin-top:3px}
@@ -1500,7 +1500,7 @@ init();
 </style>
 <div id="chat-box">
         <div id="chat-row">
-            <input id="chat-input" lang="ko" type="text" maxlength="200" placeholder="채팅 입력..." autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <input id="chat-input" lang="ko" type="text" maxlength="200" placeholder="채팅 입력... AI 이름 불러 말 걸어보세요" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
             <button id="chat-send" onclick="sendChat()">전송</button>
         </div>
     </div>
@@ -13160,7 +13160,7 @@ window.GameModules={
 window.skillHitFrameAudit=()=>{const c={};for(let i=1;i<=422;i++){const h=EffectPlayer.configFor(i).hit_frame;c[h+1]=(c[h+1]||0)+1}return{total:422,sheetFrames:c,peak24:12}};/*NOVICE_SHEET_V1 hit_frame 5~6*/
 if(!window._uiSfxBound){window._uiSfxBound=true;document.addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("button"):null;if(b&&!b.disabled)playSound("ui")},true)} /*SKILL_OPAQUE_SFX_V1 버튼 소리*/
 
-function drawCodeSkillEffect(e,progress,alpha){if(e&&MAGE_FX_KIND[e.skillId]!==undefined&&drawMageSkillEffect(e,progress,alpha))return;if((e.skillId==='skill300_031'||e.skillId==='skill300_032')&&ARCHER_FX_IMG.complete&&ARCHER_FX_IMG.naturalWidth){const _hawk=e.skillId==='skill300_032',_i=ARCHER_FX_KIND[e.skillId],_cell=ARCHER_FX_IMG.naturalWidth/2;const _tot=Math.max(2,e.maxLife||64),_t=progress*_tot,_hit=Math.max(1,e.hitAt!==undefined&&e.hitAt!==null?e.hitAt:_tot*0.4);let _px=e.x,_py=e.y,_ang=e.angle||0;if(_hawk){/*HAWK_FLY_V1 매는 궁수에서 대상에게 날아간다*/const _tr=e.targetRef&&e.targetRef.hp>0?e.targetRef:null;const _tx=_tr?_tr.x:(e.tx!==undefined?e.tx:e.x),_ty=_tr?_tr.y:(e.ty!==undefined?e.ty:e.y);const _u=Math.min(1,_t/_hit),_eu=_u*_u*(3-2*_u);_px=e.x+(_tx-e.x)*_eu;_py=e.y+(_ty-e.y)*_eu-Math.sin(Math.PI*_eu)*46;if(_t>_hit){_py+=Math.min(26,(_t-_hit)*1.6);}_ang=Math.atan2(_ty-e.y,_tx-e.x);}const _in=Math.min(1,progress/0.22),_out=progress>0.72?(progress-0.72)/0.28:0;let _sz=(_hawk?148:168)*(0.9+0.14*_in)*(1-0.1*_out);if(!_hawk)_sz*=1+0.03*Math.sin(progress*46);ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*(1-0.55*_out);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=__sq()/*PERF_V5*/;const _bob=_hawk?Math.sin(progress*22)*5:0,_tilt=_hawk?Math.sin(progress*22)*0.07:Math.sin(progress*30)*0.02;ctx.translate(_px,_py-36+_bob);ctx.rotate(_ang+_tilt);ctx.scale(1+0.16*_out,1-0.08*_out);ctx.drawImage(ARCHER_FX_IMG,(_i%2)*_cell,Math.floor(_i/2)*_cell,_cell,_cell,-_sz/2,-_sz/2,_sz,_sz);const _flash=progress>0.16&&progress<0.4?Math.sin((progress-0.16)/0.24*Math.PI):0;if(_flash>0){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.32*_flash*Math.max(0,Math.min(1,alpha));ctx.drawImage(ARCHER_FX_IMG,(_i%2)*_cell,Math.floor(_i/2)*_cell,_cell,_cell,-_sz/2,-_sz/2,_sz,_sz);}ctx.restore();return;}/*ARCHER_FX_V2 디테일*/if(e.skillId==='skill300_020'){/*FEATHER_CLEAN_V1*/if(typeof SKILL_WRAP_FRONT<'u'&&!SKILL_WRAP_FRONT)return;const _tot=Math.max(2,e.maxLife||66),_t=progress*_tot;const _cx=e.targetRef&&e.targetRef.hp>0?e.targetRef.x:e.x,_cy=e.targetRef&&e.targetRef.hp>0?e.targetRef.y:e.y;const _F=[[-70,4,2,22,32,0],[-42,-16,4,22,37,1],[-14,10,6,22,42,2],[16,-20,8,22,38,3],[46,8,10,22,35,4],[74,-8,12,22,31,5],[-56,22,14,22,30,6],[2,24,16,22,34,7],[62,22,18,22,29,2]];/*FEATHER_MULTI_V1 깃털 9개 착지마다 타격*/for(const _f of _F){const _u=Math.max(0,Math.min(1,(_t-_f[2])/_f[3]));if(_t<_f[2])continue;const _e=_u*_u*(3-2*_u),_landY=_cy-34+_f[1],_y=_landY-(1-_e)*250;const _x=_cx+_f[0]+Math.sin(_t*.32+_f[5]*1.7)*(1-_u)*13;const _fadeIn=Math.min(1,(_t-_f[2])/3),_fadeOut=_t>_tot-14?Math.max(0,(_tot-_t)/14):1;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha*_fadeIn*_fadeOut));drawDotMotif(e.motif||'angel',_x,_y,_f[4],Math.sin(_t*.28+_f[5]*2.1)*(1-_u*.7)*.16+(_f[5]%2?1:-1)*_e*_e*.42,_f[5]*3,142,false,1,1);ctx.restore()}return}if(e.skillId==="power_strike"){/*DOUBLE_SLASH_TWO_V1 궤적 하나씩: 1타 세로, 2타 가로, 겹쳐 십자*/if(typeof SKILL_WRAP_FRONT!=="undefined"&&!SKILL_WRAP_FRONT)return;const _tot=Math.max(2,e.maxLife||42),_t=progress*_tot,_hit=Math.max(1,Math.min(_tot-1,e.hitAt!==void 0?e.hitAt:_tot*.24));const _ang=e.angle!==void 0?e.angle:(e.dirX!==void 0?Math.atan2(e.dirY||0,e.dirX):0);if(game.effects.some(o=>o!==e&&o.skillId==="power_strike"&&o.hitIndex===e.hitIndex&&o.life>e.life&&Math.hypot(o.x-e.x,o.y-e.y)<12))return;const _fr=e.hitAt>0?(_t<_hit?Math.min(3,Math.floor(_t/_hit*4)):Math.min(7,4+Math.floor((_t-_hit)/Math.max(1,_tot-_hit)*4))):(_t<2?2:_t<4?3:_t<8?4:_t<16?5:_t<26?6:7);if(e._dsTarget===void 0){let _bt=null,_bd=1e9;for(const _m of[...(game.golems||[]),game.northBoss]){if(!_m||_m.hp<=0)continue;const _dx=_m.x-e.x,_dy=_m.y-e.y,_d=Math.hypot(_dx,_dy);let _da=Math.abs(Math.atan2(_dy,_dx)-_ang)%(Math.PI*2);if(_da>Math.PI)_da=Math.PI*2-_da;if(_d<240&&_da<1.2&&_d<_bd){_bd=_d;_bt=_m}}e._dsTarget=_bt;e._dsX=_bt?_bt.x:e.x+Math.cos(_ang)*110;e._dsY=_bt?_bt.y:e.y+Math.sin(_ang)*110}if(e._dsTarget&&e._dsTarget.hp>0){e._dsX=e._dsTarget.x;e._dsY=e._dsTarget.y}const _fx=e._dsX,_fy=e._dsY-40;window.__dsAnchor={x:Math.round(_fx),y:Math.round(_fy+40),target:!!e._dsTarget,hitIndex:e.hitIndex||1};let _mode;if(e.hitIndex!==2){_mode=_t<14?"vertical":"verticalResidue";if(drawGoldSlash(ctx,_fx,_fy,164,_ang,_fr,alpha*(_t<14?1:.6)))window.__goldSlashDraws=(window.__goldSlashDraws||0)+1}else{_mode=_t<14?"horizontal":"horizontalResidue";if(drawGoldSlash(ctx,_fx,_fy,168,_ang+Math.PI/2,_fr,alpha*(_t<14?1:.55)))window.__goldSlashDraws=(window.__goldSlashDraws||0)+1}window.__dsLastMode=_mode;(window.__dsModes=window.__dsModes||[]).push(_mode);return}if(e.skillId==="stone_throw"){/*PEBBLE_ROCK_ONLY_V1 궤적·잔상·팩 그림 없이 돌멩이만*/
+function drawCodeSkillEffect(e,progress,alpha){if(e&&MAGE_FX_KIND[e.skillId]!==undefined&&drawMageSkillEffect(e,progress,alpha))return;if((e.skillId==='skill300_031'||e.skillId==='skill300_032')&&ARCHER_FX_IMG.complete&&ARCHER_FX_IMG.naturalWidth){const _hawk=e.skillId==='skill300_032',_i=ARCHER_FX_KIND[e.skillId],_cell=ARCHER_FX_IMG.naturalWidth/2;const _tot=Math.max(2,e.maxLife||64),_t=progress*_tot,_hit=Math.max(1,e.hitAt!==undefined&&e.hitAt!==null?e.hitAt:_tot*0.4);let _px=e.x,_py=e.y,_ang=e.angle||0;if(_hawk){/*HAWK_FLY_V1 매는 궁수에서 대상에게 날아간다*/const _tr=e.targetRef&&e.targetRef.hp>0?e.targetRef:null;const _tx=_tr?_tr.x:(e.tx!==undefined?e.tx:e.x),_ty=_tr?_tr.y:(e.ty!==undefined?e.ty:e.y);const _u=Math.min(1,_t/_hit),_eu=_u*_u*(3-2*_u);_px=e.x+(_tx-e.x)*_eu;_py=e.y+(_ty-e.y)*_eu-Math.sin(Math.PI*_eu)*46;if(_t>_hit){_py+=Math.min(26,(_t-_hit)*1.6);}_ang=Math.atan2(_ty-e.y,_tx-e.x);}const _in=Math.min(1,progress/0.22),_out=progress>0.72?(progress-0.72)/0.28:0;let _sz=(_hawk?148:168)*(0.9+0.14*_in)*(1-0.1*_out);if(!_hawk)_sz*=1+0.03*Math.sin(progress*46);ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha))*(1-0.55*_out);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=__sq()/*PERF_V5*/;const _bob=_hawk?Math.sin(progress*22)*5:0,_tilt=_hawk?Math.sin(progress*22)*0.07:Math.sin(progress*30)*0.02;ctx.translate(_px,_py-36+_bob);ctx.rotate(_ang+_tilt);ctx.scale(1+0.16*_out,1-0.08*_out);ctx.drawImage(ARCHER_FX_IMG,(_i%2)*_cell,Math.floor(_i/2)*_cell,_cell,_cell,-_sz/2,-_sz/2,_sz,_sz);const _flash=progress>0.16&&progress<0.4?Math.sin((progress-0.16)/0.24*Math.PI):0;if(_flash>0){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.32*_flash*Math.max(0,Math.min(1,alpha));ctx.drawImage(ARCHER_FX_IMG,(_i%2)*_cell,Math.floor(_i/2)*_cell,_cell,_cell,-_sz/2,-_sz/2,_sz,_sz);}ctx.restore();return;}/*ARCHER_FX_V2 디테일*/if(e.skillId==='skill300_020'){/*FEATHER_CLEAN_V1*/if(typeof SKILL_WRAP_FRONT<'u'&&!SKILL_WRAP_FRONT)return;const _tot=Math.max(2,e.maxLife||66),_t=progress*_tot;const _cx=e.targetRef&&e.targetRef.hp>0?e.targetRef.x:e.x,_cy=e.targetRef&&e.targetRef.hp>0?e.targetRef.y:e.y;const _F=[[-70,4,2,22,32,0],[-42,-16,4,22,37,1],[-14,10,6,22,42,2],[16,-20,8,22,38,3],[46,8,10,22,35,4],[74,-8,12,22,31,5],[-56,22,14,22,30,6],[2,24,16,22,34,7],[62,22,18,22,29,2]];/*FEATHER_MULTI_V1 깃털 9개 착지마다 타격*/for(const _f of _F){const _u=Math.max(0,Math.min(1,(_t-_f[2])/_f[3]));if(_t<_f[2])continue;const _e=_u*_u*(3-2*_u),_landY=_cy-34+_f[1],_y=_landY-(1-_e)*250;const _x=_cx+_f[0]+Math.sin(_t*.32+_f[5]*1.7)*(1-_u)*13;const _fadeIn=Math.min(1,(_t-_f[2])/3),_fadeOut=_t>_tot-14?Math.max(0,(_tot-_t)/14):1;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha*_fadeIn*_fadeOut));drawDotMotif(e.motif||'angel',_x,_y,_f[4],Math.sin(_t*.28+_f[5]*2.1)*(1-_u*.7)*.16+(_f[5]%2?1:-1)*_e*_e*.42,_f[5]*3,142,false,1,1);ctx.restore()}return}if(e.skillId==="power_strike"){/*DOUBLE_SLASH_TWO_V1 궤적 하나씩: 1타 세로, 2타 가로, 겹쳐 십자*/if(typeof SKILL_WRAP_FRONT!=="undefined"&&!SKILL_WRAP_FRONT)return;const _tot=Math.max(2,e.maxLife||42),_t=progress*_tot,_hit=Math.max(1,Math.min(_tot-1,e.hitAt!==void 0?e.hitAt:_tot*.24));const _ang=e.angle!==void 0?e.angle:(e.dirX!==void 0?Math.atan2(e.dirY||0,e.dirX):0);if(game.effects.some(o=>o!==e&&o.skillId==="power_strike"&&o.hitIndex===e.hitIndex&&o.life>e.life&&Math.hypot(o.x-e.x,o.y-e.y)<12))return;const _fr=e.hitAt>0?(_t<_hit?Math.min(3,Math.floor(_t/_hit*4)):Math.min(7,4+Math.floor((_t-_hit)/Math.max(1,_tot-_hit)*4))):(_t<2?2:_t<4?3:_t<8?4:_t<16?5:_t<26?6:7);if(e._dsTarget===void 0){let _bt=null,_bd=1e9;for(const _m of[...(game.golems||[]),game.northBoss]){if(!_m||_m.hp<=0)continue;const _dx=_m.x-e.x,_dy=_m.y-e.y,_d=Math.hypot(_dx,_dy);let _da=Math.abs(Math.atan2(_dy,_dx)-_ang)%(Math.PI*2);if(_da>Math.PI)_da=Math.PI*2-_da;if(_d<240&&_da<1.2&&_d<_bd){_bd=_d;_bt=_m}}e._dsTarget=_bt;e._dsX=_bt?_bt.x:e.x+Math.cos(_ang)*110;e._dsY=_bt?_bt.y:e.y+Math.sin(_ang)*110}if(e._dsTarget&&e._dsTarget.hp>0){e._dsX=e._dsTarget.x;e._dsY=e._dsTarget.y}const _fx=e._dsX,_fy=e._dsY-40;window.__dsAnchor={x:Math.round(_fx),y:Math.round(_fy+40),target:!!e._dsTarget,hitIndex:e.hitIndex||1};let _mode;if(e.hitIndex!==2){_mode=_t<14?"vertical":"verticalResidue";if(drawGoldSlash(ctx,_fx,_fy,164,_ang,_fr,alpha*(_t<14?1:.6)))window.__goldSlashDraws=(window.__goldSlashDraws||0)+1}else{_mode=_t<14?"horizontal":"horizontalResidue";if(drawGoldSlash(ctx,_fx,_fy,168,_ang+Math.PI/2,_fr,alpha*(_t<14?1:.55)))window.__goldSlashDraws=(window.__goldSlashDraws||0)+1}window.__dsLastMode=_mode;/*AUDIT_FIX_V1 디버그 배열 누수 제거*/return}if(e.skillId==="stone_throw"){/*PEBBLE_ROCK_ONLY_V1 궤적·잔상·팩 그림 없이 돌멩이만*/
  const _tot=Math.max(2,e.maxLife||32),_t=progress*_tot,_hit=Math.max(1,Math.min(_tot-1,e.hitAt!==void 0?e.hitAt:_tot*.62));
  let _x=e.x,_y=e.y-42,_a=alpha,_sz=52;
  if(e.tx!==void 0&&(e.mode==="projectile"||e.mode==="ground"||e.mode==="chain")){
@@ -14858,7 +14858,7 @@ function skillRangeBodyAudit() {
     }
     return { total: Object.values(JOB_SKILLS).flat().length, range, body, both, byForm, byDelivery };
 }
-function drawSkillEffects(onlyLightning) { if(onlyLightning){effectPlayerAdapter.update(1/60*SKILL_SPEED);projectiles.drawTrails(ctx);projectiles.draw(ctx);effectPlayerAdapter.draw(ctx);if(game.devMode&&game.player)TargetQuery.debugDraw(ctx,game.player._skillTimeline);} /*EFFECT_KIT_V1*/
+function drawSkillEffects(onlyLightning) { if(onlyLightning===true){effectPlayerAdapter.update(1/60*SKILL_SPEED);projectiles.drawTrails(ctx);projectiles.draw(ctx);effectPlayerAdapter.draw(ctx);if(game.devMode&&game.player)TargetQuery.debugDraw(ctx,game.player._skillTimeline);} /*EFFECT_KIT_V1*/
     for (const e of game.effects) {
         // 위치 갱신은 지연 중에도 한다: 나타나는 순간 캐릭터/목표의 현재 자리에 있어야 한다
         if (e.followPlayer && game.player) {
@@ -14885,8 +14885,10 @@ function drawSkillEffects(onlyLightning) { if(onlyLightning){effectPlayerAdapter
                 const _wrapForm = e.skillId && typeof SKILL_TRAJECTORY_PILOT !== 'undefined' ? SKILL_TRAJECTORY_PILOT[e.skillId] : null;
         const _isWrap = e.kind === 'bodyRing' || e.kind === 'guardReady' || (e.kind === 'fx:codeSkill'
             &&["spin","heal","wave","slash","shadow","guard","projectile","arrow","beam","chain","ground","rain","drop"].includes(_wrapForm)); // SKILL_WRAP_BODY_V1
-        if (!_isWrap && onlyLightning) continue; // 나머지는 몸 뒤에서만
-        SKILL_WRAP_FRONT = !!onlyLightning;
+        if (onlyLightning === 'ground') { if (!(e.mode === 'ground' || e.kind === 'rangeRing' || e.kind === 'timelineRing')) continue; } // AUDIT_FIX_V1 지면 이펙트만 몬스터 뒤에
+        else if (!onlyLightning && (e.mode === 'ground' || e.kind === 'rangeRing' || e.kind === 'timelineRing')) continue; // 지면은 이미 뒤에서 그렸다
+        else if (!_isWrap && onlyLightning) continue; // 나머지는 몸 뒤에서만
+        SKILL_WRAP_FRONT = onlyLightning === true;
         const progress = 1 - e.life / e.maxLife;
         const _lifeRatio = Math.max(0, e.life / e.maxLife);
         const alpha = Math.min(1, _lifeRatio / 0.28); // 대부분 구간 진하게, 끝 28%에서만 페이드
@@ -18297,11 +18299,19 @@ if (location.protocol.startsWith('http')) {
                 const list = JSON.parse(e.data);
                 game.allRemotePlayers = list.filter(p => p.id !== MULTI_ID);
                 game.remotePlayers = list.filter(p => p.id !== MULTI_ID && p.stage === game.stage && (p.area || 'world') === (game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world'));
+                if (!window._pruneAt || Date.now() - window._pruneAt > 5000) { window._pruneAt = Date.now(); // AUDIT_FIX_V1 나간 플레이어 흔적 정리
+                    const ids = {}; list.forEach(q => ids[q.id] = 1);
+                    ['_remoteDisp','_remoteFace','_remoteAtk'].forEach(k => { const m2 = game[k]; if (m2) for (const id2 in m2) if (!ids[id2]) delete m2[id2]; });
+                    if (typeof chatBubbles !== 'undefined' && chatBubbles) for (const id3 in chatBubbles) if (!ids[id3]) delete chatBubbles[id3];
+                }
             } catch (err) {}
         };
         setInterval(() => {
             if (!gameStarted || window._chatComposing || window._typingPerf) return; /* CHAT_KOREAN_V8 */ // OPTIMIZE_V1 채팅 열어도 멀티 유지
             const p = game.player;
+            const _sig = [game.stage, Math.round(p.x), Math.round(p.y), p.facingDir16, p.moving, p.attackTimer > 0, Math.round(p.hp), Math.round(p.mp)].join('|');
+            if (_sig === window._stateSig && Date.now() - (window._stateAt || 0) < 600) return; // AUDIT_FIX_V1 안 움직이면 전송 줄이기
+            window._stateSig = _sig; window._stateAt = Date.now();
             fetch('/state', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -18434,7 +18444,7 @@ function onMonsterHit(m) {
         m.crit ? '#fbbf24' : (m.kind === 'skill' ? '#c084fc' : '#ffffff'));
     spawnBurst(g.x, g.y - 12, m.crit ? '#fbbf24' : '#ffffff', m.crit ? 14 : 8, 3.2);
     if (m.dead) {
-        g.hp = 0;
+        g.hp = 0; g._deadAt = Date.now(); /*MONSTER_RESPAWN_FIX_V1*/
         if (m.monsterId === 0) {
             g.active = false; g.defeated = true; resetHitReaction(g);
             if (game.stagePortal) game.stagePortal.active = true;
@@ -18459,7 +18469,7 @@ function onMonsterSync(m) {
 function onMonsterRespawn(m) {
     if (!m || m.stage !== game.stage) return;
     const g = multiMonsterById(m.monsterId); if (!g) return;
-    g.hp = m.hp; g.maxHp = m.maxHp; g.x = m.x; g.y = m.y; g._syncX = m.x; g._syncY = m.y; g.aggro = false;
+    g.hp = m.hp; g.maxHp = m.maxHp; g.x = m.x; g.y = m.y; g._syncX = m.x; g._syncY = m.y; g.aggro = false; g._deadAt = 0; /*MONSTER_RESPAWN_FIX_V1*/
     if (m.monsterId === 0) { g.active = true; g.defeated = false; g._phase2 = false; g._introShown = false; addText(g.x, g.y - 110, '⚔️ 보스가 다시 나타났어요!', '#fbbf24'); } // BOSS_RESPAWN_30S_V1
     resetHitReaction(g);
 }
@@ -18513,6 +18523,10 @@ if (location.protocol.startsWith('http')) {
     setInterval(() => { // 입장·스테이지 이동·던전 복귀 시 공유 월드와 맞춘다
         if (!multiWorldActive()) { if (game.dungeon || game.farmMap) game._worldSynced = false; return; }
         if (!game._worldSynced) multiSeedWorld();
+        // MONSTER_RESPAWN_FIX_V1 AI/다른 사람이 잡은 몬스터도 리스폰 이벤트를 놓치면 여기서 되살린다
+        const _now = Date.now();
+        (game.golems || []).forEach(g => { if (g.hp <= 0 && !g.namedSpawn && !g._splitChild && g._deadAt && _now - g._deadAt > 5200) {
+            g.hp = g.maxHp; g.x = g.sx; g.y = g.sy; g._syncX = g.sx; g._syncY = g.sy; g.aggro = false; g._deadAt = 0; resetHitReaction(g); } });
     }, 900);
     setInterval(() => { // 호스트만 몬스터 위치 동기화 (다른 사람이 있을 때만)
         if (!multiWorldActive() || !game._worldSynced || !multiIsHost()) return;
@@ -19154,7 +19168,7 @@ function drawRemotePlayers() {
         rp.skillTimer = (_ratk && _ratk.kind === 'skill' && _ratkAge < Math.round(MOTION.skillFrames/0.7)) ? Math.round(MOTION.skillFrames/0.7) - _ratkAge : 0;
         rp._skillMotionTotal = Math.round(MOTION.skillFrames/0.7); rp._comboIdx = _ratk ? _ratk.combo : 0;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, (Date.now() - _disp.born) / 350);
+        ctx.globalAlpha = Math.min(1, (Date.now() - _disp.born) / 350) * (rp.dead ? 0.45 : 1); // AI_DEATH_V1 영혼은 반투명
         ctx.translate(_disp.x, _disp.y);
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath(); ctx.ellipse(0,16,20,7,0,0,Math.PI*2);ctx.fill();applyV2Sprite(1,0,16,64,32,.75,0); /*SKILL_APPLY_V2_V1*/{ const _rf = game._remoteFace || (game._remoteFace = {});
@@ -19176,13 +19190,23 @@ function drawRemotePlayers() {
         ctx.restore();
         ctx.font = 'bold 11px sans-serif';
         const _isParty = isPartyMember(rp.id);
-        const label = `${_isParty ? (game.party.leader === rp.id ? '👑 ' : '👥 ') : ''}${rp.ai ? '🤖 ' : ''}Lv.${rp.level} ${rp.name}`;
+        const label = `${rp.dead ? '💀 영혼 ' : ''}${_isParty ? (game.party.leader === rp.id ? '👑 ' : '👥 ') : ''}${rp.ai ? '🤖 ' : ''}Lv.${rp.level} ${rp.name}`;
         const w = ctx.measureText(label).width + 16;
         ctx.fillStyle = _isParty ? 'rgba(12,74,110,0.92)' : 'rgba(20,60,35,0.85)';
         ctx.beginPath(); ctx.roundRect(_disp.x - w / 2, _disp.y - 130, w, 19, 8); ctx.fill(); // MULTI_MERGE_V1
         ctx.strokeStyle = _isParty ? '#38bdf8' : '#4ade80'; ctx.lineWidth = 1.6; ctx.stroke();
         ctx.fillStyle = '#dcfce7'; ctx.textAlign = 'center';
-        ctx.fillText(label, _disp.x, _disp.y - 117); if(window.drawRemoteHeadBuffIcons)drawRemoteHeadBuffIcons(rp.buffs,_disp.x,_disp.y+24); // MULTI_MERGE_V1
+        ctx.fillText(label, _disp.x, _disp.y - 117);
+        if (_isParty && rp.maxHp > 0) { // PARTY_HEAD_HP_V1 카드 대신 머리 위 체력만
+          const _hpR = Math.max(0, Math.min(1, (rp.hp || 0) / rp.maxHp)), _bw = 64, _bx = _disp.x - _bw / 2, _by = _disp.y - 108;
+          ctx.fillStyle = 'rgba(10,20,14,0.82)'; ctx.beginPath(); ctx.roundRect(_bx, _by, _bw, 9, 4); ctx.fill();
+          ctx.fillStyle = _hpR > .35 ? '#4ade80' : '#f87171';
+          if (_hpR > 0) { ctx.beginPath(); ctx.roundRect(_bx + 1, _by + 1, Math.max(3, (_bw - 2) * _hpR), 7, 3); ctx.fill(); }
+          ctx.strokeStyle = 'rgba(220,252,231,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(_bx, _by, _bw, 9, 4); ctx.stroke();
+          ctx.font = 'bold 8px sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+          ctx.fillText(formatKoreanNum(Math.max(0, Math.floor(rp.hp || 0))) + ' / ' + formatKoreanNum(Math.floor(rp.maxHp)), _disp.x, _by + 7.5);
+          ctx.font = 'bold 11px sans-serif';
+        } if(window.drawRemoteHeadBuffIcons)drawRemoteHeadBuffIcons(rp.buffs,_disp.x,_disp.y+24); // MULTI_MERGE_V1
         const rb = game.chatBubbles[rp.id];
         if (rb && rb.until > Date.now()) drawChatBubble(_disp.x, _disp.y - 136, rb.text); // MULTI_MERGE_V1
     });
@@ -19658,8 +19682,21 @@ function update() {
     }
 
     const portal = game.stagePortal;
+    // PORTAL_CONFIRM_V1 다음 스테이지 포탈은 닿으면 바로 들어가지 않는다.
+    // 근처에서 '이동하기' 버튼을 눌러야 들어간다.
     if (portal && portal.active) {
-        if (Math.hypot(p.x - portal.x, p.y - portal.y) <= portal.radius + 14) {
+        let pbtn = document.getElementById('stage-portal-btn');
+        if (!pbtn) {
+            pbtn = document.createElement('button'); pbtn.id = 'stage-portal-btn';
+            pbtn.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);bottom:calc(214px + env(safe-area-inset-bottom,0px));z-index:30;background:linear-gradient(135deg,#7c3aed,#0284c7);color:#fff;border:2px solid #ddd6fe;border-radius:999px;padding:12px 22px;font-weight:800;font-size:15px;display:none;cursor:pointer;white-space:nowrap';
+            pbtn.onclick = () => { game._portalConfirmed = true; };
+            (document.getElementById('game-container') || document.body).appendChild(pbtn);
+        }
+        const nearPortal = Math.hypot(p.x - portal.x, p.y - portal.y) <= portal.radius + 80;
+        pbtn.textContent = '🌀 ST.' + (game.stage < game.maxStage ? game.stage + 1 : 1) + '로 이동하기';
+        pbtn.style.display = nearPortal ? 'block' : 'none';
+        if (nearPortal && game._portalConfirmed) {
+            game._portalConfirmed = false; pbtn.style.display = 'none';
             portal.active = false;
             const nextSt = game.stage < game.maxStage ? game.stage + 1 : 1;
             unlockStage(nextSt);
@@ -26263,7 +26300,7 @@ window.JobBalanceTable={rows(){return Object.entries(JOB_SKILLS).map(([job,list]
   skills:r.reduce((a,x)=>a+x.skills,0),passives:r.reduce((a,x)=>a+x.passives.length,0),
   byTier:[0,1,2,3].map(t=>r.filter(x=>x.tier===t).length)}}};
 /*COMBAT_LOG_V1 전투 로그: 창 없이 내부 기록만(채팅 로그 창 다시 안 넣음)*/
-window.CombatLog={items:[["🎞️ 스킬 이펙트 애니메이션·잘림 수정","스킬 이펙트가 잘려 나오던 원인은 그림이 아니라 가장자리를 잘라내던 원형 마스크와 반쪽만 그리던 클립, 몇 장으로 고정된 프레임이었어요. 전부 걷어내고 예비부터 타격, 소멸까지 프레임이 이어지는 애니메이션으로 재생해요. 회전·힐·버프도 한 개가 온전하게 몸을 휘감고, 마법사 스킬 그림은 셀 안에 여백을 넣어 다시 담았어요. 피해·판정·쿨타임은 그대로예요."],["👑 보스 스킬 이펙트 재설계","보스 스킬 이펙트를 처음부터 다시 설계했어요. 예고 장판은 판정 모양 그대로 한 번만 칠해지고 진행될수록 진해지며, 터지기 직전에는 흰 테두리로 번쩍여요. 보스 가슴에서 스킬 그림이 모이는 예비 동작도 보여요. 발동하면 그린 스프라이트 본체가 부채꼴은 퍼지며, 직선은 선을 따라 번지며, 십자는 네 팔로, 고리는 띠를 따라 터져서 장판 모양과 맞아요. 고리 안쪽 안전지대는 비워 두고, 모든 스킬에 겹치던 같은 빛 고리와 코드 파티클은 걷어냈어요. 타격 순간이 가장 크고 밝고, 부서지며 길게 사라져요. 판정·피해·쿨타임은 그대로예요."],["🔔 농장·이벤트 알림","작물이 다 자랐을 때에 더해 텃밭 대여가 하루·1시간 안에 끝날 때, 던전 입구가 나타날 때, 네임드가 등장할 때, 다음 스테이지 포탈이 열릴 때, 파티·교환 초대가 올 때 알려줘요. 설정 맨 아래 🔔 농장·이벤트 알림에서 농장·이벤트·폰 알림을 각각 켜고 끌 수 있고, '폰 알림 허용하기'를 누르면 다른 앱을 보는 중에도 폰 알림이 와요. 채팅 /알림 으로 지금 상태도 확인할 수 있어요. 앱을 완전히 닫으면 폰 알림은 오지 않아요."],["✦ 타이틀 화면 회피 버튼 숨김","게임 시작 화면(타이틀)에 회피 버튼이 떠 있던 것을 고쳤어요. 타이틀·캐릭터 선택·인트로에서는 회피 버튼이 보이지 않고, 게임에 들어가면 원래대로 나와요."],["♿ 접근성·조작 개선","설정에 큰 글자·큰 버튼·고대비·흔들림 줄이기 토글이 생겼어요. 전부 기기에 저장되고, 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["♿ 접근성·조작 개선","설정에 접근성·조작 칸이 생겼어요. 큰 글자(창·메뉴 글씨 확대), 큰 버튼(스킬·회피·조이스틱 확대), 고대비(창과 버튼 테두리 진하게), 흔들림 줄이기(화면 흔들림·번쩍임과 움직임 효과 줄이기)를 각각 켜고 끌 수 있고 기기에 저장돼요. 기기에서 움직임 줄이기를 켜둔 경우 흔들림 줄이기가 처음부터 켜져요. 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["📱 앱 설치 수정","앱이 설치 안 되던 것을 고쳤어요. 새 앱(v1.4)은 옛 앱이 깔려 있어도 지우지 않고 나란히 설치돼요. 설치가 막히면 알 수 없는 앱 설치를 허용하고, 갤럭시 자동 차단을 끄고, Play 프로텍트 경고에서는 자세히를 눌러 무시하고 설치를 고르면 돼요. 새 앱 세이브는 비어 있으니 계정으로 로그인하거나 세이브 파일을 가져와요."],["⌨️ 게임 내 키보드 제거","채팅창에 뜨던 게임 내 한글 키보드를 없앴어요. 채팅은 시스템 키보드만 사용해요."],["✦ 장비 스킬 위치 변경","장비 스킬은 가로 화면에서 일반 스킬 위쪽에 한 줄로 나열되고, 세로 화면에서는 원래대로 일반 스킬 왼쪽 열에 있어요."],],add(type,msg){this.items.push({type,msg,at:Date.now()});
+window.CombatLog={items:[["👥 파티 체력","파티원 카드가 사라지고, 캐릭터 머리 위에 체력만 보여요."]+["✨ 스킬 이펙트","안 보이던 스킬 이펙트가 다시 보여요."],["🎞️ 스킬 이펙트 애니메이션·잘림 수정","스킬 이펙트가 잘려 나오던 원인은 그림이 아니라 가장자리를 잘라내던 원형 마스크와 반쪽만 그리던 클립, 몇 장으로 고정된 프레임이었어요. 전부 걷어내고 예비부터 타격, 소멸까지 프레임이 이어지는 애니메이션으로 재생해요. 회전·힐·버프도 한 개가 온전하게 몸을 휘감고, 마법사 스킬 그림은 셀 안에 여백을 넣어 다시 담았어요. 피해·판정·쿨타임은 그대로예요."],["👑 보스 스킬 이펙트 재설계","보스 스킬 이펙트를 처음부터 다시 설계했어요. 예고 장판은 판정 모양 그대로 한 번만 칠해지고 진행될수록 진해지며, 터지기 직전에는 흰 테두리로 번쩍여요. 보스 가슴에서 스킬 그림이 모이는 예비 동작도 보여요. 발동하면 그린 스프라이트 본체가 부채꼴은 퍼지며, 직선은 선을 따라 번지며, 십자는 네 팔로, 고리는 띠를 따라 터져서 장판 모양과 맞아요. 고리 안쪽 안전지대는 비워 두고, 모든 스킬에 겹치던 같은 빛 고리와 코드 파티클은 걷어냈어요. 타격 순간이 가장 크고 밝고, 부서지며 길게 사라져요. 판정·피해·쿨타임은 그대로예요."],["🔔 농장·이벤트 알림","작물이 다 자랐을 때에 더해 텃밭 대여가 하루·1시간 안에 끝날 때, 던전 입구가 나타날 때, 네임드가 등장할 때, 다음 스테이지 포탈이 열릴 때, 파티·교환 초대가 올 때 알려줘요. 설정 맨 아래 🔔 농장·이벤트 알림에서 농장·이벤트·폰 알림을 각각 켜고 끌 수 있고, '폰 알림 허용하기'를 누르면 다른 앱을 보는 중에도 폰 알림이 와요. 채팅 /알림 으로 지금 상태도 확인할 수 있어요. 앱을 완전히 닫으면 폰 알림은 오지 않아요."],["✦ 타이틀 화면 회피 버튼 숨김","게임 시작 화면(타이틀)에 회피 버튼이 떠 있던 것을 고쳤어요. 타이틀·캐릭터 선택·인트로에서는 회피 버튼이 보이지 않고, 게임에 들어가면 원래대로 나와요."],["♿ 접근성·조작 개선","설정에 큰 글자·큰 버튼·고대비·흔들림 줄이기 토글이 생겼어요. 전부 기기에 저장되고, 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["♿ 접근성·조작 개선","설정에 접근성·조작 칸이 생겼어요. 큰 글자(창·메뉴 글씨 확대), 큰 버튼(스킬·회피·조이스틱 확대), 고대비(창과 버튼 테두리 진하게), 흔들림 줄이기(화면 흔들림·번쩍임과 움직임 효과 줄이기)를 각각 켜고 끌 수 있고 기기에 저장돼요. 기기에서 움직임 줄이기를 켜둔 경우 흔들림 줄이기가 처음부터 켜져요. 채팅 /접근성 으로 지금 상태를 확인할 수 있어요."],["📱 앱 설치 수정","앱이 설치 안 되던 것을 고쳤어요. 새 앱(v1.4)은 옛 앱이 깔려 있어도 지우지 않고 나란히 설치돼요. 설치가 막히면 알 수 없는 앱 설치를 허용하고, 갤럭시 자동 차단을 끄고, Play 프로텍트 경고에서는 자세히를 눌러 무시하고 설치를 고르면 돼요. 새 앱 세이브는 비어 있으니 계정으로 로그인하거나 세이브 파일을 가져와요."],["⌨️ 게임 내 키보드 제거","채팅창에 뜨던 게임 내 한글 키보드를 없앴어요. 채팅은 시스템 키보드만 사용해요."],["✦ 장비 스킬 위치 변경","장비 스킬은 가로 화면에서 일반 스킬 위쪽에 한 줄로 나열되고, 세로 화면에서는 원래대로 일반 스킬 왼쪽 열에 있어요."],],add(type,msg){this.items.push({type,msg,at:Date.now()});
  if(this.items.length>200)this.items.shift()},
  list(n=50){return this.items.slice(-n)},clear(){this.items.length=0}};
 /*JOB_SKILLSET_MAPPING_V1 전사·궁수 스킬셋 매핑: 기존 스킬 그대로 조회만, 변경 없음*/
@@ -27582,7 +27619,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-02-03",date:"2027년 1월 2일",items:[["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
+    version:"2027-01-02-12",date:"2027년 1월 2일",items:[["🔍 오류·버벅임 전수 검사","스킬 이펙트 중복 그리기, 메모리 누수, 화면 밖 전투 이벤트, 네임드 무한 쌓임, 파일 압축 전송을 고쳤어요"],["💛 AI 친구가 생겼어요","친밀도가 쌓이고 먼저 인사하고 안부를 묻고, 따라와라고 하면 동행하고 선물도 줘요. AI끼리 수다도 떨어요."],["💬 AI가 진짜 사람처럼 이야기","말투가 AI마다 다르고, 반응하고, 나눠 보내고, 아까 한 말을 기억해요. 경우의 수를 엄청 늘렸어요."],["💬 AI가 어떤 말에도 대답","게임 얘기만이 아니라 일상·감정·질문·농담·계산·시간까지, 어떤 말을 해도 AI 플레이어가 대답해요. 이름을 불러 말 걸어보세요."],["💬 AI 플레이어와 대화","채팅으로 말을 걸면 AI가 맥락을 기억하고 대답해요. 이름을 불러도 답하고, 파티·보스·거래·사냥 얘기를 이어가요. 파티하자고 하면 실제로 초대하고, 거래하자고 하면 교환 신청을 보내요."],["🤖 AI 노비스부터 성장","AI 전원이 노비스 Lv.1에서 시작해 레벨이 되면 전직하고, 떨어진 아이템을 주워 더 좋은 장비는 갈아입어요. 마을에서 상점·퀘스트·회복도 하고, 파티 아닌 AI는 따라다니지 않아요. 포탈은 버튼을 눌러야 들어가고 AI가 잡은 몬스터도 리젠돼요."],["👥 파티만 따라다녀요","파티원이 아닌 AI는 따라다니지 않고 각자 사냥해요. 포탈은 버튼을 눌러야 들어가고, AI가 잡은 몬스터도 리젠돼요."],["🤖 AI 레벨·죽음","AI는 나보다 레벨이 높을 수 없고, 죽으면 영혼이 돼 마을에서 부활해요."],["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
@@ -32745,7 +32782,7 @@ function wantedJobs(){
  try{(game.remotePlayers||[]).forEach(function(r){if(r&&r.job)s[r.job]=1;});}catch(e){}
  return Object.keys(s);
 }
-setInterval(function(){try{wantedJobs().forEach(bakeJob);}catch(e){}},250);
+setInterval(function(){try{var w=wantedJobs();for(var i=0;i<w.length;i++){if(!baked[w[i]]){bakeJob(w[i]);break;}}}catch(e){}},250); /*AUDIT_FIX_V1 한 번에 한 직업만 굽기*/
 if(typeof drawJobSprite==='function'){var _djs=drawJobSprite;
  drawJobSprite=function(c,j,x,y,sc,f,st){
   try{if(j&&game&&game.player&&j===game.player.job&&!baked[j])bakeJob(j);}catch(e){}
@@ -32808,9 +32845,8 @@ try{
  if(typeof SPIN_FX_ROW!=='undefined'){if(SPIN_FX_ROW['skill300_000']===undefined)SPIN_FX_ROW['skill300_000']=0;
   if(SPIN_FX_ROW['skill300_023']===undefined)SPIN_FX_ROW['skill300_023']=1;}
  var _dse=drawSkillEffects;
- drawSkillEffects=function(pass){ if(!pass)return; var eff=game.effects||[],sv=eff.map(function(e){return e.mode});
-  eff.forEach(function(e){if(e.kind==='fx:codeSkill')e.mode='projectile'});
-  try{return _dse(pass)}finally{eff.forEach(function(e,i){e.mode=sv[i]})}};
+ /* FX_VISIBLE_FIX_V1 뒷 패스(pass 없음)를 막으면 스킬 본체가 안 보인다. 모드 강제 변경도 분할 패스를 깨므로 통과만 한다. */
+ drawSkillEffects=function(pass){ return _dse(pass); };
 }catch(e){console.error('FX_AUDIT_FIX_V1',e)}
 
 window.__fxCombo={getFx:getFx,elements:ELEMENTS,shapes:SHAPES,overrides:OVERRIDES,
