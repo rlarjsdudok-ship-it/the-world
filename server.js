@@ -22,7 +22,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-19';
+const SERVER_VERSION = '2027-01-02-21';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -65,7 +65,7 @@ function healthInfo() {
     return { ok: true, version: SERVER_VERSION,
              startedAt: new Date(monitor.startedAt).toISOString(),
              uptimeSec: Math.floor((Date.now() - monitor.startedAt) / 1000),
-             players: players.size, aiOnline: [...players.keys()].filter(k=>k.startsWith('ai_')).length, aiTotal: 50, connections: clients.size, ws,
+             players: players.size, aiOnline: [...players.keys()].filter(k=>k.startsWith('ai_')).length, aiTotal: (typeof aiJoinedCount === 'function' ? aiJoinedCount() : 50), aiTarget: (typeof aiPopulationTarget === 'function' ? aiPopulationTarget() : 10), connections: clients.size, ws,
              memoryMB: Math.round(mem.rss / 1048576), heapMB: Math.round(mem.heapUsed / 1048576),
              requests: monitor.requests, db: !!(DB_URL && DB_TOKEN),
              errors: { client: monitor.clientErrors, server: monitor.serverErrors, http5xx: monitor.http5xx },
@@ -370,7 +370,7 @@ function authState(id) {
 }
 const AREA_BOUNDS = {
     world:   { minX: -300, maxX: 2700, minY: -300, maxY: 3700 },
-    dungeon: { minX: 3600, maxX: 5600, minY: 3800, maxY: 5800 },
+    dungeon: { minX: 3900, maxX: 7340, minY: 4100, maxY: 6640 },
     farm:    { minX: 7600, maxX: 9900, minY: 7600, maxY: 9500 }
 };
 function validatePosition(id, stage, area, x, y) {
@@ -488,12 +488,12 @@ function expectedMonsterHp(stage, m) {
     const g = Math.pow(2, st - 1);
     if (m.boss || Math.floor(+m.id) === 0) {
         const ex = Math.max(0, st - 5);
-        return Math.round(24000 * g * (1 + Math.min(0.7, (st - 1) * 0.14)) * (1 + Math.min(0.42, ex * 0.035)) * (1 + Math.min(2.4, Math.max(0, st - 1) * 0.09)));
+        return Math.round(52500 * g * (1 + Math.min(0.7, (st - 1) * 0.14)) * (1 + Math.min(0.42, ex * 0.035)) * (1 + Math.min(2.4, Math.max(0, st - 1) * 0.09)));
     }
     const zoneHp = { EAST: 0.72, SOUTH: 1, WEST: 1.45, NORTH: 2 }[m.zone] || 1;
     const late = Math.max(0, st - 7);
     let hp = Math.round(170 * (1.6 + Math.min(2.35, (st - 1) * 0.42)) * (1 + late * 0.008) * zoneHp * g);
-    if (m.named || m.elite) hp = Math.round(hp * 6);
+    if (m.named || m.elite) hp = Math.round(hp * 13.125);
     return hp;
 }
 function normalizeMonsterHp(stage, mon) {
@@ -637,7 +637,7 @@ function handleState(s) {
                 name: String(s.name || '플레이어').slice(0, 16),
                 job: String(s.job || '노비스').slice(0, 12),
                 level: Math.max(1, Math.min(9999, +s.level || 1)), // ERROR_CHECK2: 만렙 9999와 일치
-                stage: _stage, area: _area,
+                stage: _stage, maxStage: Math.max(_stage, Math.min(30, +s.maxStage || _stage)), area: _area, // AI_POP_V1 도달한 최고 스테이지
                 x: Math.max(-1000, Math.min(11000, _v.x)), y: Math.max(-1000, Math.min(11000, _v.y)),
                 dir: DIR_SET.has(s.dir) ? s.dir : 'down',
                 dir16: DIR16_SET.has(s.dir16) ? s.dir16 : (DIR_SET.has(s.dir) ? s.dir : 'down'),
@@ -1104,7 +1104,7 @@ function aiMakeRoster(saved) {
             nextLoginAt: Date.now() + (i < 28 ? i * 700 : aiRand(20000, 150000)),
             logoutAt: 0, thinkAt: 0, atkAt: 0, skillAt: 0, chatAt: 0, seq: 0, kills: s.kills || 0,
             tradeOfferedFor: null, partyChatAt: 0, dead: false, reviveAt: 0, hurtAt: 0, invulnUntil: 0, potionAt: 0, deaths: s.deaths || 0,
-            bonds: (s.bonds && typeof s.bonds === 'object') ? s.bonds : {}, companion: null };
+            bonds: (s.bonds && typeof s.bonds === 'object') ? s.bonds : {}, companion: null, joined: !!s.joined }; // AI_POP_V1
         ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; // AI_GROWTH_V1 새 AI는 빈 가방·빈 장비로 시작한다
         aiRoster.set(id, ai);
         /*AI_ALWAYS_V1 서버가 자는 동안 지난 시간만큼 오프라인 성장을 따라잡는다 (최대 12시간, 실제의 1/3 속도, 레벨 상한 유지)*/
@@ -1113,6 +1113,32 @@ function aiMakeRoster(saved) {
                 ai.gold += Math.round(kills * 18 * Math.pow(2, ai.stage - 1));
                 aiGainExp(ai, kills * Math.max(8, 30 * Math.pow(1.7, ai.stage - 1)) / 3); } }
     }
+    // AI_POP_V1 예전에 추가된 새 AI(ai_51~)도 저장본에서 되살린다 (데이터 유지)
+    for (const s of (Array.isArray(saved) ? saved : [])) {
+        if (!s || !s.id || aiRoster.has(s.id)) continue;
+        const stage = Math.max(1, Math.min(30, s.stage || 1));
+        const ai = { id: s.id, name: s.name || '새싹모험가', job: s.job || '노비스',
+            level: Math.max(1, s.level || 1), exp: s.exp || 0, stage,
+            totalLevel: Math.max(1, s.totalLevel || s.level || 1),
+            equip: (s.equip && typeof s.equip === 'object') ? s.equip : {},
+            gold: Math.max(0, s.gold || 0), items: Array.isArray(s.items) ? s.items.slice(0, 24) : [],
+            online: false, x: 1200, y: 2200, tx: 1200, ty: 2200, zone: 'TOWN', mode: 'town',
+            hp: 1, mp: 100, maxMp: 100, dir16: 'down', moving: false,
+            nextLoginAt: Date.now() + aiRand(5000, 60000), logoutAt: 0, thinkAt: 0, atkAt: 0, skillAt: 0, chatAt: 0, seq: 0,
+            kills: s.kills || 0, tradeOfferedFor: null, partyChatAt: 0, dead: false, reviveAt: 0, hurtAt: 0, invulnUntil: 0, potionAt: 0,
+            deaths: s.deaths || 0, bonds: (s.bonds && typeof s.bonds === 'object') ? s.bonds : {}, companion: null, joined: true };
+        ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
+        aiRoster.set(s.id, ai);
+    }
+    // AI_POP_V1 처음 10명만 월드 AI로 둔다. 친밀도가 높은 AI(친구)부터, 그다음 많이 큰 AI 순.
+    // 나머지 명단 데이터는 지우지 않고 잠들어 있다.
+    if (![...aiRoster.values()].some(a => a.joined)) {
+        const bondScore = a => Math.max(0, ...Object.values(a.bonds || {}).map(b => (b && b.score) || 0));
+        [...aiRoster.values()].sort((x, y) => (bondScore(y) - bondScore(x)) || ((y.totalLevel || 1) - (x.totalLevel || 1)))
+            .slice(0, 10).forEach((a, idx) => { a.joined = true; a.nextLoginAt = Date.now() + idx * 700; });
+    }
+    // AI_POP_V1 합류한 AI는 서버 시작 후 바로 차례로 접속한다
+    [...aiRoster.values()].filter(a => a.joined).forEach((a, idx) => { if (a.nextLoginAt > Date.now() + 10000) a.nextLoginAt = Date.now() + idx * 700; });
     aiLoaded = true;
 }
 (async () => { try { aiMakeRoster(await dbGet('ai:players:v1')); } catch (e) { aiMakeRoster(null); } })();
@@ -1121,7 +1147,7 @@ function aiMakeRoster(saved) {
 const SELF_PING_URL = (process.env.RENDER_EXTERNAL_URL || process.env.SELF_PING_URL || 'https://the-world-1.onrender.com').replace(/\/$/, '');
 setInterval(() => { try { fetch(SELF_PING_URL + '/health').catch(() => {}); } catch (e) {} }, 4 * 60 * 1000);
 function aiPersist() {
-    const data = [...aiRoster.values()].map(a => ({ id: a.id, growthV: 2, job: a.job, level: a.level, exp: Math.round(a.exp),
+    const data = [...aiRoster.values()].map(a => ({ id: a.id, name: a.name, joined: !!a.joined, growthV: 2, job: a.job, level: a.level, exp: Math.round(a.exp), // AI_POP_V1
         totalLevel: a.totalLevel || a.level, equip: a.equip || {},
         stage: a.stage, gold: Math.round(a.gold), items: a.items.slice(0, 24), kills: a.kills, deaths: a.deaths || 0,
         bonds: Object.fromEntries(Object.entries(a.bonds || {}).slice(0, 12)), savedAt: Date.now() })); /*AI_ALWAYS_V1*/
@@ -1563,7 +1589,7 @@ function aiThink(ai, now) {
     const lead = aiPartyLeader(ai);
     const comp = aiCompanionHuman(ai); // AI_FRIEND_V1 동행 중이면 파티가 아니어도 옆에 붙는다
     const human = lead ? { state: lead.state } : (aiPartyHuman(ai) || comp);
-    if (human) { // PARTY_FOLLOW_V1 파티장 스테이지로 이동해 대형 자리로 따라다니며 같이 싸운다
+    if (human && (!human.area || human.area === "world")) { // PARTY_FOLLOW_V1 파티장 스테이지로 이동해 대형 자리로 따라다니며 같이 싸운다
         if (ai.stage !== human.state.stage) { stageIndexRemove(ai.stage, ai.id); ai.stage = human.state.stage;
             stageIndexAdd(ai.stage, ai.id); ai.x = human.state.x; ai.y = human.state.y + 90; }
         const hx = human.state.x, hy = human.state.y;
@@ -1718,12 +1744,46 @@ function aiNavTarget(ai, tx, ty) {
     }
     return { x: tx, y: ty };
 }
+// AI_POP_V1 AI는 처음 10명. 플레이어 최고 스테이지가 하나 오를 때마다
+// ST.1에 노비스 Lv.1 새 AI가 1명씩 추가된다 (ST.1=10명, ST.2=11명 …).
+// 이미 합류한 AI의 성장·친밀도는 그대로 유지되고, 인원이 줄지는 않는다.
+const AI_NEW_NAMES = ['새벽별','풀잎바람','몽글구름','별빛요정','고요한달','반짝이는돌','솜사탕구름','느긋한토끼','청명한하늘','노을빛','이슬방울','바람개비','달콤한꿀','푸른새벽','은빛물결','작은용사','꿈꾸는고양이','햇살가득','별똥별','고운모래','맑은샘물','초록잎새','하얀구름','붉은노을','깊은숲속','잔잔한호수','빛나는수정','포근한바람','새싹요정'];
+function aiHumanMaxStage() {
+    let ms = 1;
+    for (const p of aiHumans()) ms = Math.max(ms, Math.floor(p.state.maxStage) || Math.floor(p.state.stage) || 1);
+    return Math.min(30, ms);
+}
+function aiJoinedCount() { let n = 0; for (const a of aiRoster.values()) if (a.joined) n++; return n; }
+function aiPopulationTarget() { return Math.min(50, Math.max(aiJoinedCount(), 10 + aiHumanMaxStage() - 1)); }
+function aiAddNewcomer(now) {
+    let n = 50; for (const id of aiRoster.keys()) { const m = /^ai_(\d+)$/.exec(id); if (m) n = Math.max(n, +m[1]); }
+    const id = 'ai_' + (n + 1);
+    const used = new Set([...aiRoster.values()].map(a => a.name));
+    const name = AI_NEW_NAMES.find(x => !used.has(x)) || ('새싹모험가' + (n - 49));
+    const ai = { id, name, job: '노비스', level: 1, exp: 0, stage: 1, totalLevel: 1,
+        equip: {}, gold: Math.round(aiRand(200, 800)), items: [],
+        online: false, x: 1200, y: 2200, tx: 1200, ty: 2200, zone: 'TOWN', mode: 'town',
+        hp: 1, mp: 100, maxMp: 100, dir16: 'down', moving: false,
+        nextLoginAt: now + aiRand(3000, 15000), logoutAt: 0, thinkAt: 0, atkAt: 0, skillAt: 0, chatAt: 0, seq: 0,
+        kills: 0, tradeOfferedFor: null, partyChatAt: 0, dead: false, reviveAt: 0, hurtAt: 0, invulnUntil: 0, potionAt: 0,
+        deaths: 0, bonds: {}, companion: null, joined: true };
+    ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp;
+    aiRoster.set(id, ai);
+    if (typeof aiPersist === 'function') aiPersist();
+    return ai;
+}
 function aiTick(now) {
     if (!aiLoaded) return;
+    // AI_POP_V1 최고 스테이지가 오르면 ST.1에 새 AI를 1명씩 추가한다
+    const popTarget = aiPopulationTarget();
+    while (aiJoinedCount() < popTarget) aiAddNewcomer(now);
     let online = 0; for (const a of aiRoster.values()) if (a.online) online++;
     for (const ai of aiRoster.values()) {
         aiClampLevel(ai); // AI_LEVEL_CAP_V1 오프라인 AI까지 전원 상한 적용 (사람 레벨이 내려가면 바로 맞춘다)
-        if (!ai.online) { if (now >= ai.nextLoginAt && online < 44) { aiLogin(ai, now); online++; } continue; }
+        if (!ai.joined) { // AI_POP_V1 합류하지 않은 AI는 접속하지 않는다 (파티·동행·거래 중이면 끝날 때까지만)
+            if (ai.online && !aiPartyHuman(ai) && !aiCompanionHuman(ai) && !tradeByPlayer.has(ai.id)) { aiLogout(ai, now); online--; }
+            continue; }
+        if (!ai.online) { if (now >= ai.nextLoginAt && online < popTarget) { aiLogin(ai, now); online++; } continue; }
         if (ai.dead) { // AI_DEATH_V1 영혼: 움직이지도, 공격하지도, 거래하지도 않는다
             if (now >= ai.reviveAt) aiRevive(ai, now); else aiSyncState(ai);
             continue; }

@@ -482,7 +482,7 @@
             padding: 7px 10px; font-size: 12px; font-weight: 900; cursor: pointer;
         }
         .inc-btn:disabled { opacity: 0.35; cursor: default; }
-        .ref-sec { font-size: 12px; font-weight: 900; color: #b56812; margin: 8px 0 5px; }
+        .ref-sec { font-size: 12px; font-weight: 900; color: #b56812; margin: 8px 0 5px; }.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:10px}.shop-tile{background:#fffdf8;border:1.5px solid #ead8bc;border-radius:14px;padding:7px 4px;text-align:center}.shop-ico{height:46px;display:flex;align-items:center;justify-content:center;font-size:36px;line-height:1}.shop-name{font-size:11.5px;font-weight:900;color:#2d2116;word-break:keep-all}.shop-sub{font-size:10px;color:#6e5b47;line-height:1.3}.shop-owned{color:#16a34a;font-weight:800}.shop-btns{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:4px}.shop-btns .inc-btn{padding:5px 6px;font-size:10.5px}
         .ref-table {
             background: #fffdf8; border: 1.5px solid #ead8bc; border-radius: 14px;
             padding: 6px 12px; margin-bottom: 10px;
@@ -5723,7 +5723,7 @@ function defenseDamage(raw,def){if(window.DamageFormula)return window.DamageForm
 /* BALANCE_V1 몬스터·아이템·경험치 통합 곡선: 스테이지마다 체력·공격·방어·장비 2배, 경험치 2.6배 */
 function balanceZone(zone){return{EAST:{hp:.72,atk:.7,def:.7,exp:.9},SOUTH:{hp:1,atk:1,def:1,exp:1.15},WEST:{hp:1.45,atk:1.35,def:1.3,exp:1.45},NORTH:{hp:2,atk:1.8,def:1.7,exp:1.8}/*EXP_ZONE_ORDER_V1 동<남<서<북, 다음 스테이지 동쪽이 이전 북쪽보다 경험치 많음*/}[zone]||{hp:1,atk:1,def:1,exp:1}}
 /*MON_HP_X2_V1 몬스터 체력 2배: 일반·네임드(일반x8)·보스·던전(일반x1.8/보스) 전부, 경험치·드랍 그대로, 스킬 상한은 maxHp 비율(보스10%·네임드45%)이라 유지*/function balanceMonsterStats(stage,zone){/*STAGE_BALANCE_V3 램프 ST.7까지 완만+후반 완만 성장, 경험치 ST.20부터 1.9배*/const st=Math.max(1,Math.min(30,Number(stage)||1));const z=balanceZone(zone);const g=Math.pow(2,st-1);const late=Math.max(0,st-7);return{hp:Math.round(170*(1.6+Math.min(2.35,(st-1)*0.42))*(1+late*0.008)*z.hp*g),atk:Math.round(16*(1.7+Math.min(1.15,(st-1)*0.20))*(1+late*0.006)*z.atk*g*0.7)/*MON_ATK_DOWN_V1 몬스터 공격력 30% 하향*/,def:Math.round(12*(1.7+Math.min(1.65,(st-1)*0.29))*(1+late*0.004)*z.def*g),exp:Math.round(30*z.exp*Math.pow(2.3,Math.min(st-1,19))*Math.pow(1.9,Math.max(0,st-20))),gold:0}}
-function balanceBossStats(stage){/*STAGE_BALANCE_V3 추가 성장 상한: 체력+42%·공격/방어+48%에서 멈춤*/const st=Math.max(1,Math.min(30,Number(stage)||1));const g=Math.pow(2,st-1);const ex=Math.max(0,st-5);return{hp:Math.round(84000*g*(1+Math.min(0.7,(st-1)*0.14))*(1+Math.min(0.42,ex*0.035))*(1+Math.min(2.4,Math.max(0,st-1)*0.09))),atk:Math.round((42+Math.min(12,(st-1)*2.4))*g*(1+Math.min(0.45,(st-1)*0.09))*(1+Math.min(0.48,ex*0.04))*0.7)/*MON_ATK_DOWN_V1 보스 기본공격력 30% 하향, 예고 스킬 최대체력% 피해는 그대로*/,def:Math.round((62+Math.min(54,(st-1)*10.8))*g*(1+Math.min(0.48,ex*0.04))),exp:Math.round(650*Math.pow(2.3,Math.min(st-1,19))*Math.pow(1.9,Math.max(0,st-20))),gold:0}}
+function balanceBossStats(stage){/*STAGE_BALANCE_V3 추가 성장 상한: 체력+42%·공격/방어+48%에서 멈춤*/const st=Math.max(1,Math.min(30,Number(stage)||1));const g=Math.pow(2,st-1);const ex=Math.max(0,st-5);return{hp:Math.round(52500*g*(1+Math.min(0.7,(st-1)*0.14))*(1+Math.min(0.42,ex*0.035))*(1+Math.min(2.4,Math.max(0,st-1)*0.09))),atk:Math.round((42+Math.min(12,(st-1)*2.4))*g*(1+Math.min(0.45,(st-1)*0.09))*(1+Math.min(0.48,ex*0.04))*0.7)/*MON_ATK_DOWN_V1 보스 기본공격력 30% 하향, 예고 스킬 최대체력% 피해는 그대로*/,def:Math.round((62+Math.min(54,(st-1)*10.8))*g*(1+Math.min(0.48,ex*0.04))),exp:Math.round(650*Math.pow(2.3,Math.min(st-1,19))*Math.pow(1.9,Math.max(0,st-20))),gold:0}}
 function expNeedFor(level){const lv=Math.max(1,Math.floor(Number(level)||1));let steps=lv-1,need=100;const seg=[[49,1.07],[100,1.035],[150,1.02],[300,1.012],[400,1.006],[Infinity,1.0015]];for(const[count,rate]of seg){const use=Math.min(steps,count);need*=Math.pow(rate,use);steps-=use;if(steps<=0)break}return Math.max(100,Math.floor(need))}
 const ZONE_PROFILE = {
     EAST:  { hpMult: 0.70, atkMult: 0.70, defMult: 0.70, expMult: 0.80, goldMult: 0.80, baseAtk: 20, baseDef: 8,  shape: 'treant',   core: '#4ade80', rim: '#166534', accent: '#fef08a' },
@@ -5757,7 +5757,7 @@ function applyStageToMonsters() {
         const _bal = balanceMonsterStats(game.stage, g.zone);
         g.maxHp = _bal.hp; g.hp = g.maxHp; g.atk = _bal.atk; g.def = _bal.def; g.exp = _bal.exp; g.gold = 0;
         if (g.elite) {
-            g.maxHp=Math.round(g.maxHp*21)/*STAGE_BALANCE_V3 네임드 체력x21*//*ELITE_V3 네임드 체력 x8*/;
+            g.maxHp=Math.round(g.maxHp*13.125)/*STAGE_BALANCE_V3 네임드 체력x21*//*ELITE_V3 네임드 체력 x8*/;
             g.hp = g.maxHp;
             g.atk=Math.round(g.atk*1.65)/*ELITE_V2*/;
             g.def=Math.round(g.def*1.65)/*ELITE_V2*/;
@@ -7458,7 +7458,7 @@ function handleNorthBossDeath() { playSound("bossDown"); if (game.northBoss) { g
     const st = getCombatStats();
     b.active = false;
     b.defeated = true;
-    if (!game.dungeon) { // BOSS_RESPAWN_30S_V1 보스는 죽은 뒤 30초마다 다시 나온다
+    if (!game.dungeon && !game.farmMap) { // BOSS_RESPAWN_30S_V1 보스는 죽은 뒤 30초마다 다시 나온다
         const _stageAtDeath = game.stage;
         addText(b.x, b.y - 110, '보스는 30초 뒤에 다시 나타나요', '#c4b5fd');
         setTimeout(() => {
@@ -9380,7 +9380,7 @@ function dungeonKill() {
 
 
 // ===== 농장 (공유 맵 1개 · 텃밭 대여 선착순) =====
-/*BALANCE_ALL*/function balanceStageMult(){try{const u=(game.unlockedStages&&game.unlockedStages.length)?Math.max(...game.unlockedStages):1;return Math.pow(2,Math.max(1,Math.min(30,Math.max(u,game.stage||1)))-1)}catch(e){return 1}}function farmRentPrice(){return 5e4}function farmSeedPrice(c){return c.seed}function farmSellPrice(c){return c.sell}function petPriceOf(d){return Math.round(d.price*balanceStageMult())}function petFeedCost(lv){lv=Math.max(1,Math.min(30,lv||1));return lv*2000+(lv>=10?10000:0)+(lv>=20?30000:0)+(lv>=30?50000:0)}/*PET_FEED_STEP_V1 레벨마다 2000G, Lv.10 +1만 Lv.20 +3만 Lv.30 +5만 누적*/
+/*BALANCE_ALL*/function balanceStageMult(){try{const u=(game.unlockedStages&&game.unlockedStages.length)?Math.max(...game.unlockedStages):1;return Math.pow(2,Math.max(1,Math.min(30,Math.max(u,game.stage||1)))-1)}catch(e){return 1}}function farmRentPrice(){return 5e4}function farmSeedPrice(c){return c.seed}function farmSellPrice(c){return c.sell}function petPriceOf(d){return d.price}/*PET_PRICE_FIXED_V1 스테이지와 무관한 고정 가격*/function petFeedCost(lv){lv=Math.max(1,Math.min(30,lv||1));return lv*2000+(lv>=10?10000:0)+(lv>=20?30000:0)+(lv>=30?50000:0)}/*PET_FEED_STEP_V1 레벨마다 2000G, Lv.10 +1만 Lv.20 +3만 Lv.30 +5만 누적*/
 const FARM_PLOTS = 20, FARM_RENT_PRICE = 50000, FARM_RENT_MS = 7 * 24 * 3600 * 1000, FARM_MAX_PER_PLAYER = 3;
 const FARM_CROPS = [
     { id:'carrot', name:'당근', icon:'🥕', seed:500, growMin:10, sell:140 },
@@ -9820,28 +9820,24 @@ function drawFarmMap() {
     }
 }
 function shopPotionOwned(kind) { const pid = stagePotion(kind).id; return (game.bag || []).filter(it => it && it.id === pid).reduce((a, it) => a + (it.count || 1), 0); } // SHOP_BUY_COUNT_V1
-function renderShopBody() {
-    const items = [
-        { id: 'shop_hp', name: stagePotion('hp').name + ' (체력 +' + stagePotion('hp').healHp + ')', price: 200 * Math.pow(2, game.stage - 1) },
-        { id: 'shop_mp', name: stagePotion('mp').name + ' (마나 +' + stagePotion('mp').healMp + ')', price: Math.round(200 * Math.pow(1.55, game.stage - 1)) },
-        { id: 'shop_mat', name: '랜덤 재료 상자', price: 350 * Math.pow(2, game.stage - 1) },
-        { id: 'shop_equip', name: '랜덤 장비 상자 (무기·방어구·악세사리)', price: 1800 * Math.pow(2, game.stage - 1) } // GENERAL_STORE_NPC_V1
-    ];
-    let html = `<div class="ref-sub">🛒 어서 오세요, <b>${SHOP_NPC.name}</b>예요! 보유 골드 ${formatKoreanNum(game.gold)}G · 재료는 얻은 스테이지 가격으로 팔 수 있어요.</div>`; // GENERAL_STORE_NPC_V1
-    if (game._shopMsg) html += `<div class="ref-sub" style="background:#dcfce7;border:2px solid #16a34a;color:#14532d;font-weight:800">✅ ${game._shopMsg}</div>`; // SHOP_BUY_COUNT_V1 몇 개 샀는지 표시
-    html += items.map(it => {
-        const kind = it.id === 'shop_hp' ? 'hp' : it.id === 'shop_mp' ? 'mp' : null;
-        const owned = kind ? ` <span style="color:#16a34a">보유 ${formatKoreanNum(shopPotionOwned(kind))}개</span>` : '';
-        const btns = kind
-            ? [1, 5, 10].map(n => `<button class="inc-btn" onclick="buyShopItem('${it.id}',${n})">${n}개 사기</button>`).join('')
-            : `<button class="inc-btn" onclick="buyShopItem('${it.id}')">구매</button>`;
-        return `<div class="ref-card"><div class="ref-left"><div class="ref-name">🛒 ${it.name}${owned}</div><div class="ref-desc">개당 ${formatKoreanNum(it.price)}G</div></div><div class="ref-btns">${btns}</div></div>`;
-    }).join('');
-    html += `<div class="ref-sec">🌱 씨앗</div>` + FARM_CROPS.map(c => `<div class="ref-card"><div class="ref-left"><div class="ref-name">${c.icon} ${c.name} 씨앗 <span style="color:#16a34a">보유 ${farmSeedCount(c.id)}개</span></div><div class="ref-desc">개당 ${formatKoreanNum(farmSeedPrice(c))}G · ${c.growMin}분 뒤 수확</div></div><div class="ref-btns"><button class="inc-btn" onclick="farmBuySeed('${c.id}',1)">1개 사기</button><button class="inc-btn" onclick="farmBuySeed('${c.id}',5)">5개 사기</button></div></div>`).join(''); // GENERAL_STORE_NPC_V1
-    html += `<div class="ref-sec">재료 판매</div>` + (game.bag || []).filter(it => it && it.type === 'material').map(it =>
-        `<div class="ref-card"><div class="ref-left"><div class="ref-name">${it.name} x${formatKoreanNum(it.count || 1)}</div><div class="ref-desc">개당 ${formatKoreanNum(it.price || 30 * Math.pow(2, (it.stage || game.stage) - 1))}G</div></div><div class="ref-btns"><button class="inc-btn" onclick="sellMaterial(${it.matIdx})">전부 판매</button></div></div>`).join('');
-    return html;
-}
+function renderShopBody(){/*SHOP_ICON_GRID_V1 잡화점 아이콘 격자*/
+const tile=(icon,name,sub,btns)=>`<div class="shop-tile"><div class="shop-ico">${icon}</div><div class="shop-name">${name}</div><div class="shop-sub">${sub}</div><div class="shop-btns">${btns}</div></div>`;
+const hp=stagePotion('hp'),mp=stagePotion('mp');
+const items=[
+{id:'shop_hp',kind:'hp',icon:potionIcon('hp',hp.rarity,52),name:hp.name,sub:`체력 +${formatKoreanNum(hp.healHp)}`,price:200*Math.pow(2,game.stage-1)},
+{id:'shop_mp',kind:'mp',icon:potionIcon('mp',mp.rarity,52),name:mp.name,sub:`마나 +${formatKoreanNum(mp.healMp)}`,price:Math.round(200*Math.pow(1.55,game.stage-1))},
+{id:'shop_mat',icon:'📦',name:'랜덤 재료 상자',sub:'재료 3개',price:350*Math.pow(2,game.stage-1)},
+{id:'shop_equip',icon:'🎁',name:'랜덤 장비 상자',sub:'무기·방어구·악세사리',price:1800*Math.pow(2,game.stage-1)}];
+let html=`<div class="ref-sub">🛒 어서 오세요, <b>${SHOP_NPC.name}</b>예요! 보유 골드 ${formatKoreanNum(game.gold)}G · 재료는 얻은 스테이지 가격으로 팔 수 있어요.</div>`;
+if(game._shopMsg)html+=`<div class="ref-sub" style="background:#dcfce7;border:2px solid #16a34a;color:#14532d;font-weight:800">✅ ${game._shopMsg}</div>`;
+html+='<div class="shop-grid">'+items.map(it=>{
+const owned=it.kind?`<br><span class="shop-owned">보유 ${formatKoreanNum(shopPotionOwned(it.kind))}개</span>`:'';
+const btns=it.kind?[1,5,10].map(n=>`<button class="inc-btn" onclick="buyShopItem('${it.id}',${n})">${n}개</button>`).join(''):`<button class="inc-btn" onclick="buyShopItem('${it.id}')">구매</button>`;
+return tile(it.icon,it.name,`${it.sub}<br>${formatKoreanNum(it.price)}G${owned}`,btns)}).join('')+'</div>';
+html+='<div class="ref-sec">🌱 씨앗</div><div class="shop-grid">'+FARM_CROPS.map(c=>tile(c.icon,`${c.name} 씨앗`,`${formatKoreanNum(farmSeedPrice(c))}G · ${c.growMin}분<br><span class="shop-owned">보유 ${farmSeedCount(c.id)}개</span>`,`<button class="inc-btn" onclick="farmBuySeed('${c.id}',1)">1개</button><button class="inc-btn" onclick="farmBuySeed('${c.id}',5)">5개</button>`)).join('')+'</div>';
+const mats=(game.bag||[]).filter(it=>it&&it.type==='material');
+html+='<div class="ref-sec">💰 재료 판매</div>'+(mats.length?'<div class="shop-grid">'+mats.map(it=>{const pr=it.price||30*Math.pow(2,(it.stage||game.stage)-1);return tile(itemIconByName(it,52),it.name,`x${formatKoreanNum(it.count||1)} · 개당 ${formatKoreanNum(pr)}G<br>전부 ${formatKoreanNum(pr*(it.count||1))}G`,`<button class="inc-btn" onclick="sellMaterial(${it.matIdx})">전부 판매</button>`)}).join('')+'</div>':'<div class="ref-sub">팔 재료가 없어요.</div>');
+return html}
 function buyShopItem(id, n) { // SHOP_BUY_COUNT_V1 몇 개 샀는지 보이게
     n = Math.max(1, Math.min(99, Math.floor(n) || 1));
     const price = id === 'shop_mp' ? Math.round(200 * Math.pow(1.55, game.stage - 1)) : (id === 'shop_equip' ? 1800 : id === 'shop_mat' ? 350 : 200) * Math.pow(2, game.stage - 1); // GENERAL_STORE_NPC_V1
@@ -10252,7 +10248,7 @@ function maybeSpawnNamed(base) { // 일반 몬스터 처치 시 2%
     const data = {
         x: Math.round(base.x), y: Math.round(base.y), zone: base.zone, speciesIdx: base.speciesIdx,
         name: info.name,
-        maxHp:Math.round((base.maxHp||100)*21),atk:Math.round((base.atk||10)*1.65),def:Math.round((base.def||0)*1.65),exp:Math.round((base.exp||40)*5),
+        maxHp:Math.round((base.maxHp||100)*13.125),atk:Math.round((base.atk||10)*1.65),def:Math.round((base.def||0)*1.65),exp:Math.round((base.exp||40)*5),
         size: Math.round((base.size || 1) * 1.35 * 100) / 100 /*NAMED_V2 일반 외형 조금 크게*/
     };
     const named = createNamedMonster(base, data);
@@ -15700,10 +15696,10 @@ function skillLevelMult(sk) { return (sk.mult || 1) + ((Math.min(sk.level || 1, 
 function skillLevelTotal(sk) { return skillDamageTotal(sk) + (Math.min(sk.level || 1, 10) - 1) * skillLevelRate(sk); }/*SKILL_LV_CAP_V1*/
 (() => {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const TIER_BASE=[4.31,5.84,7.98,11.03] /*SKILL_POWER_V1 총위력 2.1배*/ /*TIER_POWER_V1*/;        // 노비스/1차/2차/3차 총 위력 기본
+    const TIER_BASE=[2.69,3.65,4.99,6.89] /*SKILL_POWER_V1 총위력 2.1배*/ /*TIER_POWER_V1*/;        // 노비스/1차/2차/3차 총 위력 기본
     const TIER_CD = [130, 190, 240, 300] /*SKILL_POWER_V1 쿨타임 약 0.55배*//*CD_LONG_V1 쿨타임 약 1.6배*/; // BALANCE_CD 차수별 쿨타임 기준(틱)          // 차수별 쿨타임 기준(틱)
     const TIER_MP = [13, 19, 27, 37];              // 차수별 마나 기준
-    const TIER_CLAMP=[[3.89,4.83],[5.04,6.62],[6.83,9.14],[9.35,13.02]] /*SKILL_POWER_V1 차수 구간 겹침 없음 유지*/ /*TIER_POWER_V1 구간 겹침 없음*/;
+    const TIER_CLAMP=[[2.43,3.02],[3.15,4.14],[4.27,5.71],[5.84,8.14]] /*SKILL_POWER_V1 차수 구간 겹침 없음 유지*/ /*TIER_POWER_V1 구간 겹침 없음*/;
     const FAM_DMG = { warrior: 1.06, mage: 1.08, rogue: 0.97, archer: 0.99, priest: 0.94, novice: 0.95 };
     const FAM_HEAL = { warrior: 1.0, mage: 0.92, rogue: 0.90, archer: 0.95, priest:1.3, novice: 0.95 };
     const HEAL_BASE=[170,300,440,610] /*TIER_POWER_V1*/;        // 순수 회복/버프 기본 회복량
@@ -15755,7 +15751,7 @@ function skillLevelTotal(sk) { return skillDamageTotal(sk) + (Math.min(sk.level 
         sk._dmgTotal = Math.round(total * 100) / 100;
         sk._dmgSplit = Math.round(split * 1000) / 1000;
         sk.mult = Math.round((total / split) * 100) / 100;
-        if (sk.id === 'skill300_032') { sk.cdMax = 660; sk._dmgTotal = 9.45; /*SKILL_POWER_V1 은빛 매*/ sk._dmgSplit = 10; sk.mult = 0.45; }
+        if (sk.id === 'skill300_032') { sk.cdMax = 660; sk._dmgTotal = 5.91; /*SKILL_POWER_V1 은빛 매*/ sk._dmgSplit = 10; sk.mult = 0.28; }
         /*TIER_POWER_V1 처형 보너스는 위에서 차수별로 확정*/
     });
 })();
@@ -18345,7 +18341,7 @@ if (location.protocol.startsWith('http')) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     id: MULTI_ID, name: p.name || '플레이어', job: p.job,
-                    level: p.level, stage: game.stage, area: game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world',
+                    level: p.level, stage: game.stage, maxStage: Math.max(game.stage, ...(game.unlockedStages || [1])), area: game.dungeon ? 'dungeon' : game.farmMap ? 'farm' : 'world',
                     x: Math.round(p.x), y: Math.round(p.y),
                     dir: p.facingDir || 'down', dir8: p.facingDir8 || p.facingDir || 'down', dir16: p.facingDir16 || p.facingDir || 'down',
                     moving: !!p.moving, running: !!p.running, attacking: p.attackTimer > 0,
@@ -19682,13 +19678,13 @@ function update() {
         if (b.skillCd === undefined) b.skillCd = 200;
         if (b.skillCd > 0) b.skillCd--;
         if (game._worldSynced && !multiIsHost() && b._syncX != null) { b.x += (b._syncX - b.x) * 0.22; b.y += (b._syncY - b.y) * 0.22; } // MULTI_MERGE_V1
-        if (multiIsHost() && !_bFrozen && !(b.freezeTimer > 0) && b.skillCd <= 0 && ((inBossRoom(p.x, p.y) && distBoss < 460) || (game.remotePlayers||[]).some(rp=>rp.hp>0&&inBossRoom(rp.x,rp.y)&&Math.hypot(rp.x-b.x,rp.y-b.y)<460)) /*BOSS_SKILL_FIX_V1 방 가장자리·호스트 방 밖이어도 방 안 플레이어 기준 발동*/ && !(b.casting > 0) && !(b.stunTimer > 0) && true && !(b.casting > 0) && !(b.stunTimer > 0) && true && b.skillCd <= 0 && !(b.casting > 0) && !(b.stunTimer > 0)) {
+        if (multiIsHost() && !_bFrozen && !(b.freezeTimer > 0) && b.skillCd <= 0 && ((inBossRoom(p.x, p.y) && distBoss < 540) || (game.remotePlayers||[]).some(rp=>rp.hp>0&&inBossRoom(rp.x,rp.y)&&Math.hypot(rp.x-b.x,rp.y-b.y)<460)) /*BOSS_SKILL_FIX_V1 방 가장자리·호스트 방 밖이어도 방 안 플레이어 기준 발동*/ && !(b.casting > 0) && !(b.stunTimer > 0) && true && !(b.casting > 0) && !(b.stunTimer > 0) && true && b.skillCd <= 0 && !(b.casting > 0) && !(b.stunTimer > 0)) {
             if (!b.skillSet || b.skillStage !== game.stage) { b.skillSet = STAGE_BOSS_SKILLS[Math.min(29, game.stage - 1)] || STAGE_BOSS_SKILLS[10]; b.skillStage = game.stage; b.skillIdx = 0; }
             b.skillIdx = ((b.skillIdx || 0) + 1) % b.skillSet.length;
             startTelegraph(b, b.skillSet[b.skillIdx]);
             b.skillCd = b._phase2 ? 155 : 210;
         }
-        if (!_bFrozen && !(b.freezeTimer > 0) && !playerInTown && inBossRoom(p.x, p.y) && distBoss < 280 && !(b.casting > 0) && !(b.stunTimer > 0)) {
+        if (!_bFrozen && !(b.freezeTimer > 0) && !playerInTown && inBossRoom(p.x, p.y) && distBoss < 340 && !(b.casting > 0) && !(b.stunTimer > 0)) {
             b.moving = distBoss > 76 && multiIsHost(); if (distBoss > 76 && multiIsHost()) { // MULTI_MERGE_V1
                 b.x += ((p.x - b.x) / (distBoss || 1)) * 0.95;
                 b.y += ((p.y - b.y) / (distBoss || 1)) * 0.95;
@@ -20119,60 +20115,7 @@ function drawTownGround(v) {
         ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(fx, fy, 3.2, 0, Math.PI * 2); ctx.fill();
     }
 }
-function drawTownHouse(x, y, w, roof, label, wall) {
-    const h = 66, top = y - h;
-    ctx.fillStyle = 'rgba(60,40,20,0.22)'; townEll(x, y + 7, w * 0.56, 13); ctx.fill();
-    ctx.fillStyle = wall; townRR(x - w / 2, top, w, h, 7); ctx.fill();
-    ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 3; townRR(x - w / 2, top, w, h, 7); ctx.stroke();
-    // 목재 골조 + 돌 기초
-    ctx.strokeStyle = 'rgba(110,69,37,0.75)'; ctx.lineWidth = 4;
-    [-w / 2 + 8, -w / 6, w / 6, w / 2 - 8].forEach(off => { ctx.beginPath(); ctx.moveTo(x + off, top + 4); ctx.lineTo(x + off, y - 12); ctx.stroke(); });
-    ctx.beginPath(); ctx.moveTo(x - w / 2 + 3, top + 26); ctx.lineTo(x + w / 2 - 3, top + 26); ctx.stroke();
-    ctx.fillStyle = '#9a8f7d'; townRR(x - w / 2, y - 13, w, 13, 5); ctx.fill();
-    ctx.strokeStyle = 'rgba(90,78,60,0.6)'; ctx.lineWidth = 1.6;
-    for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(x - w / 2 + i * w / 5, y - 13); ctx.lineTo(x - w / 2 + i * w / 5, y); ctx.stroke(); }
-    // 굴뚝 + 연기
-    ctx.fillStyle = '#8a7a68'; ctx.fillRect(x + w * 0.27, top - 46, 17, 34);
-    ctx.strokeStyle = '#6e5b47'; ctx.lineWidth = 2; ctx.strokeRect(x + w * 0.27, top - 46, 17, 34);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    [[0, -56, 7], [7, -68, 9], [16, -82, 11]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + w * 0.27 + 8 + dx, top + dy, r, 0, Math.PI * 2); ctx.fill(); });
-    // 뾰족 지붕
-    const rh = 52;
-    ctx.fillStyle = roof;
-    ctx.beginPath(); ctx.moveTo(x - w / 2 - 13, top + 3); ctx.lineTo(x, top - rh); ctx.lineTo(x + w / 2 + 13, top + 3); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = shadeColor(roof, -38); // 오른쪽 그늘면 (참고 이미지 명암)
-    ctx.beginPath(); ctx.moveTo(x, top - rh); ctx.lineTo(x + w / 2 + 13, top + 3); ctx.lineTo(x, top + 3); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shadeColor(roof, -42); ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2.4;
-    [0.32, 0.58, 0.82].forEach(t => {
-        ctx.beginPath(); ctx.moveTo(x - (w / 2 + 13) * (1 - t) - 2, top + 3 - rh * t + 4);
-        ctx.quadraticCurveTo(x, top + 3 - rh * t + 11, x + (w / 2 + 13) * (1 - t) + 2, top + 3 - rh * t + 4); ctx.stroke();
-    });
-    ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x, top - rh - 2, 5, 0, Math.PI * 2); ctx.fill();
-    // 다락 창
-    ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(x, top - 17, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 2.6; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - 10, top - 17); ctx.lineTo(x + 10, top - 17); ctx.moveTo(x, top - 27); ctx.lineTo(x, top - 7); ctx.stroke();
-    // 문 + 창문 + 꽃상자
-    ctx.fillStyle = '#7c4a24'; townRR(x - 15, y - 44, 30, 44, 13); ctx.fill();
-    ctx.strokeStyle = '#54320f'; ctx.lineWidth = 2.6; townRR(x - 15, y - 44, 30, 44, 13); ctx.stroke();
-    ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(x + 8, y - 22, 3, 0, Math.PI * 2); ctx.fill();
-    [-w * 0.32, w * 0.32].forEach(off => {
-        ctx.fillStyle = '#ffe9a8'; townRR(x + off - 13, y - 48, 26, 28, 6); ctx.fill();
-        ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 2.6; townRR(x + off - 13, y - 48, 26, 28, 6); ctx.stroke();
-        ctx.lineWidth = 1.8; ctx.beginPath();
-        ctx.moveTo(x + off, y - 48); ctx.lineTo(x + off, y - 20); ctx.moveTo(x + off - 13, y - 34); ctx.lineTo(x + off + 13, y - 34); ctx.stroke();
-        ctx.fillStyle = '#8a5a33'; townRR(x + off - 15, y - 19, 30, 8, 3); ctx.fill();
-        ctx.fillStyle = '#f472b6';
-        [-9, 0, 9].forEach(d => { ctx.beginPath(); ctx.arc(x + off + d, y - 20, 3.6, 0, Math.PI * 2); ctx.fill(); });
-    });
-    // 간판
-    ctx.font = 'bold 13px sans-serif';
-    const sw = ctx.measureText(label).width + 20;
-    ctx.fillStyle = '#5b3a1e'; townRR(x - sw / 2, top + 8, sw, 21, 6); ctx.fill();
-    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2; townRR(x - sw / 2, top + 8, sw, 21, 6); ctx.stroke();
-    ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.fillText(label, x, top + 23);
-}
+function drawTownHouse(x, y, w, roof, label, wall) {}
 function drawTownTower(x, y, flip) {
     ctx.save(); ctx.translate(x, y); ctx.scale(0.86, 0.86); ctx.translate(-x, -y);
     ctx.fillStyle = 'rgba(60,40,20,0.25)'; townEll(x, y + 8, 52, 14); ctx.fill();
@@ -21822,8 +21765,8 @@ function drawIllustratedGround() {
 function drawIllustratedGroundRaw() {
     const v = getStageVisual();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (game.dungeon) { ctx.fillStyle = '#100b16'; ctx.fillRect(game.camX - 60, game.camY - 60, VIEW_W + 120, VIEW_H + 120); return; }
-    if (game.farmMap) { ctx.fillStyle = '#a8cf8e'; ctx.fillRect(game.camX - 60, game.camY - 60, VIEW_W + 120, VIEW_H + 120); return; }
+    if (game.dungeon) { ctx.fillStyle = '#100b16'; ctx.fillRect(game.camX - 80, game.camY - 60, VIEW_W/(game.zoom||1) + 160, VIEW_H + 120); return; }
+    if (game.farmMap) { ctx.fillStyle = '#a8cf8e'; ctx.fillRect(game.camX - 80, game.camY - 60, VIEW_W/(game.zoom||1) + 160, VIEW_H + 120); return; }
     const seed = (Number(game.stage) || 1) * 131;
     const vw = game._bakeRect ? game._bakeRect.w : VIEW_W / (game.zoom || 1), vh = game._bakeRect ? game._bakeRect.h : VIEW_H / (game.zoom || 1); // OPTIMIZE_V2
     // 1) 바닥: 64x32 마름모 아이소메트릭 타일 (행 간격 16, 홀수 행 32 어긋남)
@@ -22158,99 +22101,7 @@ function drawGroundDeco(v){drawMapSceneScenes(v);
 }
 function drawStageFeatures() { /* 새 맵: 지형 특징은 장식 군집으로 통합 */ }
 
-function nmHouse(v, x, y, w, roof, label) {
-    if (!nmVisible(x, y, 260)) return;
-    const h = 74, top = y - h;
-    drawContactShadow(x, y + 8, w * 0.58, 13, 0.22);
-    ctx.fillStyle = '#fff6e0'; nmRR(x - w / 2, top, w, h, 10); ctx.fill();
-    ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 3.4; nmRR(x - w / 2, top, w, h, 10); ctx.stroke();
-    ctx.fillStyle = '#cbb99a'; nmRR(x - w / 2, y - 14, w, 14, 6); ctx.fill();
-    // 목재 골조 + 벽 질감 점
-    ctx.strokeStyle = 'rgba(142,94,52,0.55)'; ctx.lineWidth = 4;
-    [-0.38, -0.19, 0.19, 0.38].forEach(f => {
-        ctx.beginPath(); ctx.moveTo(x + w * f, top + 34); ctx.lineTo(x + w * f, y - 14); ctx.stroke();
-    });
-    ctx.strokeStyle = 'rgba(142,94,52,0.4)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(x - w / 2 + 4, top + 36); ctx.lineTo(x + w / 2 - 4, top + 36); ctx.stroke();
-    ctx.fillStyle = 'rgba(180,150,105,0.5)';
-    for (let i = 0; i < 6; i++) {
-        nmEll(x - w * 0.4 + hash2(i * 7, w) * w * 0.8, top + 42 + hash2(i * 11, w + 3) * 22, 4, 2.4); ctx.fill();
-    }
-    // 굴뚝
-    ctx.fillStyle = '#9a8f7d'; ctx.fillRect(x + w * 0.26, top - 52, 18, 34);
-    ctx.strokeStyle = '#6e5b47'; ctx.lineWidth = 2.4; ctx.strokeRect(x + w * 0.26, top - 52, 18, 34);
-    ctx.strokeStyle = 'rgba(110,91,71,0.6)'; ctx.lineWidth = 1.8;
-    [-42, -32].forEach(dy => { ctx.beginPath(); ctx.moveTo(x + w * 0.26, top + dy); ctx.lineTo(x + w * 0.26 + 18, top + dy); ctx.stroke(); });
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    nmCirc(x + w * 0.26 + 12, top - 62, 8); ctx.fill();
-    nmCirc(x + w * 0.26 + 22, top - 76, 11); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    nmCirc(x + w * 0.26 + 36, top - 92, 14); ctx.fill();
-    // 둥근 사다리꼴 지붕 (치비)
-    ctx.fillStyle = roof;
-    ctx.beginPath();
-    ctx.moveTo(x - w / 2 - 16, top + 6); ctx.lineTo(x - w * 0.30, top - 54);
-    ctx.quadraticCurveTo(x, top - 66, x + w * 0.30, top - 54);
-    ctx.lineTo(x + w / 2 + 16, top + 6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = shadeColor(roof, -36);
-    ctx.beginPath();
-    ctx.moveTo(x, top - 62); ctx.quadraticCurveTo(x + w * 0.16, top - 60, x + w * 0.30, top - 54);
-    ctx.lineTo(x + w / 2 + 16, top + 6); ctx.lineTo(x, top + 6); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shadeColor(roof, -44); ctx.lineWidth = 3.6; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - w / 2 - 16, top + 6); ctx.lineTo(x - w * 0.30, top - 54);
-    ctx.quadraticCurveTo(x, top - 66, x + w * 0.30, top - 54);
-    ctx.lineTo(x + w / 2 + 16, top + 6); ctx.stroke();
-    ctx.fillStyle = '#f2c14e'; nmCirc(x, top - 64, 6); ctx.fill();
-    // 지붕 기와 스캘럽 3줄 (아래로 갈수록 넓게)
-    ctx.strokeStyle = shadeColor(roof, -30); ctx.lineWidth = 2.2; ctx.globalAlpha = 0.55;
-    [[-44, 0.40], [-28, 0.47], [-12, 0.54]].forEach(([dy, f]) => {
-        const rw = w * f;
-        for (let tx = -rw; tx < rw - 8; tx += 17) {
-            ctx.beginPath(); ctx.arc(x + tx + 8.5, top + dy, 8.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-        }
-    });
-    ctx.globalAlpha = 1;
-    // 처마 그림자
-    ctx.fillStyle = 'rgba(90,55,25,0.28)';
-    ctx.fillRect(x - w / 2 - 8, top + 4, w + 16, 7);
-    // 둥근 다락 창
-    ctx.fillStyle = '#ffe9a8'; nmCirc(x, top - 24, 12); ctx.fill();
-    ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 3; nmCirc(x, top - 24, 12); ctx.stroke();
-    // 문 + 창
-    ctx.fillStyle = '#7c4a24'; nmRR(x - 16, y - 48, 32, 48, 15); ctx.fill();
-    ctx.strokeStyle = '#54320f'; ctx.lineWidth = 3; nmRR(x - 16, y - 48, 32, 48, 15); ctx.stroke();
-    ctx.fillStyle = '#f2c14e'; nmCirc(x + 9, y - 24, 3.4); ctx.fill();
-    // 문 판자결 + 발판 돌
-    ctx.strokeStyle = 'rgba(84,50,15,0.65)'; ctx.lineWidth = 2;
-    [-8, 0, 8].forEach(dx => { ctx.beginPath(); ctx.moveTo(x + dx, y - 44); ctx.lineTo(x + dx, y - 3); ctx.stroke(); });
-    ctx.fillStyle = '#c9cfda';
-    nmEll(x - 14, y + 5, 13, 5); ctx.fill();
-    nmEll(x + 14, y + 5, 13, 5); ctx.fill();
-    ctx.fillStyle = '#e3e8f0'; nmEll(x, y + 12, 16, 5.5); ctx.fill();
-    [-w * 0.32, w * 0.32].forEach(off => {
-        ctx.fillStyle = '#ffe9a8'; nmRR(x + off - 14, y - 52, 28, 30, 8); ctx.fill();
-        ctx.strokeStyle = '#6e4525'; ctx.lineWidth = 3; nmRR(x + off - 14, y - 52, 28, 30, 8); ctx.stroke();
-        // 창살 십자 + 꽃상자
-        ctx.strokeStyle = 'rgba(110,69,37,0.8)'; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(x + off, y - 52); ctx.lineTo(x + off, y - 22); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x + off - 14, y - 37); ctx.lineTo(x + off + 14, y - 37); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.beginPath(); ctx.moveTo(x + off - 10, y - 48); ctx.lineTo(x + off - 3, y - 48); ctx.lineTo(x + off - 9, y - 30); ctx.lineTo(x + off - 13, y - 30); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#8a5a33'; nmRR(x + off - 17, y - 23, 34, 9, 4); ctx.fill();
-        ctx.fillStyle = v.accent;
-        [-9, 0, 9].forEach(d => { nmCirc(x + off + d, y - 18, 4); ctx.fill(); });
-    });
-    // 간판
-    ctx.font = 'bold 14px sans-serif';
-    const sw = ctx.measureText(label).width + 22;
-    ctx.fillStyle = '#5b3a1e'; nmRR(x - sw / 2, top + 10, sw, 23, 8); ctx.fill();
-    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.2; nmRR(x - sw / 2, top + 10, sw, 23, 8); ctx.stroke();
-    ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.fillText(label, x, top + 26);
-    ctx.fillStyle = '#f2c14e';
-    nmCirc(x - sw / 2 + 7, top + 21.5, 2.2); ctx.fill();
-    nmCirc(x + sw / 2 - 7, top + 21.5, 2.2); ctx.fill();
-}
+function nmHouse(v, x, y, w, roof, label) {}
 function nmTower(v, x, y, flip) {
     if (!nmVisible(x, y, 280)) return;
     drawContactShadow(x, y + 8, 52, 13, 0.24);
@@ -23400,7 +23251,7 @@ function draw() {
     // [Entities] spawn·portal·npc·mob_zone 좌표 / [Collision] 서버 검증용 그리드
     if (!game._mapEntities || game.frame % 30 === 0) { game._mapEntities = mapLayerEntities(); buildMapCollisionGrid(); } // OPTIMIZE_V1
     // [Decal] 발자국·포탈 마커
-    drawMapLayerDecal(); drawMapDecorationLayer(); drawApplyV2World(); /*SKILL_APPLY_V2_V1*/if (!game.dungeon) {
+    drawMapLayerDecal(); drawMapDecorationLayer(); drawApplyV2World(); /*SKILL_APPLY_V2_V1*/if (!game.dungeon && !game.farmMap) {
         const now = Date.now();
         if (game.dungeonNextAt === undefined) game.dungeonNextAt = Number(localStorage.getItem('the_world_dungeon_next') || 0);
         if ((game.dungeonPortal && game.dungeonPortal.stage !== game.stage && (game.dungeonPortal = null), !game.dungeonPortal && now >= game.dungeonNextAt)) {
@@ -23413,7 +23264,7 @@ function draw() {
                 const _clear = !isTownPoint(_px, _py, 90)
                     && (game.trees || []).every(t => _far(t, 190))
                     && (game.lamps || []).every(t => _far(t, 170))
-                    && _far(game.fountain, 300) && _far(game.goddess, 300) && _far(game.jobSanctuary, 300) && _far(game.warpGate, 300)
+                    && _far(game.fountain, 300) && _far(game.goddess, 300) && _far(game.jobSanctuary, 300) && _far(game.warpGate, 300) && _far(game.northBoss, 520)
                     && Math.abs(_px - CENTER_X) > 170 && Math.abs(_py - CENTER_Y) > 170 && !mapOnTrail(_px,_py,125) && !mapInClearing(_px,_py,190);
                 if (_clear) break;
             }
@@ -24707,148 +24558,7 @@ function affRefreshDialog(idx,msg){
   };
 })();
 /*DUNGEON_MAP_V2 어두운 동굴·벽·횃불·보물·함정 느낌, 스프라이트 배경물 + 접지 그림자*/
-function drawDungeonMapV2(DMAP,DT,DX,DY){
-  const W=DMAP[0].length,H=DMAP.length;
-  const at=(tx,ty)=>(ty>=0&&ty<H&&tx>=0&&tx<W)?DMAP[ty][tx]:'.';
-  const walk=(tx,ty)=>at(tx,ty)!=='.';
-  const cxOf=tx=>DX+tx*DT+DT/2, cyOf=ty=>DY+ty*DT+DT/2;
-  const vis=(tx,ty,m)=>nmVisible(cxOf(tx),cyOf(ty),m||170);
-  const glow=(x,y,r,color,a)=>{
-    const g=ctx.createRadialGradient(x,y,4,x,y,r);
-    g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.save();ctx.globalAlpha=a;ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.restore();
-  };
-  ctx.save();
-  // 동굴 어둠 (길 밖은 깊고 어둡게)
-  ctx.fillStyle='#0d0a14';ctx.fillRect(DX-900,DY-900,W*DT+1800,H*DT+1800);
-  // 어둠 속 수정·버섯 실루엣 (벽 너머 동굴 느낌, 길은 안 가림)
-  for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){
-    if(walk(tx,ty)||!vis(tx,ty,220))continue;
-    const near=walk(tx+1,ty)||walk(tx-1,ty)||walk(tx,ty+1)||walk(tx,ty-1);
-    if(near)continue;
-    const h=hash2(tx*13+7,ty*17+3);
-    if(h>0.10)continue;
-    ctx.save();ctx.globalAlpha=0.5;
-    drawMapObj('dungeon',h>0.05?2:3,1,cxOf(tx),DY+ty*DT+DT-8,72,72,tx%2===0);
-    ctx.restore();
-  }
-  // 바닥: 돌바닥 스프라이트 패턴, 보스방은 보라 기운, 입구는 따뜻한 빛
-  for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){
-    const c=at(tx,ty);if(c==='.'||!vis(tx,ty,120))continue;
-    if(!drawDungeonIsoCell(false,DX+tx*DT,DY+ty*DT,DT)){
-      ctx.fillStyle='#4a4458';ctx.fillRect(DX+tx*DT,DY+ty*DT,DT,DT);
-    }
-    const h=hash2(tx*7+3,ty*11+5);
-    ctx.fillStyle=c==='B'?'rgba(88,28,135,0.30)':c==='S'?'rgba(245,158,11,0.10)':(h>0.5?'rgba(13,10,24,0.16)':'rgba(13,10,24,0.26)');
-    ctx.fillRect(DX+tx*DT,DY+ty*DT,DT,DT);
-    // 벽 쪽 그림자 번짐 (길 경계가 또렷하게 읽히게)
-    [[0,-1,0,1],[0,1,0,-1],[-1,0,1,0],[1,0,-1,0]].forEach(([nx,ny,dx,dy])=>{
-      if(walk(tx+nx,ty+ny))return;
-      const ex=DX+tx*DT+(nx>0?DT:nx<0?0:DT/2),ey=DY+ty*DT+(ny>0?DT:ny<0?0:DT/2);
-      const gr=ctx.createLinearGradient(ex,ey,ex+dx*40,ey+dy*40);
-      gr.addColorStop(0,'rgba(5,3,10,0.62)');gr.addColorStop(1,'rgba(5,3,10,0)');
-      ctx.fillStyle=gr;
-      ctx.fillRect(DX+tx*DT+(nx>0?DT-40:0),DY+ty*DT+(ny>0?DT-40:0),nx!==0?40:DT,ny!==0?40:DT);
-    });
-  }
-  // 함정 느낌 바닥: 용암·얼음 웅덩이 (스프라이트 질감, 길 가운데를 막지 않게 옅게)
-  [[9,15,0],[18,10,1],[22,18,0],[14,6,1],[7,17,0]].forEach(([tx,ty,col])=>{
-    if(!walk(tx,ty)||!vis(tx,ty,200))return;
-    // DUAL_GRID_ALL_V1 함정 웅덩이 경계도 듀얼 그리드로 울퉁불퉁하게
-    dualGridFill((x, y) => Math.hypot((x - cxOf(tx)) / 76, (y - cyOf(ty) - 8) / 40) <=
-        1 + (tileNoise(x / 44, y / 44, 3.1, 331 + tx * 7 + ty) - .5) * .30,
-      [cxOf(tx) - 110, cyOf(ty) - 70, cxOf(tx) + 110, cyOf(ty) + 80], 16, 331 + tx * 7 + ty,
-      p => { fillSoftMapPattern('dungeon', col, 3, p.x0 - 20, p.y0 - 20, (p.x1 - p.x0) + 40, (p.y1 - p.y0) + 40, 0.55); },
-      col === 0 ? 'rgba(249,115,22,0.7)' : dungeonHexA(theme.accent, 0.7),.3,'trap'+(Number(game.stage)||1)+'_'+tx+'_'+ty);
-    glow(cxOf(tx),cyOf(ty),86,col===0?'rgba(249,115,22,0.55)':'rgba(56,189,248,0.45)',0.35);
-  });
-  // 벽: 길에 닿은 벽돌 벽 스프라이트. 남쪽이 길이면 벽면이 솟아 미로처럼 보인다
-  for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){
-    if(walk(tx,ty)||!vis(tx,ty,190))continue;
-    const sWalk=walk(tx,ty+1),nWalk=walk(tx,ty-1),eWalk=walk(tx+1,ty),wWalk=walk(tx-1,ty);
-    if(!sWalk&&!nWalk&&!eWalk&&!wWalk)continue;
-    const x=DX+tx*DT,y=DY+ty*DT;
-    if(sWalk){
-      drawContactShadow(cxOf(tx),y+DT-2,DT*0.46,10,0.35);
-      drawMapCell('dungeon',1,0,x-2,y-46,DT+4,DT+46,false);
-      ctx.fillStyle='rgba(10,6,18,0.18)';ctx.fillRect(x-2,y-46,DT+4,16);
-      // 벽 횃불: 일정 간격으로, 빛 웅덩이와 함께
-      if((tx*3+ty*7)%9===0){
-        glow(cxOf(tx),y+DT-58,150,'rgba(251,146,60,0.65)',0.5);
-        drawMapObj('dungeon',3,0,cxOf(tx),y+DT-14,56,56,false);
-      }else if(hash2(tx*19,ty*23)>0.90){
-        ctx.save();ctx.globalAlpha=0.55;
-        drawMapCell('dungeon',0,2,x+4,y-40,DT-8,DT-8,tx%2===0);
-        ctx.restore();
-      }
-    }else{
-      ctx.save();ctx.globalAlpha=0.62;
-      drawMapCell('dungeon',1,0,x,y,DT,DT,false);
-      ctx.restore();
-      ctx.fillStyle='rgba(5,3,10,0.45)';ctx.fillRect(x,y,DT,DT);
-    }
-  }
-  // 배경물: 벽에 붙은 자리만, 길 가운데와 몬스터를 가리지 않게
-  const props=[[3,1,70],[1,1,68],[2,1,70],[3,1,66],[2,2,84],[3,2,82],[2,3,72],[1,1,62]];
-  for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){
-    const c=at(tx,ty);
-    if(c==='.'||c==='S'||c==='B'||!vis(tx,ty,190))continue;
-    const dirs=[[0,-1],[0,1],[-1,0],[1,0]].filter(([dx,dy])=>!walk(tx+dx,ty+dy));
-    if(!dirs.length)continue;
-    const h=hash2(tx*29+11,ty*31+7);
-    if(h>0.17)continue;
-    const d=dirs[Math.floor(h*997)%dirs.length];
-    const p=props[Math.floor(h*389)%props.length];
-    const px=cxOf(tx)+d[0]*26,py=DY+ty*DT+DT-6+(d[1]<0?-34:d[1]>0?2:-14);
-    if(p[0]===2&&p[1]===1)glow(px,py-30,92,'rgba(168,85,247,0.55)',0.4);
-    if(p[0]===3&&p[1]===1)glow(px,py-30,92,'rgba(56,189,248,0.5)',0.4);
-    drawMapObj('dungeon',p[0],p[1],px,py,p[2],p[2],tx%2===0);
-  }
-  // 입구: 포탈·룬석·횃불
-  glow(cxOf(3),cyOf(20),210,'rgba(168,85,247,0.6)',0.5);
-  drawMapObj('dungeon',2,0,cxOf(3),DY+20*DT+DT,168,168,false);
-  drawMapObj('dungeon',2,3,cxOf(2)-18,DY+21*DT+DT,74,74,false);
-  drawMapObj('dungeon',2,3,cxOf(4)+18,DY+21*DT+DT,74,74,true);
-  glow(cxOf(2),cyOf(22),130,'rgba(251,146,60,0.6)',0.45);
-  glow(cxOf(4),cyOf(22),130,'rgba(251,146,60,0.6)',0.45);
-  drawMapObj('dungeon',3,0,cxOf(2)-24,DY+22*DT+DT-8,58,58,false);
-  drawMapObj('dungeon',3,0,cxOf(4)+24,DY+22*DT+DT-8,58,58,true);
-  // 보스방: 왕좌·제단·보물·수정·해골·횃불
-  glow(cxOf(30),cyOf(5),440,'rgba(168,85,247,0.55)',0.45);
-  drawMapObj('dungeon',3,3,cxOf(30),DY+5*DT+DT+16,176,176,false);
-  drawMapObj('dungeon',3,2,cxOf(26),DY+7*DT+DT,96,96,false);
-  drawMapObj('dungeon',3,2,cxOf(33),DY+7*DT+DT,96,96,true);
-  drawMapObj('dungeon',3,1,cxOf(26),DY+4*DT+DT,84,84,false);
-  drawMapObj('dungeon',3,1,cxOf(33),DY+4*DT+DT,84,84,true);
-  drawMapObj('dungeon',2,1,cxOf(26),DY+2*DT+DT,80,80,false);
-  drawMapObj('dungeon',2,1,cxOf(33),DY+2*DT+DT,80,80,true);
-  drawMapObj('dungeon',1,1,cxOf(29),DY+9*DT+DT-4,70,70,false);
-  drawMapObj('dungeon',1,1,cxOf(31),DY+9*DT+DT-4,70,70,true);
-  glow(cxOf(26),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
-  glow(cxOf(33),cyOf(7),140,'rgba(251,146,60,0.6)',0.45);
-  drawMapObj('dungeon',3,0,cxOf(26)-20,DY+7*DT+DT-6,60,60,false);
-  drawMapObj('dungeon',3,0,cxOf(33)+20,DY+7*DT+DT-6,60,60,true);
-  // 보스방 입구 철문 느낌 (통로 위쪽 벽에 붙여 길을 막아 보이지 않게)
-  ctx.save();ctx.globalAlpha=0.92;
-  drawMapCell('dungeon',1,2,cxOf(30)-62,DY+10*DT-104,124,124,false);
-  ctx.restore();
-  // 이름표
-  ctx.textAlign='center';
-  ctx.font='bold 32px sans-serif';
-  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('☠ 던전 보스방',cxOf(30)+2,DY+2.55*DT+2);
-  ctx.fillStyle='#fda4af';ctx.fillText('☠ 던전 보스방',cxOf(30),DY+2.55*DT);
-  ctx.font='bold 28px sans-serif';
-  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillText('🏰 던전 '+(game.dungeon.floor||1)+'층 · 처치 '+game.dungeon.kills+'/20',cxOf(3)+2,DY+19.4*DT+2);
-  ctx.fillStyle='#e9d5ff';ctx.fillText('🏰 던전 '+(game.dungeon.floor||1)+'층 · 처치 '+game.dungeon.kills+'/20',cxOf(3),DY+19.4*DT);
-  // 어둠 비네트 (바닥만 어둡게, 몬스터·캐릭터는 이 뒤에 그려져 잘 보인다)
-  const vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
-  const _torch=(typeof dungeonSpecialTotal==='function')?dungeonSpecialTotal('torchLight'):0;const vg=ctx.createRadialGradient(game.player.x,game.player.y,120+_torch*0.6,game.player.x,game.player.y,Math.max(vw,vh)*0.72+_torch);
-  vg.addColorStop(0,'rgba(5,3,10,0)');vg.addColorStop(1,'rgba(5,3,10,0.52)');
-  ctx.fillStyle=vg;ctx.fillRect(game.camX-80,game.camY-80,vw+160,vh+160);
-  glow(game.player.x,game.player.y-30,190,'rgba(251,191,36,0.35)',0.32);
-  ctx.restore();
-}
+function drawDungeonMapV2(DMAP,DT,DX,DY){}
 
 /*TUTORIAL_QUEST_STYLE_V2 행동 감지 래퍼*/
 (function(){const F=()=>tutorialFlags();
@@ -25509,7 +25219,7 @@ function drawDungeonMapV3(DMAP,DT,DX,DY){
       return !walk(tx, ty) && (walk(tx, ty + 1) || walk(tx, ty - 1) || walk(tx + 1, ty) || walk(tx - 1, ty)); },
     _dgBounds, 26, 317 + st, p => {
       fillDungeonThemeFloor(st, DX, DY, W * DT, H * DT);
-      ctx.fillStyle = 'rgba(5,3,10,0.52)'; ctx.fillRect(..._dgFillRect(p));
+      ctx.fillStyle = 'rgba(5,3,10,0.38)'; ctx.fillRect(..._dgFillRect(p));
     }, 'rgba(5,3,10,0.85)', 0.40, 'dungeonWall' + st);
   // 바닥 돌 + 스테이지 바닥 질감: 길 모양 듀얼 그리드로만 잘라 얹어 경계선 없음
   const walkCells = [];
@@ -25518,10 +25228,10 @@ function drawDungeonMapV3(DMAP,DT,DX,DY){
     walkCells.push([tx, ty, c]);
   }
   dualGridFill(_dgWalk, _dgBounds, 22, 301 + st, p => {
-    ctx.fillStyle='#37334a';ctx.fillRect(..._dgFillRect(p));fillSoftMapPattern('dungeon', 0, 0, ..._dgFillRect(p), 0.35);
+    ctx.fillStyle='#4a4464';ctx.fillRect(..._dgFillRect(p));fillSoftMapPattern('dungeon', 0, 0, ..._dgFillRect(p), 0.35);
     fillDungeonThemeFloor(st, DX, DY, W * DT, H * DT);
     ctx.fillStyle = dungeonHexA(vis2.deep, 0.10); ctx.fillRect(..._dgFillRect(p));
-    ctx.fillStyle = 'rgba(8,6,16,0.20)'; ctx.fillRect(..._dgFillRect(p));
+    ctx.fillStyle = 'rgba(8,6,16,0.10)'; ctx.fillRect(..._dgFillRect(p));
   }, 'rgba(5,3,10,0.8)', 0.35, 'dungeonFloor' + st);
   // 보스방·입구 기운: 칸 사각형이 아니라 듀얼 그리드로 번진다
   dualGridFill((x, y) => { const [tx, ty] = _dgCellOf(x, y); return at(tx, ty) === 'B'; },
@@ -27650,7 +27360,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-02-19",date:"2027년 1월 2일",items:[["👑 보스·네임드 체력 3.5배","스킬 피해 상한을 없앴어요. 대신 보스와 네임드 체력을 3.5배로 늘려 스킬 데미지가 제대로 나오면서도 너무 빨리 죽지 않아요."],["✨ 스킬 이펙트·AI·보스 고침","안 나가던 스킬 이펙트가 다시 나가요. AI 플레이어가 직업에 맞는 실제 스킬을 쓰는 게 보이고, 보스도 방 가장자리에 있어도 스킬을 써요. 스킬 위력을 2.1배로 올리고 쿨타임을 줄여 기본공격보다 확실히 세졌어요. 서버가 살아 있는 동안 AI가 계속 움직이게 보강했어요."],["🏘 마을 그림 복원","마을 테마 그림이 안 불러와져서 큰 보라 수정이 마을에 나오고 시설 그림이 예비 그림으로 나오던 문제를 고쳤어요. 이제 모든 스테이지 마을이 원래 그림으로 나와요. 회복 버튼에도 회복 글자를 붙여 버튼인 걸 알 수 있게 했어요."],["✨ 스킬 이펙트·🤖 AI 성문","스킬 이펙트 그림을 먼저 받고, 받는 중에도 기본 이펙트가 보여요. AI가 성문 앞에서 맴돌던 것을 고쳐 마을 밖 사냥터로 나가요."],["🏛 전직의성소 수정 하나로","성소 그림 뒤에 겹쳐 보이던 수정을 없애고, 앞의 돌아가는 수정도 성소 금장식과 어울리는 맑은 수정으로 바꿨어요. 이제 수정은 하나만 보여요."],["✨ 스킬·화면·던전 고침","스킬 이펙트가 시전 시작부터 보이고, 다단히트 피해가 -1로 뜨지 않아요. 다른 스테이지 아이템이 안 보이고, 화면 뿌연 빛·안개를 줄였어요. 던전 맵을 미리 구워 버벅임을 줄였어요."],["🤖 AI 벽·아이템","AI가 성벽·보스방 벽을 넘어다니지 않고 성문으로 다녀요. 자기 아이템을 직접 줍고, 남의 아이템은 보호 시간 동안 못 먹어요."],["💬 채팅 안내 정리","채팅 입력칸 안내를 짧게 바꿨어요."],["🔍 오류·버벅임 전수 검사","스킬 이펙트 중복 그리기, 메모리 누수, 화면 밖 전투 이벤트, 네임드 무한 쌓임, 파일 압축 전송을 고쳤어요"],["💛 AI 친구가 생겼어요","친밀도가 쌓이고 먼저 인사하고 안부를 묻고, 따라와라고 하면 동행하고 선물도 줘요. AI끼리 수다도 떨어요."],["💬 AI가 진짜 사람처럼 이야기","말투가 AI마다 다르고, 반응하고, 나눠 보내고, 아까 한 말을 기억해요. 경우의 수를 엄청 늘렸어요."],["💬 AI가 어떤 말에도 대답","게임 얘기만이 아니라 일상·감정·질문·농담·계산·시간까지, 어떤 말을 해도 AI 플레이어가 대답해요."],["💬 AI 플레이어와 대화","채팅으로 말을 걸면 AI가 맥락을 기억하고 대답해요. 이름을 불러도 답하고, 파티·보스·거래·사냥 얘기를 이어가요. 파티하자고 하면 실제로 초대하고, 거래하자고 하면 교환 신청을 보내요."],["🤖 AI 노비스부터 성장","AI 전원이 노비스 Lv.1에서 시작해 레벨이 되면 전직하고, 떨어진 아이템을 주워 더 좋은 장비는 갈아입어요. 마을에서 상점·퀘스트·회복도 하고, 파티 아닌 AI는 따라다니지 않아요. 포탈은 버튼을 눌러야 들어가고 AI가 잡은 몬스터도 리젠돼요."],["👥 파티만 따라다녀요","파티원이 아닌 AI는 따라다니지 않고 각자 사냥해요. 포탈은 버튼을 눌러야 들어가고, AI가 잡은 몬스터도 리젠돼요."],["🤖 AI 레벨·죽음","AI는 나보다 레벨이 높을 수 없고, 죽으면 영혼이 돼 마을에서 부활해요."],["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
+    version:"2027-01-02-21",date:"2027년 1월 2일",items:[["🏰 던전 이상현상 수정", "던전 안에 비·눈·밤 어둠이 들어오던 것, 바닥이 밋밋한 회색으로 굳고 어둡던 것을 고쳤어요. 바닥 질감을 전체에 깔고 더 밝게 했어요."], ["🌀 던전 위치·보스방 잠금", "서버가 던전 위치 범위를 실제 맵보다 작게 잡아 입장·보스방에서 캐릭터가 끌려가던 것을 고쳤어요. 보스방 잠금은 먼 벽으로 튕기지 않고 남쪽 입구에서 막아요."], ["🎁 상자·함정·드랍", "상자가 다음 던전에서도 열린 상태로 남던 것, 퇴장 뒤 던전 드랍이 남던 것을 고쳤어요. 숨은 함정은 모든 스테이지 던전에서 작동해요."], ["👥 멀티 간섭 차단", "필드 몬스터 리스폰이 던전 몬스터·보스를 옮기던 것, 던전 포탈이 농장 중·보스방 안에 생기던 것, AI 파티가 던전 좌표를 따라가던 것을 막았어요."], ["🤖 AI 인원 조정", "AI 플레이어는 처음 10명만 있고, 스테이지를 하나 오를 때마다 ST.1에 노비스 Lv.1 새 AI가 1명씩 추가돼요. 기존 AI의 성장·친밀도는 그대로예요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
@@ -27729,14 +27439,14 @@ try{
       try{
         var gold=PET_DEFS.filter(function(d){return d.source==="gold";});
         var sec='<div class="ref-sec">🐾 기본 펫</div>'
-          +'<div class="ref-sub">기본 펫 5마리는 여기서 입양해요. 고급부터 신화까지 25마리는 던전 보스가 떨어뜨리는 펫 알에서만 나와요. 입양한 펫은 가방 🐾 펫 카테고리에서 동행할 수 있어요.</div>';
+          +'<div class="ref-sub">기본 펫 5마리는 여기서 입양해요. 고급부터 신화까지 25마리는 던전 보스가 떨어뜨리는 펫 알에서만 나와요. 입양한 펫은 가방 🐾 펫 카테고리에서 동행할 수 있어요.</div><div class="shop-grid">';
         if(game.pet&&game.pet.id){
           var cur=petDef(game.pet.id);
           if(cur){
-            sec+='<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:#fef3c7">'+petIconHtml(cur,42)+'</div>'
-              +'<div><div class="ref-name"><span style="color:'+cur.gradeColor+'">['+cur.gradeLabel+']</span> '+cur.name+' Lv.'+game.pet.level+' (동행 중)</div>'
-              +'<div class="ref-desc">'+cur.roleLabel+' · 경험치 '+(game.pet.exp||0)+'/100</div></div></div>'
-              +'<div class="ref-btns"><button class="inc-btn" onclick="feedPet()" '+(game.pet.level>=30?'disabled':'')+'>🍖 먹이 주기 ('+formatKoreanNum(petFeedCost(game.pet.level))+'G)</button></div></div>';
+            sec+='<div class="shop-tile"><div class="shop-ico">'+petIconHtml(cur,52)+'</div>'
+              +'<div class="shop-name"><span style="color:'+cur.gradeColor+'">['+cur.gradeLabel+']</span> '+cur.name+' Lv.'+game.pet.level+' (동행 중)</div>'
+              +'<div class="shop-sub">'+cur.roleLabel+' · 경험치 '+(game.pet.exp||0)+'/100</div>'
+              +'<div class="shop-btns"><button class="inc-btn" onclick="feedPet()" '+(game.pet.level>=30?'disabled':'')+'>🍖 먹이 ('+formatKoreanNum(petFeedCost(game.pet.level))+'G)</button></div></div>';
           }
         }
         sec+=gold.map(function(d){
@@ -27745,11 +27455,11 @@ try{
           var btn=active?'<button class="inc-btn" disabled>동행 중</button>'
             :owned?'<button class="inc-btn" onclick="adoptPet(\''+d.id+'\')">동행하기</button>'
             :'<button class="inc-btn" onclick="adoptPet(\''+d.id+'\')">입양 '+formatKoreanNum(petPriceOf(d))+'G</button>';
-          return '<div class="ref-card"><div class="ref-left"><div class="ref-badge" style="background:#fef3c7">'+petIconHtml(d,42)+'</div>'
-            +'<div><div class="ref-name"><span style="color:'+d.gradeColor+'">['+d.gradeLabel+']</span> '+d.name+(owned?' Lv.'+owned.level:'')+'</div>'
-            +'<div class="ref-desc">'+d.roleLabel+' · '+petRoleActionText(d)+' · '+d.buffs.map(function(b){return PET_BUFF_LABEL[b[0]]+' 레벨당 +'+b[1]+'%';}).join(' · ')+'</div></div></div>'
-            +'<div class="ref-btns">'+btn+'</div></div>';
-        }).join("");
+          return '<div class="shop-tile"><div class="shop-ico">'+petIconHtml(d,52)+'</div>'
+            +'<div class="shop-name"><span style="color:'+d.gradeColor+'">['+d.gradeLabel+']</span> '+d.name+(owned?' Lv.'+owned.level:'')+'</div>'
+            +'<div class="shop-sub">'+d.roleLabel+'<br>'+d.buffs.map(function(b){return PET_BUFF_LABEL[b[0]]+' 레벨당 +'+b[1]+'%';}).join(' · ')+'</div>'
+            +'<div class="shop-btns">'+btn+'</div></div>';
+        }).join("")+'</div>';
         var marker='<div class="ref-sec">🌱 씨앗</div>';
         html = html.indexOf(marker)>=0 ? html.replace(marker, sec+marker) : html+sec;
       }catch(e){}
@@ -32602,7 +32312,7 @@ function auditMonsterHp(){
    var expected=0;
    if(!game.dungeon&&!game.farmMap&&!g._splitChild&&typeof balanceMonsterStats==='function'){
     expected=balanceMonsterStats(game.stage,g.zone).hp;
-    if(g.namedSpawn||g.elite)expected=Math.round(expected*21);
+    if(g.namedSpawn||g.elite)expected=Math.round(expected*13.125);
    }
    fixHp(g,expected);
   });
@@ -32972,7 +32682,7 @@ drawDungeonMapV2=function(DMAP,DT,DX,DY){
   var vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
   var _torch=(typeof dungeonSpecialTotal==='function')?dungeonSpecialTotal('torchLight'):0;
   var vg=ctx.createRadialGradient(game.player.x,game.player.y,120+_torch*0.6,game.player.x,game.player.y,Math.max(vw,vh)*0.72+_torch);
-  vg.addColorStop(0,'rgba(5,3,10,0)');vg.addColorStop(1,'rgba(5,3,10,0.52)');
+  vg.addColorStop(0,'rgba(5,3,10,0)');vg.addColorStop(1,'rgba(5,3,10,0.38)');
   ctx.fillStyle=vg;ctx.fillRect(game.camX-80,game.camY-80,vw+160,vh+160);
   var g=ctx.createRadialGradient(game.player.x,game.player.y-30,4,game.player.x,game.player.y-30,190);
   g.addColorStop(0,'rgba(251,191,36,0.35)');g.addColorStop(1,'rgba(0,0,0,0)');
@@ -32980,6 +32690,158 @@ drawDungeonMapV2=function(DMAP,DT,DX,DY){
   ctx.beginPath();ctx.arc(game.player.x,game.player.y-30,190,0,Math.PI*2);ctx.fill();ctx.restore();
  }catch(e){orig(DMAP,DT,DX,DY);}
 };})();
+</script>
+<script>/*DUNGEON_FIX_V2 실내 비/밤·보스방 잠금·상자 초기화·멀티 리스폰·벽 갇힘·함정 전 스테이지·바닥 굽기*/
+(function(){try{
+var DM=['....................................','....................................','.........................BBBBBBBBBB.','..........#####...#####..BBBBBBBBBB.','..####....#############..BBBBBBBBBB.','..#############...#####..BBBBBBBBBB.','..####....#####...#####..BBBBBBBBBB.','...#...#####........#....BBBBBBBBBB.','...#...#####........#....BBBBBBBBBB.','...#...#####........#.........#.....','...#.....#........#####.....####....','...#.....#..###########.....####....','..####...#..#.....#####.....####....','..########..#................#......','..####...#..#................#......','...#.....#..#................#......','...#.....#...........####....#......','...#....####.........#########......','...#....########.....####...........','...#....####...#......#.............','..S#S..........#......#.............','..SSS.........####....#.............','..SSS.........#########.............','..............####..................','....................................','....................................'];
+function walk(x,y){var tx=Math.floor((x-4000)/90),ty=Math.floor((y-4200)/90);return ty>=0&&ty<DM.length&&tx>=0&&tx<36&&DM[ty][tx]!=='.';}
+function alive(){return (game.golems||[]).filter(function(g){return g._dungeonMon&&g.hp>0&&!g._dungeonDead;}).length;}
+window.__dungeonAliveCount=alive;
+if(typeof drawWeather==='function'){var _dw=drawWeather;drawWeather=function(){if(game.dungeon)return;return _dw.apply(this,arguments);};}
+if(typeof drawStageAmbient==='function'){var _da=drawStageAmbient;drawStageAmbient=function(){if(game.dungeon)return;return _da.apply(this,arguments);};}
+if(typeof onMonsterRespawn==='function'){var _mr=onMonsterRespawn;onMonsterRespawn=function(m){if(game.dungeon||game.farmMap)return;return _mr.apply(this,arguments);};}
+var _enter=enterDungeon;
+enterDungeon=function(){
+ var was=!!game.dungeon;
+ if(!was&&game.farmMap){try{addText(game.player.x,game.player.y-84,'농장에서는 던전에 들어갈 수 없어요','#fda4af');}catch(e){}return;}
+ if(was)return _enter.apply(this,arguments);
+ game.golems=(game.golems||[]).slice().sort(function(a,b){return ((a.namedSpawn||a._splitChild||a.elite)?1:0)-((b.namedSpawn||b._splitChild||b.elite)?1:0);});
+ var homes={};game.golems.forEach(function(g){if(g._home)homes[g.id]=g._home;});
+ game.groundDrops=(game.groundDrops||[]).filter(function(d){return !(d.x>3900&&d.y>3900);});
+ var r=_enter.apply(this,arguments);
+ if(game.dungeon){game._chestOpened={};game.dungeon.traps={};game.golems.forEach(function(g){if(homes[g.id])g._home=homes[g.id];});}
+ return r;
+};
+var _exit=exitDungeon;
+exitDungeon=function(){
+ var was=!!game.dungeon,r=_exit.apply(this,arguments);
+ if(was&&!game.dungeon){
+  game.groundDrops=(game.groundDrops||[]).filter(function(d){return !(d.x>3900&&d.y>3900);});
+  game.telegraphs=(game.telegraphs||[]).filter(function(t){return !(t.x>3900&&t.y>3900);});
+  (game.golems||[]).forEach(function(g){if(g._dungeonMon){g._dungeonMon=false;g._dungeonDead=false;g._wallSince=0;if(g._home){g.sx=g._home.x;g.sy=g._home.y;g.atk=g._home.atk;g.def=g._home.def;g.maxHp=g._home.maxHp;g.x=g.sx;g.y=g.sy;g.hp=g.maxHp;g._home=null;}}});
+  game._manualTarget=null;game._autoTarget=null;game._stickyTarget=null;
+ }
+ return r;
+};
+if(typeof handleMonsterDeath==='function'){var _md=handleMonsterDeath;handleMonsterDeath=function(g){
+ var r=_md.apply(this,arguments);
+ if(game.dungeon&&g){g._dungeonMon=true;g._dungeonDead=true;g.hp=0;g.aggro=false;
+  (game.golems||[]).forEach(function(c){if(c._splitChild&&c.x>3900&&c.y>3900&&!c._dungeonDead)c._dungeonMon=true;});}
+ return r;
+};}
+if(typeof setStage==='function'){var _ss=setStage;setStage=function(){
+ if(game.dungeon){window.__dungeonExitOk=true;try{exitDungeon();}finally{window.__dungeonExitOk=false;}}
+ game.farmMap=false;return _ss.apply(this,arguments);
+};}
+if(typeof enterFarm==='function'){var _ef=enterFarm;enterFarm=function(){
+ if(game.dungeon){try{addText(game.player.x,game.player.y-84,'던전에서는 농장에 갈 수 없어요','#fda4af');}catch(e){}return;}
+ return _ef.apply(this,arguments);
+};}
+var gateMsg=0,wallSince=0;
+setInterval(function(){try{
+ if(typeof game==='undefined'||!game||!game.dungeon||!game.player)return;
+ var p=game.player,b=game.northBoss,now=Date.now();
+ (game.golems||[]).forEach(function(g){
+  if(g._dungeonDead&&g.hp>0){g.hp=0;g.aggro=false;}
+  if(g._dungeonMon&&g.hp>0&&!walk(g.x,g.y)){if(!g._wallSince)g._wallSince=now;else if(now-g._wallSince>700){g.x=g.sx;g.y=g.sy;g._px=g.x;g._py=g.y;g._wallSince=0;}}
+  else g._wallSince=0;
+ });
+ if(b&&b.active&&b.hp>0&&!game.dungeon._bossDead){b.x=Math.max(6300,Math.min(7100,b.x));b.y=Math.max(4430,Math.min(4960,b.y));}
+ if(p.hp>0&&!game.devMode&&alive()>0&&p.x>=6250&&p.x<7150&&p.y>=4380&&p.y<5010){
+  p.x=6745;p.y=5055;p.prevX=p.x;p.prevY=p.y;p._px=p.x;p._py=p.y;
+  if(now-gateMsg>2500){gateMsg=now;try{addText(p.x,p.y-84,'🔒 몬스터를 전부 처치해야 보스방에 들어갈 수 있어요 (남은 '+alive()+'마리)','#fda4af');playSound('error');}catch(e){}}
+ }
+ if(p.hp>0&&!walk(p.x,p.y)){
+  if(!wallSince)wallSince=now;
+  else if(now-wallSince>600){var best=null,bd=1e18;
+   for(var ty=0;ty<DM.length;ty++)for(var tx=0;tx<36;tx++){if(DM[ty][tx]==='.')continue;var cx=4000+tx*90+45,cy=4200+ty*90+45,d=(cx-p.x)*(cx-p.x)+(cy-p.y)*(cy-p.y);if(d<bd){bd=d;best=[cx,cy];}}
+   if(best){p.x=best[0];p.y=best[1];p.prevX=p.x;p.prevY=p.y;p._px=p.x;p._py=p.y;}
+   wallSince=0;}
+ }else wallSince=0;
+}catch(e){}},50);
+var TRAPS=[[9,15],[18,10],[22,18],[14,6],[8,17]];
+setInterval(function(){try{
+ if(typeof gameStarted==='undefined'||!gameStarted||!game.dungeon||!game.player||game.player.hp<=0||game.devInvincible||game.player.invincibleTimer>0)return;
+ var fam=(typeof dungeonThemeFamily==='function')?dungeonThemeFamily(game.stage):-1;
+ if([2,3,5,6,10,11].indexOf(fam)>=0)return;
+ var tx=Math.floor((game.player.x-4000)/90),ty=Math.floor((game.player.y-4200)/90);
+ if(!TRAPS.some(function(s){return s[0]===tx&&s[1]===ty;}))return;
+ game.dungeon.traps=game.dungeon.traps||{};
+ var key=tx+','+ty,now=Date.now(),st=game.dungeon.traps[key]||(game.dungeon.traps[key]={nextAt:0,revealedUntil:0});
+ if(now<st.nextAt)return;
+ st.nextAt=now+8000;st.revealedUntil=now+2600;
+ var guard=(typeof dungeonSpecialTotal==='function')?dungeonSpecialTotal('trapGuard'):0;
+ var dmg=Math.max(1,Math.round(game.player.maxHp*0.08*(1-guard/100)));
+ game.player.hp=Math.max(0,game.player.hp-((typeof petShieldAbsorb==='function')?petShieldAbsorb(dmg):dmg));game.player.hitTimer=10;
+ var cx=4000+tx*90+45,cy=4200+ty*90+45,dx=game.player.x-cx,dy=game.player.y-cy,len=Math.hypot(dx,dy)||1;
+ game.player.x+=dx/len*38;game.player.y+=dy/len*38;
+ if(typeof spawnEffect==='function')spawnEffect({kind:'ring',shockType:47,x:cx,y:cy+10,color:'#f59e0b',radius:120,maxLife:40});
+ addText(game.player.x,game.player.y-72,'💥 숨은 함정! -'+formatKoreanNum(dmg),'#fb923c');
+ try{playSound('hurt');}catch(e){}
+ checkPlayerDeath();
+}catch(e){}},200);
+if(typeof fillDungeonThemeFloor==='function'){var _fill=fillDungeonThemeFloor;fillDungeonThemeFloor=function(st,x,y,w,h){
+ if(!window.__bakeDungeon)return _fill.apply(this,arguments);
+ var p=game.player,ox=p.x,oy=p.y,ok=false;
+ [0.25,0.75].forEach(function(fx){[0.25,0.75].forEach(function(fy){p.x=x+w*fx;p.y=y+h*fy;if(_fill(st,x,y,w,h))ok=true;});});
+ p.x=ox;p.y=oy;return ok;
+};}
+var _origMap=(typeof drawDungeonMapV3==='function')?drawDungeonMapV3:drawDungeonMapV2;
+var _bake=null;
+function imgReady(im){return !im||(im.complete&&im.naturalWidth>0);}
+function bakeReady(){try{return imgReady(typeof DUNGEON_THEME_IMG!=='undefined'?DUNGEON_THEME_IMG:null)&&imgReady(typeof MAP_CHIBI_IMG!=='undefined'&&MAP_CHIBI_IMG.dungeon)&&imgReady(typeof MAP_CHIBI_IMG!=='undefined'&&MAP_CHIBI_IMG.theme)&&imgReady(typeof MAP_CHIBI_IMG!=='undefined'&&MAP_CHIBI_IMG.landmark);}catch(e){return true;}}
+function dynLabel(DT,DX,DY){
+ try{
+  var cfg=(typeof getStageConfig==='function')?getStageConfig(game.stage):{name:'던전'};
+  var label='🏰 ST.'+game.stage+' '+cfg.name+' 던전 '+((game.dungeon&&game.dungeon.floor)||1)+'층 · 처치 '+((game.dungeon&&game.dungeon.kills)||0)+'/20';
+  ctx.save();ctx.textAlign='center';ctx.font='bold '+(label.length>24?21:label.length>19?24:28)+'px sans-serif';
+  var w=ctx.measureText(label).width,cx=DX+3*DT+DT/2,y=DY+19.4*DT;
+  ctx.fillStyle='rgba(16,11,22,0.88)';ctx.beginPath();ctx.roundRect(cx-w/2-12,y-28,w+24,40,12);ctx.fill();
+  ctx.fillStyle='#e9d5ff';ctx.fillText(label,cx,y);ctx.restore();
+ }catch(e){}
+}
+drawDungeonMapV2=function(DMAP,DT,DX,DY){
+ try{
+  var W=DMAP[0].length*DT,H=DMAP.length*DT;
+  var chestSig='';try{chestSig=Object.keys(game._chestOpened||{}).sort().join(',');}catch(e){}
+  var key=(game.stage||1)+':'+((game.dungeon&&game.dungeon.floor)||1)+':'+chestSig;
+  if(!bakeReady()){_origMap(DMAP,DT,DX,DY);dynLabel(DT,DX,DY);return;}
+  if(!_bake||_bake.key!==key){
+   var cv=document.createElement('canvas');cv.width=W+400;cv.height=H+400;
+   var bctx=cv.getContext('2d');bctx.translate(200-DX,200-DY);
+   var oldCtx=ctx,oldCamX=game.camX,oldCamY=game.camY,oldZoom=game.zoom,p=game.player,ox=p.x,oy=p.y;
+   ctx=bctx;game.camX=DX-600;game.camY=DY-600;game.zoom=0.1;window.__bakeDungeon=true;p.x=DX-3000;p.y=DY-3000;
+   try{_origMap(DMAP,DT,DX,DY);}finally{ctx=oldCtx;game.camX=oldCamX;game.camY=oldCamY;game.zoom=oldZoom;window.__bakeDungeon=false;p.x=ox;p.y=oy;}
+   _bake={key:key,cv:cv};
+  }
+  var vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
+  var x0=Math.max(DX-200,game.camX-80),y0=Math.max(DY-200,game.camY-80);
+  var x1=Math.min(DX+W+200,game.camX+vw+80),y1=Math.min(DY+H+200,game.camY+vh+80);
+  if(x1>x0&&y1>y0)ctx.drawImage(_bake.cv,x0-(DX-200),y0-(DY-200),x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);
+  dynLabel(DT,DX,DY);
+  var fam=(typeof dungeonThemeFamily==='function')?dungeonThemeFamily(game.stage):-1;
+  TRAPS.forEach(function(s){
+   var cx=DX+s[0]*DT+DT/2,cy=DY+s[1]*DT+DT/2;
+   if(typeof nmVisible==='function'&&!nmVisible(cx,cy,220))return;
+   var rev=(typeof dungeonTrapRevealed==='function')&&dungeonTrapRevealed(s[0],s[1]);
+   if(!rev&&[2,3,5,6,10,11].indexOf(fam)>=0)return;
+   ctx.save();ctx.strokeStyle=rev?'rgba(249,115,22,0.85)':'rgba(255,255,255,0.20)';ctx.lineWidth=rev?3:2;
+   ctx.beginPath();ctx.ellipse(cx,cy+8,62,30,0,0,Math.PI*2);ctx.stroke();
+   if(rev){ctx.fillStyle='rgba(249,115,22,0.22)';ctx.fill();}
+   ctx.restore();
+  });
+  var torch=(typeof dungeonSpecialTotal==='function')?dungeonSpecialTotal('torchLight'):0;
+  var vg=ctx.createRadialGradient(game.player.x,game.player.y,150+torch*0.6,game.player.x,game.player.y,Math.max(vw,vh)*0.78+torch);
+  vg.addColorStop(0,'rgba(5,3,10,0)');vg.addColorStop(1,'rgba(5,3,10,0.36)');
+  ctx.fillStyle=vg;ctx.fillRect(game.camX-80,game.camY-80,vw+160,vh+160);
+  var g=ctx.createRadialGradient(game.player.x,game.player.y-30,4,game.player.x,game.player.y-30,200+torch);
+  g.addColorStop(0,'rgba(251,191,36,0.32)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.save();ctx.globalAlpha=0.30;ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(game.player.x,game.player.y-30,200+torch,0,Math.PI*2);ctx.fill();ctx.restore();
+ }catch(e){try{_origMap(DMAP,DT,DX,DY);}catch(_){}}
+};
+window.__dungeonFix2={version:2,alive:alive,walk:walk};
+}catch(e){try{console.error('DUNGEON_FIX_V2',e);}catch(_){}}})();
 </script>
 </body>
 </html>
