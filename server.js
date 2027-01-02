@@ -22,7 +22,7 @@ const DB_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 // /health 로 상태 확인, 클라이언트 오류는 POST /client-error 로 모아 최근 100개 보관.
 // 오류 상세는 환경변수 ADMIN_TOKEN 을 정했을 때만 GET /errors (헤더 x-admin-token) 로 볼 수 있다.
 // 환경변수 ALERT_WEBHOOK_URL 을 정하면 새 오류가 날 때 5분에 한 번 그 주소로 알림을 보낸다.
-const SERVER_VERSION = '2027-01-02-12';
+const SERVER_VERSION = '2027-01-02-15';
 const monitor = { startedAt: Date.now(), requests: 0, http5xx: 0, clientErrors: 0,
                   serverErrors: 0, wsConnects: 0, recent: [], seen: new Map(), lastAlertAt: 0 };
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -976,7 +976,7 @@ function handleWorld(m) {
                 else {
                     const myParty = playerParty.get(id) || null;
                     const allowed = (Date.now() >= drop.freeAt || drop.ownerId === id
-                        || (drop.partyId && myParty && drop.partyId === myParty))
+                        || (!String(drop.ownerId).startsWith('ai_') && drop.partyId && myParty && drop.partyId === myParty)) // AI_LOOT_OWNER_V1
                         && Math.min(playerDistTo(id, drop.x, drop.y), (isFinite(+m.px) && isFinite(+m.py)) ? Math.hypot(+m.px - drop.x, +m.py - drop.y) : Infinity) <= 320; // LOOT_CLAIM_FIX_V2 위치 동기화가 늦어도 줍기 허용
                     if (!allowed) out = { ok: false, msg: 'locked', freeAt: drop.freeAt };
                     else {
@@ -1107,15 +1107,22 @@ function aiMakeRoster(saved) {
             bonds: (s.bonds && typeof s.bonds === 'object') ? s.bonds : {}, companion: null };
         ai.maxHp = aiMaxHp(ai); ai.hp = ai.maxHp; // AI_GROWTH_V1 새 AI는 빈 가방·빈 장비로 시작한다
         aiRoster.set(id, ai);
+        /*AI_ALWAYS_V1 서버가 자는 동안 지난 시간만큼 오프라인 성장을 따라잡는다 (최대 12시간, 실제의 1/3 속도, 레벨 상한 유지)*/
+        if (s.savedAt) { const hrs = Math.min(12, Math.max(0, (Date.now() - s.savedAt) / 3600000));
+            if (hrs > 0.05) { const kills = Math.round(hrs * 240); ai.kills += kills;
+                ai.gold += Math.round(kills * 18 * Math.pow(2, ai.stage - 1));
+                aiGainExp(ai, kills * Math.max(8, 30 * Math.pow(1.7, ai.stage - 1)) / 3); } }
     }
     aiLoaded = true;
 }
 (async () => { try { aiMakeRoster(await dbGet('ai:players:v1')); } catch (e) { aiMakeRoster(null); } })();
+/*AI_ALWAYS_V1 서버가 열려 있는 동안 AI가 계속 움직이도록 스스로 깨운다 (Render 수면 방지 보조)*/
+if (process.env.RENDER_EXTERNAL_URL) setInterval(() => { try { fetch(process.env.RENDER_EXTERNAL_URL.replace(/\/$/, '') + '/health').catch(() => {}); } catch (e) {} }, 10 * 60 * 1000);
 function aiPersist() {
     const data = [...aiRoster.values()].map(a => ({ id: a.id, growthV: 2, job: a.job, level: a.level, exp: Math.round(a.exp),
         totalLevel: a.totalLevel || a.level, equip: a.equip || {},
         stage: a.stage, gold: Math.round(a.gold), items: a.items.slice(0, 24), kills: a.kills, deaths: a.deaths || 0,
-        bonds: Object.fromEntries(Object.entries(a.bonds || {}).slice(0, 12)) }));
+        bonds: Object.fromEntries(Object.entries(a.bonds || {}).slice(0, 12)), savedAt: Date.now() })); /*AI_ALWAYS_V1*/
     persistSoon('ai:players:v1', () => data);
 }
 
@@ -1473,7 +1480,7 @@ function aiAttack(ai, mon, now) {
                     category: item.category || item.type, rarity: item.rarity || 'common',
                     rarityLabel: item.rarity || 'common', color: item.type === 'equip' ? '#f59e0b' : '#a3e635',
                     beam: item.type === 'equip' ? 'rgba(245,158,11,0.9)' : 'rgba(163,230,53,0.9)',
-                    item, ownerId: ai.id, partyId: null, freeAt: now + 20000, expiresAt: now + 120000 };
+                    item, ownerId: ai.id, partyId: null, freeAt: now + 60000, expiresAt: now + 180000 }; // AI_LOOT_OWNER_V1 보호 60초
                 world.drops.set(drop.dropId, drop);
                 sendToStage(ai.stage, 'lootSpawn', { stage: ai.stage, drops: [{ dropId: drop.dropId, x: drop.x, y: drop.y,
                     category: drop.category, rarity: drop.rarity, rarityLabel: drop.rarityLabel, color: drop.color,
@@ -1564,6 +1571,126 @@ function aiThink(ai, now) {
     if (ai.mode === 'boss') { ai.tx = 1200 + aiRand(-220, 220); ai.ty = aiRand(380, 560); }
     else aiHuntSpot(ai);
 }
+
+// ===== AI_WALL_V1 AI도 플레이어처럼 성벽·보스방 벽을 못 넘는다 =====
+// 클라이언트 villageShape와 같은 마을 모양/성문, 보스방 원(R=375, 입구 틈)을 서버에서 재현한다.
+const AI_VILLAGE_DEFS = [['rect',520,520,0],['ellipse',560,440,0],['octagon',500,560,190],['diamond',620,500,0],['cross',560,560,195],['rect',640,430,0],['trap',560,500,0.68],['hexT',500,600,0],['ellipse',440,620,0],['octagon',580,580,245],['ellipse',505,505,0],['rect',450,640,0],['diamond',660,460,0],['pentN',560,540,0],['shield',540,580,0],['hexW',620,470,0],['cross',620,620,235],['rect',660,500,0],['octagon',600,470,155],['octagon',470,660,175],['diamond',520,660,0],['rect',480,560,0],['ellipse',600,500,0],['trapInv',580,520,0.66],['cross',520,600,205],['shield',500,600,0],['hexW',580,580,0],['diamond',680,480,0],['ellipse',460,640,0],['octagon',640,640,265]];
+function aiVillagePoly(stage) {
+    const def = AI_VILLAGE_DEFS[Math.min(30, Math.max(1, stage || 1)) - 1];
+    const t = def[0], hx = def[1], hy = def[2], aux = def[3];
+    if (t === 'ellipse') { const p = []; for (let i = 0; i < 18; i++) { const a = -Math.PI / 2 + i / 18 * Math.PI * 2; p.push([Math.cos(a) * hx, Math.sin(a) * hy]); } return p; }
+    if (t === 'diamond') return [[0,-hy],[hx,0],[0,hy],[-hx,0]];
+    if (t === 'octagon') { const c = aux || 180; return [[-hx+c,-hy],[hx-c,-hy],[hx,-hy+c],[hx,hy-c],[hx-c,hy],[-hx+c,hy],[-hx,hy-c],[-hx,-hy+c]]; }
+    if (t === 'cross') { const a = aux || 200; return [[-a,-hy],[a,-hy],[a,-a],[hx,-a],[hx,a],[a,a],[a,hy],[-a,hy],[-a,a],[-hx,a],[-hx,-a],[-a,-a]]; }
+    if (t === 'trap') { const k = aux || 0.68; return [[-hx*k,-hy],[hx*k,-hy],[hx,hy],[-hx,hy]]; }
+    if (t === 'trapInv') { const k = aux || 0.66; return [[-hx,-hy],[hx,-hy],[hx*k,hy],[-hx*k,hy]]; }
+    if (t === 'hexW') return [[-hx*0.55,-hy],[hx*0.55,-hy],[hx,0],[hx*0.55,hy],[-hx*0.55,hy],[-hx,0]];
+    if (t === 'hexT') return [[0,-hy],[hx,-hy*0.45],[hx,hy*0.45],[0,hy],[-hx,hy*0.45],[-hx,-hy*0.45]];
+    if (t === 'pentN') return [[0,-hy],[hx,-hy*0.25],[hx*0.72,hy],[-hx*0.72,hy],[-hx,-hy*0.25]];
+    if (t === 'shield') return [[-hx*0.78,-hy],[hx*0.78,-hy],[hx,hy*0.1],[0,hy],[-hx,hy*0.1]];
+    return [[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]];
+}
+function aiInPoly(x, y, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+}
+function aiTownGeom(stage) {
+    const c = aiTown(stage), pts = aiVillagePoly(stage);
+    const gates = [];
+    const axisHit = (vertical, sign) => {
+        let best = null;
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[(i + 1) % pts.length];
+            const av = vertical ? a[0] : a[1], bv = vertical ? b[0] : b[1];
+            if ((av <= 0 && bv >= 0) || (av >= 0 && bv <= 0)) {
+                const t = (bv - av) === 0 ? 0 : -av / (bv - av);
+                const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                const val = vertical ? p[1] : p[0];
+                if (sign < 0 ? (best === null || val < best[vertical ? 1 : 0]) : (best === null || val > best[vertical ? 1 : 0])) best = p;
+            }
+        }
+        return best || [vertical ? 0 : sign * 520, vertical ? sign * 520 : 0];
+    };
+    for (const g of [axisHit(true,-1), axisHit(true,1), axisHit(false,-1), axisHit(false,1)])
+        gates.push({ x: c.x + g[0], y: c.y + g[1] });
+    return { c, pts, gates };
+}
+function aiInTown(stage, x, y) { const g = aiTownGeom(stage); return aiInPoly(x - g.c.x, y - g.c.y, g.pts); }
+function aiBossGeom(ai) {
+    const w = worlds.get(ai.stage);
+    if (w) for (const m of w.monsters.values()) if (m.boss) return { x: m.sx, y: m.sy, r: 375 };
+    return { x: 1200, y: 440, r: 375 };
+}
+function aiCrossOk(ai, x0, y0, x1, y1) {
+    // 성벽: 안/밖이 바뀌면 교차점이 성문 근처(88px)일 때만 허용
+    const g = aiTownGeom(ai.stage);
+    const wasIn = aiInPoly(x0 - g.c.x, y0 - g.c.y, g.pts);
+    const nowIn = aiInPoly(x1 - g.c.x, y1 - g.c.y, g.pts);
+    if (wasIn !== nowIn) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2;
+            if (aiInPoly(x0 + (x1 - x0) * mid - g.c.x, y0 + (y1 - y0) * mid - g.c.y, g.pts) === wasIn) lo = mid; else hi = mid; }
+        const cxp = x0 + (x1 - x0) * lo, cyp = y0 + (y1 - y0) * lo;
+        if (!g.gates.some(gt => Math.hypot(cxp - gt.x, cyp - gt.y) <= 88)) return false;
+    }
+    // 보스방 벽: 원 안/밖이 바뀌면 마을 쪽 입구 틈(각도 0.3rad)일 때만 허용
+    const b = aiBossGeom(ai);
+    const wasB = Math.hypot(x0 - b.x, y0 - b.y) < b.r, nowB = Math.hypot(x1 - b.x, y1 - b.y) < b.r;
+    if (wasB !== nowB) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2;
+            if ((Math.hypot(x0 + (x1 - x0) * mid - b.x, y0 + (y1 - y0) * mid - b.y) < b.r) === wasB) lo = mid; else hi = mid; }
+        const cxp = x0 + (x1 - x0) * lo, cyp = y0 + (y1 - y0) * lo;
+        const gapA = Math.atan2(g.c.y - b.y, g.c.x - b.x);
+        let da = Math.abs(Math.atan2(cyp - b.y, cxp - b.x) - gapA);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (da > 0.32) return false;
+    }
+    return true;
+}
+function aiMoveStep(ai, sx, sy) {
+    const tries = [[sx, sy], [sx, 0], [0, sy]];
+    for (const [mx, my] of tries) {
+        if (!mx && !my) continue;
+        const nx = Math.max(60, Math.min(2340, ai.x + mx));
+        const ny = Math.max(60, Math.min(3340, ai.y + my));
+        if (aiCrossOk(ai, ai.x, ai.y, nx, ny)) { ai.x = nx; ai.y = ny; return true; }
+    }
+    return false;
+}
+function aiNavTarget(ai, tx, ty) {
+    // 목표가 성벽 반대편이면 가장 가까운 성문 바깥/안쪽 지점을 경유한다
+    const g = aiTownGeom(ai.stage);
+    const aiIn = aiInPoly(ai.x - g.c.x, ai.y - g.c.y, g.pts);
+    const tgIn = aiInPoly(tx - g.c.x, ty - g.c.y, g.pts);
+    if (aiIn !== tgIn) {
+        let gate = g.gates[0], bd = 1e18;
+        for (const gt of g.gates) { const d = Math.hypot(gt.x - ai.x, gt.y - ai.y) + Math.hypot(gt.x - tx, gt.y - ty) * 0.5;
+            if (d < bd) { bd = d; gate = gt; } }
+        const ux = gate.x - g.c.x, uy = gate.y - g.c.y, ul = Math.hypot(ux, uy) || 1;
+        const side = aiIn ? -1 : 1; // 먼저 자기 쪽 성문 앞까지, 닿으면 반대쪽으로
+        const wx = gate.x + ux / ul * 110 * side, wy = gate.y + uy / ul * 110 * side;
+        if (Math.hypot(wx - ai.x, wy - ai.y) > 60) return { x: wx, y: wy };
+        return { x: gate.x - ux / ul * 110 * side, y: gate.y - uy / ul * 110 * side };
+    }
+    // 보스방 벽 반대편이면 입구 틈 지점을 경유한다
+    const b = aiBossGeom(ai);
+    const aiB = Math.hypot(ai.x - b.x, ai.y - b.y) < b.r;
+    const tgB = Math.hypot(tx - b.x, ty - b.y) < b.r;
+    if (aiB !== tgB) {
+        const gapA = Math.atan2(g.c.y - b.y, g.c.x - b.x);
+        const gx = b.x + Math.cos(gapA) * b.r, gy = b.y + Math.sin(gapA) * b.r;
+        const side = aiB ? -1 : 1;
+        const wx = gx + Math.cos(gapA) * 110 * side, wy = gy + Math.sin(gapA) * 110 * side;
+        if (Math.hypot(wx - ai.x, wy - ai.y) > 60) return { x: wx, y: wy };
+        return { x: gx - Math.cos(gapA) * 110 * side, y: gy - Math.sin(gapA) * 110 * side };
+    }
+    return { x: tx, y: ty };
+}
 function aiTick(now) {
     if (!aiLoaded) return;
     let online = 0; for (const a of aiRoster.values()) if (a.online) online++;
@@ -1636,16 +1763,17 @@ function aiTick(now) {
         if (now >= ai.thinkAt) { ai.thinkAt = now + aiRand(5000, 11000); aiThink(ai, now); }
         // AI_GROWTH_V1 내 드랍이 떨어져 있으면 가서 줍는다
         let lootTarget = null;
-        if (!ai.dead && ai.mode !== 'town') {
+        if (!ai.dead) { // AI_LOOT_OWNER_V1 마을 모드여도 자기 드랍은 줍는다
             const w0 = worlds.get(ai.stage);
-            if (w0) for (const d of w0.drops.values()) {
-                if (d.ownerId !== ai.id) continue;
-                const dd = Math.hypot(d.x - ai.x, d.y - ai.y);
-                if (dd < 850) { lootTarget = d; break; }
-            }
+            if (w0) { let _bd = 1600;
+                for (const d of w0.drops.values()) {
+                    if (d.ownerId !== ai.id) continue;
+                    const dd = Math.hypot(d.x - ai.x, d.y - ai.y);
+                    if (dd < _bd) { _bd = dd; lootTarget = d; }
+                } }
             if (lootTarget) {
                 const dd = Math.hypot(lootTarget.x - ai.x, lootTarget.y - ai.y);
-                if (dd <= 48) {
+                if (dd <= 64) {
                     w0.drops.delete(lootTarget.dropId);
                     sendToStage(ai.stage, 'lootTaken', { stage: ai.stage, dropId: lootTarget.dropId, byId: ai.id });
                     aiPickupItem(ai, lootTarget.item);
@@ -1718,7 +1846,7 @@ function aiTick(now) {
                 if (Math.hypot(ai.tx - ai.x, ai.ty - ai.y) > 1100) { ai.x = ai.tx; ai.y = ai.ty; } } }
         // AI_SOLO_V1 파티 아닌 AI가 사람에게 붙어 다니지 않게 개인 거리를 둔다.
         // 마을에서는 같이 서 있어도 자연스러우니 사냥/보스 모드에서만, 사람 반대쪽으로 바로 물러난다.
-        if (!partyFollow && ai.mode !== 'town' && !tradeByPlayer.has(ai.id)) {
+        if (!lootTarget && !partyFollow && ai.mode !== 'town' && !tradeByPlayer.has(ai.id)) { // AI_LOOT_OWNER_V1 줍는 중엔 물러나지 않는다
             const near = humansHere.find(h => Math.hypot(h.state.x - ai.x, h.state.y - ai.y) < 340);
             if (near) { const dx0 = ai.x - near.state.x, dy0 = ai.y - near.state.y, d0 = Math.hypot(dx0, dy0) || 1;
                 if (ai.mode === 'boss') { ai.mode = 'hunt'; ai.zone = aiPick(['EAST','SOUTH','WEST']); }
@@ -1726,10 +1854,11 @@ function aiTick(now) {
                 ai.ty = Math.max(180, Math.min(3220, ai.y + dy0 / d0 * 560));
                 ai.anchorX = ai.tx; ai.anchorY = ai.ty; target = null; lootTarget = null; }
         }
-        // 이동
-        const dx = ai.tx - ai.x, dy = ai.ty - ai.y, dist = Math.hypot(dx, dy);
+        // 이동 (AI_WALL_V1 성벽·보스방 벽 충돌 + 성문/입구로 우회)
+        const nav = aiNavTarget(ai, ai.tx, ai.ty);
+        const dx = nav.x - ai.x, dy = nav.y - ai.y, dist = Math.hypot(dx, dy);
         if (dist > 14) { const step = Math.min(dist, dist > 650 ? 46 : dist > 300 ? 29 : 17); // 멀면 달려온다
-            ai.x += dx / dist * step; ai.y += dy / dist * step;
+            aiMoveStep(ai, dx / dist * step, dy / dist * step);
             ai.dir16 = aiDir16(dx, dy); ai.moving = true;
         } else { ai.moving = false;
             if (ai.mode === 'town' && ai.townTask && now >= (ai.taskAt || 0) - 3500) aiDoTownTask(ai, now);

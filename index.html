@@ -1500,7 +1500,7 @@ init();
 </style>
 <div id="chat-box">
         <div id="chat-row">
-            <input id="chat-input" lang="ko" type="text" maxlength="200" placeholder="채팅 입력... AI 이름 불러 말 걸어보세요" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <input id="chat-input" lang="ko" type="text" maxlength="200" placeholder="채팅 입력..." autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
             <button id="chat-send" onclick="sendChat()">전송</button>
         </div>
     </div>
@@ -1544,8 +1544,8 @@ window.__pixiReady = (async function () {
     }
 })();
 </script>
-<script src="pack1.js?v=cd3cebec69"></script>
-<script src="pack2.js?v=cd3cebec69"></script>
+<script src="pack1.js?v=sanct15"></script>
+<script src="pack2.js?v=sanct15"></script>
 <script src="pack3.js?v=cd3cebec69"></script>
 <script src="pack4.js?v=cd3cebec69"></script>
 <script src="pack5.js?v=cd3cebec69"></script>
@@ -7403,6 +7403,7 @@ function applyTownPosition(stageNum) {
 
 function setStage(stageNum, opts = {}) {
     const clamped = Math.max(1, Math.min(30, Number(stageNum) || 1));
+    if (game.stage !== clamped) { game.groundDrops = []; game._worldSynced = false; } /*DROP_STAGE_V1 다른 스테이지 아이템이 따라오지 않게*/
     game.stage=clamped;if(!opts.silent)game._stageTransition={stage:clamped,name:getStageConfig(clamped).name,base:(getStageVisual().base||"#d7e2bd"),until:Date.now()+1600}; /*SKILL_APPLY_V2_V1*/unlockStage(clamped);
     const cfg = getStageConfig(clamped);
     applyTownPosition(clamped);
@@ -7797,7 +7798,7 @@ function spawnGroundLoot(x, y, equipChance, fromBoss, fromElite) {
         const item = pickConsumableByRarity(rarityInfo);
         const angle = Math.random() * Math.PI * 2;
         const dist = 20 + Math.random() * 32;
-        game.groundDrops.push({
+        game.groundDrops.push({ _stage: game.stage,
             x, y,
             vx: Math.cos(angle) * (dist * 0.07),
             vy: Math.sin(angle) * (dist * 0.07),
@@ -7844,7 +7845,7 @@ function spawnGroundLoot(x, y, equipChance, fromBoss, fromElite) {
 
     const angle = Math.random() * Math.PI * 2;
     const dist = 24 + Math.random() * 42;
-    game.groundDrops.push({
+    game.groundDrops.push({ _stage: game.stage,
         x, y,
         vx: Math.cos(angle) * (dist * 0.08),
         vy: Math.sin(angle) * (dist * 0.08),
@@ -7927,6 +7928,7 @@ function updateGroundDrops() { // LOOT_PICKUP_FIX_V1 줍기 반경 확대+자석
     const p = game.player;
     for (let i = game.groundDrops.length - 1; i >= 0; i--) {
         const d = game.groundDrops[i];
+        if (!game.dungeon && !game.farmMap && d._stage !== undefined && d._stage !== game.stage) { game.groundDrops.splice(i, 1); continue; } /*DROP_STAGE_V1*/
         if (d._ox === undefined) { d._ox = d.x; d._oy = d.y; }
         d.life--;
         if (d.life <= 0) { game.groundDrops.splice(i, 1); continue; }
@@ -7950,7 +7952,7 @@ function updateGroundDrops() { // LOOT_PICKUP_FIX_V1 줍기 반경 확대+자석
             d.z = Math.sin(game.frame * 0.08 + d.bobPhase) * 2.5 + 2.5;
         }
         const _dist = Math.hypot(p.x - d.x, p.y - d.y);
-        const _locked = d._sharedId && multiWorldActive()
+        const _locked = d._sharedId /*AI_LOOT_OWNER_V1 공유 드랍은 멀티 상태와 무관하게 소유권 적용*/
             && !(d._ownerId === MULTI_ID || (d._partyId && game.party && game.party.partyId === d._partyId))
             && Date.now() < (d._freeAt || 0);
         // 자석: 내 아이템(또는 자유 상태)이 가까이 있으면 캐릭터 쪽으로 끌려와 확실히 먹어진다
@@ -7960,7 +7962,7 @@ function updateGroundDrops() { // LOOT_PICKUP_FIX_V1 줍기 반경 확대+자석
             d.y += (p.y - d.y) / _dist * _pull;
         }
         if (Math.hypot(p.x - d.x, p.y - d.y) <= 56) {
-            if (d._sharedId && multiWorldActive()) { // MULTI_MERGE_V1 공유 드랍은 서버가 먼저 잡은 사람에게 준다
+            if (d._sharedId) { // MULTI_MERGE_V1 AI_LOOT_OWNER_V1 공유 드랍은 서버가 먼저 잡은 사람에게 준다
                 if (_locked) {
                     if (!d._lockWarnAt || Date.now() - d._lockWarnAt > 1500) { d._lockWarnAt = Date.now(); addText(d.x, d.y - 62, `🔒 다른 사람 아이템 · ${Math.ceil(((d._freeAt || 0) - Date.now()) / 1000)}초 뒤 줍기 가능`, '#fca5a5'); }
                     continue;
@@ -9847,7 +9849,7 @@ function spawnMaterialDrop(x, y, speciesIdx, count) {
     const idx = ((speciesIdx || 0) >= 44 ? ((speciesIdx - 44) % 44) : Math.max(0, Math.min(43, speciesIdx || 0)));
     const item = { id: 'material_' + idx, name: MATERIAL_NAMES[idx], type: 'material', category: 'material',
         rarity: 'common', stage: game.stage, matIdx: idx, count: count || 1, price: 30 * Math.pow(2, game.stage - 1) };
-    game.groundDrops.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, z: 14, vz: 4,
+    game.groundDrops.push({ _stage: game.stage, x, y, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, z: 14, vz: 4,
         category: 'material', rarity: 'common', rarityLabel: '재료', color: '#a3e635', beam: 'rgba(163,230,53,0.9)',
         item, life: 1800, bobPhase: Math.random() * Math.PI * 2 });
 }
@@ -10326,9 +10328,12 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
         if (hitOpts._skillHit && g.maxHp) { /*SKILL_CAST_CAP_V1 스킬 1회 총피해 상한: 보스 5%(최소 20회)·네임드 10%(최소 10회), 다단히트 합산*/
             const _castCap = g === game.northBoss ? g.maxHp * 0.025 : (g.elite ? g.maxHp * 0.06 : 0);
             if (_castCap) {
-                if (g._skillCapSeq !== hitOpts._castSeq) { g._skillCapSeq = hitOpts._castSeq; g._skillCapUsed = 0; }
+                if (g._skillCapSeq !== hitOpts._castSeq) { g._skillCapSeq = hitOpts._castSeq; g._skillCapUsed = 0; g._skillCapHits = 0; }
                 const _remain = Math.max(0, Math.round(_castCap) - (g._skillCapUsed || 0));
-                dmg = Math.min(dmg, Math.max(1, _remain));
+                /*SKILL_CAP_SPLIT_V1 상한을 타격 수로 나눠 첫 타가 다 먹고 나머지가 -1이 되지 않게*/
+                const _hitsLeft = Math.max(1, Math.round(hitOpts._castHits || 1) - (g._skillCapHits || 0));
+                dmg = Math.min(dmg, Math.max(1, Math.ceil(_remain / _hitsLeft)));
+                g._skillCapHits = (g._skillCapHits || 0) + 1;
                 g._skillCapUsed = (g._skillCapUsed || 0) + dmg;
             }
         }
@@ -10339,7 +10344,7 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
         if (g.hp > 0) {
             (st.procs || []).forEach(proc => {
                 if (Math.random() * 100 < proc.chance) {
-                    const extra = _capExtra(Math.max(1, Math.round(dmg * proc.value / 100)));
+                    const extra = _capExtra(Math.max(1, Math.round(dmg * proc.value / 100))); if (extra <= 0) return;
                     g.hp = Math.max(0, g.hp - extra);
                     addText(g.x, g.y - 58, `⚡ 추가 피해 -${formatKoreanNum(extra)}!`, '#fde047');
                     spawnBurst(g.x, g.y - 12, '#fde047', 16, 3.6);
@@ -10355,9 +10360,9 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
         }
         if (g.hp > 0) {
             if (st.doubleHit && Math.random() * 100 < st.doubleHit) {
-                const extra = _capExtra(Math.max(1, Math.round(dmg * 0.7)));
+                const extra = _capExtra(Math.max(1, Math.round(dmg * 0.7))); if (extra > 0) {
                 g.hp = Math.max(0, g.hp - extra);
-                addText(g.x, g.y - 70, `👊 연속 공격 -${formatKoreanNum(extra)}!`, '#fda4af');
+                addText(g.x, g.y - 70, `👊 연속 공격 -${formatKoreanNum(extra)}!`, '#fda4af'); }
             }
             if (st.stunChance && Math.random() * 100 < st.stunChance) {
                 g.stunTimer = Math.max(g.stunTimer || 0, g === game.northBoss ? 30 : g.elite ? 55 : 90); // LEARN15_V1 제어효과는 지속시간만 갱신
@@ -10370,7 +10375,7 @@ function attack(g, mult = 1, instant = false, hitOpts = {}) {
                 if (Math.random() * 100 < (b.chance ?? 100)) { g.poisonStacks = Math.min(5, (g.poisonTimer > 0 ? (g.poisonStacks || 1) : 0) + 1); g.poisonDps = Math.max(g.poisonTimer > 0 ? (g.poisonDps || 0) : 0, Math.max(1, Math.round(st.atk * b.value / 100 * _monDefFactor))); g.poisonTimer = 300; addText(g.x, g.y - 94, '☠️ 중독!' + (g.poisonStacks > 1 ? ' x' + g.poisonStacks : ''), '#a3e635'); } // LEARN15_V1
             });
             (st.shocks || []).forEach(b => {
-                if (Math.random() * 100 < (b.chance ?? 100)) { const extra = _capExtra(Math.max(1, Math.round(dmg * b.value / 100))); g.hp = Math.max(0, g.hp - extra); g.shockTimer = Math.max(g.shockTimer || 0, 90); addText(g.x, g.y - 94, `⚡ 감전 -${formatKoreanNum(extra)}!`, '#facc15'); }
+                if (Math.random() * 100 < (b.chance ?? 100)) { const extra = _capExtra(Math.max(1, Math.round(dmg * b.value / 100))); if (extra > 0) { g.hp = Math.max(0, g.hp - extra); g.shockTimer = Math.max(g.shockTimer || 0, 90); addText(g.x, g.y - 94, `⚡ 감전 -${formatKoreanNum(extra)}!`, '#facc15'); } }
             });
             if (st.freezeChance && Math.random() * 100 < st.freezeChance) {
                 g.freezeTimer = Math.max(g.freezeTimer || 0, g === game.northBoss ? 45 : g.elite ? 80 : 120); // LEARN15_V1
@@ -15907,7 +15912,7 @@ function applyTimelineHit(state, t, opts = {}) {
         delivery: state.delivery, fromX: p.x, fromY: p.y,
         polishSeq: _polHit.seq, polishFinisher: _polHit.finisher, pitchMul: _polHit.pitchMul,
         knockMul: _polHit.knockMul, hitStopBonus: _polHit.hitStopBonus,
-        textDx: _polHit.textDx, textDy: _polHit.textDy }); // SKILL_POLISH_V1
+        textDx: _polHit.textDx, textDy: _polHit.textDy, _castHits: _polHit.total }); // SKILL_POLISH_V1 SKILL_CAP_SPLIT_V1
     if(state.kind==="chainStrike"&&/사슬|속박|묶|결박/.test(state.skillName||"")&&t.hp>0){t.bindTimer /*CHAIN_BIND_NAME_V1 설명에 묶기 있는 스킬만*/=Math.max(t.bindTimer||0,t===game.northBoss?30:t.elite?60:90);t.stunTimer=Math.max(t.stunTimer||0,t===game.northBoss?12:t.elite?30:45);const _pull=t===game.northBoss?0:t.elite?.15:.35;t.x+=(p.x-t.x)*_pull;t.y+=(p.y-t.y)*_pull;spawnEffect({kind:"chainBind",skillId:state.skillId,x:t.x,y:t.y,targetRef:t,color:state.color,seed:Math.random()*10,maxLife:90});addText(t.x,t.y-84,"사슬 묶기!","#fca5a5")} /*SKILL_APPLY_V2_V1*/ if(state.kind==="guardCounter"&&t.hp>0){t.stunTimer = Math.max(t.stunTimer || 0, t === game.northBoss ? 12 : t.elite ? 24 : 36); // 경직
         addText(t.x, t.y - 84, '🛡️ 가드 카운터!', '#fde68a');
     }
@@ -16209,7 +16214,7 @@ function enterTimelineActive(state) {
         
         spawnEffect({ kind: 'ring', x: p.x, y: p.y + 14, color: state.color, radius: state.radius, maxLife: 30, followPlayer: true });
     } else if (state.kind === 'wavePulse') {
-        if (!['orbitField', 'crossDirections'].includes((state.pattern || {}).id)) // SKILLS_MATCH_DESC_V1
+        if (!state._fxEarly && !['orbitField', 'crossDirections'].includes((state.pattern || {}).id)) // SKILLS_MATCH_DESC_V1
             spawnSkillSprite(state, p.x, p.y, { mode: 'around', radius: state.radius, areaRadius: state.radius, maxLife: 36, hitAt: 0, followPlayer: true });
         spawnEffect({ kind: 'shockwave', x: p.x, y: p.y + 14, color: state.color, radius: state.radius, maxLife: 18, followPlayer: true });
         if (skillFxType(state.skillDef) === 'slash') spawnTimelineArc(state, 0);
@@ -16222,7 +16227,7 @@ function enterTimelineActive(state) {
         if (state.mpRestoreAmt) p.mp = Math.min(p.maxMp, p.mp + state.mpRestoreAmt);
         sharePartyEffect(state.skillName, state.healAmt ? Math.ceil(state.healAmt / 3) : 0, state.mpRestoreAmt, state.invincibleAmt, state.color, 1); // SKILLS_MATCH_DESC_V1 파티 회복 맥동 1/3
         playSound(state.skillId==='skill300_019'?'buff':'heal');
-        spawnSkillSprite(state, p.x, p.y, { mode: 'self', radius: 116, maxLife: 62, hitAt: 6, followPlayer: true }); /*SKILL_VISIBLE_V1*/
+        if (!state._fxEarly) spawnSkillSprite(state, p.x, p.y, { mode: 'self', radius: 116, maxLife: 62, hitAt: 6, followPlayer: true }); /*SKILL_VISIBLE_V1*/
         spawnEffect({ kind: 'ring', shockType: 34, skillId: state.skillId, x: p.x, y: p.y + 18, color: state.color, radius: (state.skillId==='skill300_019'?260:52), delay: 18, maxLife: 80, followPlayer: true });
     } else if (state.kind === 'judgementRay') {
         spawnEffect({ kind: 'beam', x: p.x, y: p.y,
@@ -16237,7 +16242,7 @@ function enterTimelineActive(state) {
         spawnSkillSprite(state, _ax, _ay, { mode: 'melee', maxLife: 40, hitAt: 0,
             targetRef: _front ? _front.t : null, anchorTarget: true,
             areaRadius: state.radius, hitShape: 'fan', hitAngle: state.angle });
-    } else if (['guardCounter','holyPulse'].includes(state.kind))
+    } else if (['guardCounter','holyPulse'].includes(state.kind) && !state._fxEarly)
         spawnSkillSprite(state, p.x, p.y, { mode: 'around', maxLife: state.kind === 'bladeDance' ? 64 : state.kind === 'spin' ? 50 : 40, hitAt: 0, followPlayer: true,
             followTimelineAngle: state.kind === 'spin' || state.kind === 'bladeDance',
             areaRadius: state.radius, // SKILL_RANGE_AUTO_V1 부채꼴도 판정 반경 기준
@@ -16386,6 +16391,13 @@ function startSkillTimeline(sk, kind, lvScale) {
     if ((sk.heal || sk.mpRestore) && !['holyPulse','healWave','wavePulse'].includes(kind))
         sharePartyEffect(sk.name, sk.heal ? Math.round(Math.min(p.maxHp*.35,Math.max(sk.heal,p.maxHp*sk.heal/1800))*lvScale) : 0, sk.mpRestore ? manaRestoreAmt(sk,lvScale) : 0, 0, sk.color);
     if (kind !== 'guardCounter') addText(p.x, p.y - 58, `${sk.name}!`, state.color);
+    /*SKILL_FX_VISIBLE_V1 파동·힐·가드·소용돌이는 선딜부터 본체 그림이 보이게 (활성 때 또 내지 않음)*/
+    if (['wavePulse','holyPulse','healWave','guardCounter','vortexField','frostNova'].includes(kind) && !state._fxEarly) {
+        state._fxEarly = true;
+        spawnSkillSprite(state, p.x, p.y, { mode: kind === 'healWave' ? 'self' : 'around',
+            radius: kind === 'healWave' ? 116 : state.radius, areaRadius: state.radius,
+            maxLife: def.startup + def.active + def.recovery + 14, hitAt: def.startup, followPlayer: true });
+    }
     return state;
 }
 function tryGuardCounter(src) {
@@ -16771,10 +16783,10 @@ function useSkill(skillId) { game._skillCastSeq = (game._skillCastSeq || 0) + 1;
                     const nt = aliveTargets().find(({ d }) => d <= (sk.radius || 130) + 120);
                     if (!nt) return;
                     spawnTargetSkillEffect(sk, nt.t, null, ti);
-                    damageSkillTarget(nt.t, mult, { tier: skillTierOf(sk), color: sk.color, sound: skillSoundKind(sk.name), knockback: sk.type === 'knockback', delivery });
+                    damageSkillTarget(nt.t, mult, { tier: skillTierOf(sk), color: sk.color, sound: skillSoundKind(sk.name), knockback: sk.type === 'knockback', delivery, _castHits: sk._dmgSplit || 1 });
                     return;
                 }
-                damageSkillTarget(t, mult, { tier: skillTierOf(sk), color: sk.color, sound: skillSoundKind(sk.name), knockback: sk.type === 'knockback', delivery });
+                damageSkillTarget(t, mult, { tier: skillTierOf(sk), color: sk.color, sound: skillSoundKind(sk.name), knockback: sk.type === 'knockback', delivery, _castHits: sk._dmgSplit || 1 });
                 if (skillTierOf(sk) >= 3 && !_tier3BlastDone) {
                     _tier3BlastDone = true;
                     spawnEnvResidue(t.x, t.y + 14, (delivery === 'around' || delivery === 'rain') ? (sk.radius || 160) : 130, tierGrowColor(sk), { skillId: sk.id, name: sk.name, life: 215, delay: 6, crater: true }); // SKILL_BOSS_TELEGRAPH_V1 LEARN_GIF_APPLY2_V2
@@ -18390,7 +18402,7 @@ function multiApplySnapshot(snap) {
 }
 function multiAddSharedDrop(d) {
     if (!d || (game.groundDrops || []).some(x => x._sharedId === d.dropId)) return;
-    game.groundDrops.push({ x: d.x, y: d.y, vx: 0, vy: 0, z: 2.5, vz: 0, category: d.category,
+    game.groundDrops.push({ _stage: game.stage, x: d.x, y: d.y, vx: 0, vy: 0, z: 2.5, vz: 0, category: d.category,
         rarity: d.rarity, rarityLabel: d.rarityLabel, color: d.color, beam: d.beam, item: d.item,
         life: 5400, bobPhase: Math.random() * Math.PI * 2,
         _sharedId: d.dropId, _ownerId: d.ownerId, _partyId: d.partyId, _freeAt: d.freeAt });
@@ -20427,7 +20439,8 @@ function drawHqGroundScatter(){
     const stage=Number(game.stage)||1;
     if(!hqMeadowStage()&&stage!==4&&stage!==10&&stage!==11) return;
     const STEP=264,seed=stage*613+17; // FLOWER_LESS_V1
-    const vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
+    if(window.__bakeDungeon){ctx.restore();return;} /*DUNGEON_BAKE_V1*/
+  const vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
     const gx0=Math.max(0,Math.floor((game.camX-120)/STEP)),gx1=Math.min(Math.ceil(WORLD_W/STEP),Math.ceil((game.camX+vw+120)/STEP));
     const gy0=Math.max(0,Math.floor((game.camY-120)/STEP)),gy1=Math.min(Math.ceil(WORLD_H/STEP),Math.ceil((game.camY+vh+120)/STEP));
     const bc=(typeof bossRoomCenter==='function')?bossRoomCenter():{x:CENTER_X,y:260};
@@ -21260,6 +21273,7 @@ function drawIllustratedObjects() {
     }
 }
 
+const SANCTUARY_CRYSTAL_IMG=new Image();SANCTUARY_CRYSTAL_IMG.src='data:image/webp;base64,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'; /*SANCTUARY_CRYSTAL_V2 성소 그림체 수정*/
 function drawIllustratedSanctuary() {
     const sc = game.jobSanctuary;
     if (!nmVisible(sc.x, sc.y, 340)) return;
@@ -22899,16 +22913,16 @@ function _hd2dGradients(w, h, night, dungeon) {
         sun.addColorStop(0.5, 'rgba(30,30,70,0.04)');
         sun.addColorStop(1, 'rgba(8,8,32,0.20)');
     } else {
-        sun.addColorStop(0, 'rgba(255,205,130,' + (0.26 - n * 0.15).toFixed(3) + ')'); /* CHIBI_LIGHT_SHADOW_V1 */
-        sun.addColorStop(0.42, 'rgba(255,228,178,' + (0.06 - n * 0.03).toFixed(3) + ')');
+        sun.addColorStop(0, 'rgba(255,205,130,' + (0.10 - n * 0.05).toFixed(3) + ')'); /* SHARP_CLEAR_V1 뿌연 빛 줄임 */
+        sun.addColorStop(0.42, 'rgba(255,228,178,' + (0.025 - n * 0.01).toFixed(3) + ')');
         sun.addColorStop(0.72, 'rgba(168,150,214,' + (0.03 + n * 0.04).toFixed(3) + ')');
-        sun.addColorStop(1, 'rgba(96,84,150,' + (0.12 + n * 0.09).toFixed(3) + ')');
+        sun.addColorStop(1, 'rgba(96,84,150,' + (0.06 + n * 0.06).toFixed(3) + ')');
     }
     // 비네트: 가운데는 비우고 가장자리만 가라앉힌다
     const vig = ctx.createRadialGradient(w / 2, h * 0.46, Math.min(w, h) * 0.34, w / 2, h * 0.52, Math.max(w, h) * 0.78);
     vig.addColorStop(0, 'rgba(72,44,54,0)');
     vig.addColorStop(0.68, 'rgba(72,44,54,' + (dungeon ? 0.08 : 0.035 + n * 0.03).toFixed(3) + ')');
-    vig.addColorStop(1, 'rgba(58,36,52,' + (dungeon ? 0.38 : 0.24 + n * 0.08).toFixed(3) + ')');
+    vig.addColorStop(1, 'rgba(58,36,52,' + (dungeon ? 0.30 : 0.13 + n * 0.06).toFixed(3) + ')');
     // 깊이 띠: 위(먼 곳)는 푸르게, 아래(가까운 곳)는 따뜻하게 어둡게 — 틸트시프트 흉내
     const top = ctx.createLinearGradient(0, 0, 0, h * 0.20);
     top.addColorStop(0, 'rgba(150,140,205,' + (dungeon ? 0.16 : 0.09 + n * 0.05).toFixed(3) + ')');
@@ -23291,7 +23305,7 @@ function drawHD2DGrade() {
         _hd2dOvCtx = _hd2dOv.getContext('2d'); _hd2dOvKey = ''; _hd2dOvFrame = -99; _hd2dOvCam = null;
     }
     const camJump = !_hd2dOvCam || Math.abs(game.camX - _hd2dOvCam[0]) > 90 || Math.abs(game.camY - _hd2dOvCam[1]) > 90 || zoom !== _hd2dOvCam[2];
-    if (key !== _hd2dOvKey || camJump || (!cheap && game.frame - _hd2dOvFrame >= ((typeof PERF_TIER !== 'undefined' && PERF_TIER >= 2) ? 3 : 2)) /*PERF_V9*/) {
+    if (key !== _hd2dOvKey || camJump || (!cheap && game.frame - _hd2dOvFrame >= ((typeof PERF_TIER !== 'undefined' && PERF_TIER >= 2) ? 6 : 3)) /*PERF_V10*/) {
         _hd2dOvKey = key; _hd2dOvFrame = game.frame; _hd2dOvCam = [game.camX, game.camY, zoom];
         window.__hd2dOverlayUpdates = (window.__hd2dOverlayUpdates || 0) + 1;
         const o = _hd2dOvCtx, gr = _hd2dGradients(w, h, night, dungeon);
@@ -23313,20 +23327,20 @@ function drawHD2DGrade() {
                 if (sx < -r || sx > w + r || sy < -r || sy > h + r) return;
                 lights.push({ x: sx, y: sy, r2: r * r, r: rgb[0], g: rgb[1], b: rgb[2], a });
             };
-            const lampA = 0.26 + night * 0.40;
+            const lampA = 0.10 + night * 0.30; /*SHARP_CLEAR_V1*/
             (game.lamps || []).forEach((l, i) => addLight(l.x, l.y - 30, 178 * zoom, [255, 208, 128], lampA + Math.sin(game.frame * 0.08 + i * 2.1) * 0.04));
             if (!dungeon && !game.farmMap) {
-                if (game.fountain) addLight(game.fountain.x, game.fountain.y - 18, 172 * zoom, [165, 224, 255], 0.15 + night * 0.24);
-                if (game.goddess) addLight(game.goddess.x, game.goddess.y - 36, 164 * zoom, [255, 226, 188], 0.16 + night * 0.26);
-                if (game.warpGate) addLight(game.warpGate.x, game.warpGate.y - 28, 164 * zoom, [205, 180, 255], 0.16 + night * 0.26);
-                if (game.jobSanctuary) addLight(game.jobSanctuary.x, game.jobSanctuary.y - 28, 154 * zoom, [255, 220, 140], 0.15 + night * 0.22);
+                if (game.fountain) addLight(game.fountain.x, game.fountain.y - 18, 140 * zoom, [165, 224, 255], 0.06 + night * 0.18);
+                if (game.goddess) addLight(game.goddess.x, game.goddess.y - 36, 135 * zoom, [255, 226, 188], 0.07 + night * 0.19);
+                if (game.warpGate) addLight(game.warpGate.x, game.warpGate.y - 28, 135 * zoom, [205, 180, 255], 0.07 + night * 0.19);
+                if (game.jobSanctuary) addLight(game.jobSanctuary.x, game.jobSanctuary.y - 28, 130 * zoom, [255, 220, 140], 0.06 + night * 0.17);
             }
-            addLight(game.player.x, game.player.y - 30, 128 * zoom, dungeon ? [205, 180, 255] : [255, 232, 190], (dungeon ? 0.24 : 0.10) + night * 0.18);
-            if (!dungeon) lights.push({ x: 0, y: 0, r2: Math.pow(Math.max(w, h) * 0.92, 2), r: 255, g: 222, b: 168, a: 0.16 - night * 0.10 });
+            addLight(game.player.x, game.player.y - 30, 110 * zoom, dungeon ? [205, 180, 255] : [255, 232, 190], (dungeon ? 0.16 : 0.04) + night * 0.13);
+            if (!dungeon) lights.push({ x: 0, y: 0, r2: Math.pow(Math.max(w, h) * 0.92, 2), r: 255, g: 222, b: 168, a: 0.06 - night * 0.04 });
             const mainCtx = ctx; ctx = o;
             window.__pxLightAlpha = true; try { _pxLightmap(w, h, lights); } finally { ctx = mainCtx; window.__pxLightAlpha = false; }
             if (!(typeof PERF_TIER !== 'undefined' && PERF_TIER >= 1)) {
-                const fogA = (dungeon ? 0.09 : 0.065) + night * 0.06;
+                const fogA = (dungeon ? 0.04 : 0.018) + night * 0.03; /*SHARP_CLEAR_V1 안개 줄임*/
                 for (let i = 0; i < 5; i++) {
                     const fx = ((i * 0.23 + game.frame * 0.00016 * (i % 2 ? 1 : -1)) % 1.3 + 1.3) % 1.3 - 0.15;
                     const fy = 0.16 + (i % 3) * 0.30 + Math.sin(game.frame * 0.004 + i * 1.9) * 0.02;
@@ -24975,7 +24989,7 @@ function makeDungeonMaterial(def,count){
 }
 function pushGroundDrop(x,y,category,rarityInfo,item,label,color){
   const angle=Math.random()*Math.PI*2,dist=22+Math.random()*40;
-  game.groundDrops.push({x,y,vx:Math.cos(angle)*(dist*0.08),vy:Math.sin(angle)*(dist*0.08),z:18,vz:4.8,
+  game.groundDrops.push({ _stage: game.stage,x,y,vx:Math.cos(angle)*(dist*0.08),vy:Math.sin(angle)*(dist*0.08),z:18,vz:4.8,
     category,rarity:rarityInfo.rarity,rarityLabel:label||rarityInfo.label,color:color||rarityInfo.color,beam:rarityInfo.beam,
     item,life:1800,bobPhase:Math.random()*Math.PI*2});
 }
@@ -27619,7 +27633,7 @@ try{
    새 업데이트 때는 아래 version과 items만 바꾸면 다시 한 번 뜬다. */
 (function(){
   var UPDATE_NOTES = {
-    version:"2027-01-02-12",date:"2027년 1월 2일",items:[["🔍 오류·버벅임 전수 검사","스킬 이펙트 중복 그리기, 메모리 누수, 화면 밖 전투 이벤트, 네임드 무한 쌓임, 파일 압축 전송을 고쳤어요"],["💛 AI 친구가 생겼어요","친밀도가 쌓이고 먼저 인사하고 안부를 묻고, 따라와라고 하면 동행하고 선물도 줘요. AI끼리 수다도 떨어요."],["💬 AI가 진짜 사람처럼 이야기","말투가 AI마다 다르고, 반응하고, 나눠 보내고, 아까 한 말을 기억해요. 경우의 수를 엄청 늘렸어요."],["💬 AI가 어떤 말에도 대답","게임 얘기만이 아니라 일상·감정·질문·농담·계산·시간까지, 어떤 말을 해도 AI 플레이어가 대답해요. 이름을 불러 말 걸어보세요."],["💬 AI 플레이어와 대화","채팅으로 말을 걸면 AI가 맥락을 기억하고 대답해요. 이름을 불러도 답하고, 파티·보스·거래·사냥 얘기를 이어가요. 파티하자고 하면 실제로 초대하고, 거래하자고 하면 교환 신청을 보내요."],["🤖 AI 노비스부터 성장","AI 전원이 노비스 Lv.1에서 시작해 레벨이 되면 전직하고, 떨어진 아이템을 주워 더 좋은 장비는 갈아입어요. 마을에서 상점·퀘스트·회복도 하고, 파티 아닌 AI는 따라다니지 않아요. 포탈은 버튼을 눌러야 들어가고 AI가 잡은 몬스터도 리젠돼요."],["👥 파티만 따라다녀요","파티원이 아닌 AI는 따라다니지 않고 각자 사냥해요. 포탈은 버튼을 눌러야 들어가고, AI가 잡은 몬스터도 리젠돼요."],["🤖 AI 레벨·죽음","AI는 나보다 레벨이 높을 수 없고, 죽으면 영혼이 돼 마을에서 부활해요."],["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
+    version:"2027-01-02-15",date:"2027년 1월 2일",items:[["🏛 전직의성소 수정 하나로","성소 그림 뒤에 겹쳐 보이던 수정을 없애고, 앞의 돌아가는 수정도 성소 금장식과 어울리는 맑은 수정으로 바꿨어요. 이제 수정은 하나만 보여요."],["✨ 스킬·화면·던전 고침","스킬 이펙트가 시전 시작부터 보이고, 다단히트 피해가 -1로 뜨지 않아요. 다른 스테이지 아이템이 안 보이고, 화면 뿌연 빛·안개를 줄였어요. 던전 맵을 미리 구워 버벅임을 줄였어요."],["🤖 AI 벽·아이템","AI가 성벽·보스방 벽을 넘어다니지 않고 성문으로 다녀요. 자기 아이템을 직접 줍고, 남의 아이템은 보호 시간 동안 못 먹어요."],["💬 채팅 안내 정리","채팅 입력칸 안내를 짧게 바꿨어요."],["🔍 오류·버벅임 전수 검사","스킬 이펙트 중복 그리기, 메모리 누수, 화면 밖 전투 이벤트, 네임드 무한 쌓임, 파일 압축 전송을 고쳤어요"],["💛 AI 친구가 생겼어요","친밀도가 쌓이고 먼저 인사하고 안부를 묻고, 따라와라고 하면 동행하고 선물도 줘요. AI끼리 수다도 떨어요."],["💬 AI가 진짜 사람처럼 이야기","말투가 AI마다 다르고, 반응하고, 나눠 보내고, 아까 한 말을 기억해요. 경우의 수를 엄청 늘렸어요."],["💬 AI가 어떤 말에도 대답","게임 얘기만이 아니라 일상·감정·질문·농담·계산·시간까지, 어떤 말을 해도 AI 플레이어가 대답해요."],["💬 AI 플레이어와 대화","채팅으로 말을 걸면 AI가 맥락을 기억하고 대답해요. 이름을 불러도 답하고, 파티·보스·거래·사냥 얘기를 이어가요. 파티하자고 하면 실제로 초대하고, 거래하자고 하면 교환 신청을 보내요."],["🤖 AI 노비스부터 성장","AI 전원이 노비스 Lv.1에서 시작해 레벨이 되면 전직하고, 떨어진 아이템을 주워 더 좋은 장비는 갈아입어요. 마을에서 상점·퀘스트·회복도 하고, 파티 아닌 AI는 따라다니지 않아요. 포탈은 버튼을 눌러야 들어가고 AI가 잡은 몬스터도 리젠돼요."],["👥 파티만 따라다녀요","파티원이 아닌 AI는 따라다니지 않고 각자 사냥해요. 포탈은 버튼을 눌러야 들어가고, AI가 잡은 몬스터도 리젠돼요."],["🤖 AI 레벨·죽음","AI는 나보다 레벨이 높을 수 없고, 죽으면 영혼이 돼 마을에서 부활해요."],["📣 파티 모집·움직임","파티 창에서 모집 글을 올리면 AI와 유저가 지원해요. 파티원은 파티장을 따라다니고, 캐릭터 움직임이 부드러워졌어요."],["✨ 스킬 이펙트 재설계","속성×형태×등급 조합으로 이름에 맞는 이펙트가 나가요. 본체 그림에 여백을 둬 잘리지 않고, 예비→타격→잔상 타임라인과 속성 입자가 붙어요."],["🤖 AI 플레이어 50명","접속/로그아웃하며 사냥·성장하고, 파티·보스·거래·채팅까지 같이해요. 이름표에 🤖 표시가 붙어요."]]
   };
   var KEY = "the_world_update_seen";
   function seen(){ try { return localStorage.getItem(KEY) === UPDATE_NOTES.version; } catch(e){ return false; } }
@@ -29430,7 +29444,7 @@ var bx=game.northBoss?game.northBoss.x:game.player.x,by=game.northBoss?game.nort
 var r=_hb.apply(this,arguments);
 if(can){var item={id:"job_book_"+tier,name:tier+"차 전직서",type:"material",category:"material",rarity:tier===3?"mythic":"legendary",price:0,count:1,jobBook:tier,locked:true};
 var ang=Math.random()*Math.PI*2;
-game.groundDrops.push({x:bx,y:by,vx:Math.cos(ang)*2.4,vy:Math.sin(ang)*2.4,z:18,vz:4.8,category:"material",rarity:item.rarity,rarityLabel:"전직서",color:tier===3?"#f87171":"#fb923c",beam:tier===3?"rgba(248,113,113,0.92)":"rgba(251,146,60,0.75)",item:item,life:5400,bobPhase:Math.random()*Math.PI*2});
+game.groundDrops.push({ _stage: game.stage,x:bx,y:by,vx:Math.cos(ang)*2.4,vy:Math.sin(ang)*2.4,z:18,vz:4.8,category:"material",rarity:item.rarity,rarityLabel:"전직서",color:tier===3?"#f87171":"#fb923c",beam:tier===3?"rgba(248,113,113,0.92)":"rgba(251,146,60,0.75)",item:item,life:5400,bobPhase:Math.random()*Math.PI*2});
 addText(bx,by-132,"📜 "+tier+"차 전직서가 떨어졌어요!","#fde047");
 try{playSound("rare")}catch(e){}try{spawnConfetti(bx,by-30,40,3)}catch(e){}}
 return r};}
@@ -32185,7 +32199,7 @@ window.__skillFxAnim={version:1,mask:false,packFrames:[0,1,2,3,4,5,6,7],
 </script>
 <script>/*SKILL_NO_TELEGRAPH_V1 캐릭터 스킬 예고 제거, 보스 예고 유지*/
 (function(){try{
-var B={bodyRing:1,rangeRing:1,chargeGauge:1,summonPillar:1,aimLine:1,timelineRing:1};
+var B={rangeRing:1,chargeGauge:1,summonPillar:1,aimLine:1,timelineRing:1}; /*SKILL_FX_VISIBLE_V1 몸 두르기(bodyRing)는 예고가 아니라 이펙트라 살린다*/
 var K={projectile:1,ground:1,chain:1,drop:1,rain:1,dash:1,self:1};
 var _sp=spawnEffect;
 spawnEffect=function(e){
@@ -32321,18 +32335,14 @@ if(typeof drawNpcDetailPass==='function'){var _detail=drawNpcDetailPass;
    ctx.strokeStyle='rgba(186,230,253,0.75)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.lineDashOffset=-t*1.4;
    [-46,-30,30,46].forEach(function(dx){ctx.beginPath();ctx.moveTo(ft.x+dx,ft.y-104);ctx.quadraticCurveTo(ft.x+dx*1.25,ft.y-84,ft.x+dx*1.35,ft.y-62);ctx.stroke()});
    ctx.setLineDash([]);ctx.restore();}
-  if(sc&&nmVisible(sc.x,sc.y,280)){ /* 성소: 보석만 제자리 회전 */
-   var gx=sc.x-6,gy=sc.y-52,rot=Math.cos(t*0.045),w=Math.max(3,15*Math.abs(rot));
-   ctx.save();ctx.translate(gx,gy);
-   var gr=ctx.createRadialGradient(0,0,2,0,0,42);
-   gr.addColorStop(0,'rgba(253,224,71,0.34)');gr.addColorStop(1,'rgba(253,224,71,0)');
-   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.fill();
-   ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(w,-6);ctx.lineTo(w*0.55,16);ctx.lineTo(0,28);ctx.lineTo(-w*0.55,16);ctx.lineTo(-w,-6);ctx.closePath();
-   var gg=ctx.createLinearGradient(-w,0,w,0);
-   gg.addColorStop(0,'#c4b5fd');gg.addColorStop(0.5,'#ffffff');gg.addColorStop(1,'#8b5cf6');
-   ctx.fillStyle=gg;ctx.fill();ctx.strokeStyle='rgba(109,40,217,0.75)';ctx.lineWidth=1.6;ctx.stroke();
-   ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,28);ctx.moveTo(-w,-6);ctx.lineTo(w,-6);
-   ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=1.2;ctx.stroke();
+  if(sc&&nmVisible(sc.x,sc.y,280)){ /* 성소: 그림체에 맞춘 아이보리 수정만 천천히 회전 */
+   var _bob=Math.sin(t*0.03)*2,_rot=Math.cos(t*0.028),_cw=36*(0.38+0.62*Math.abs(_rot)),_ch=58,_cx=sc.x-9,_cy=sc.y-57+_bob;
+   ctx.save();
+   var _gr2=ctx.createRadialGradient(_cx,_cy,2,_cx,_cy,40);
+   _gr2.addColorStop(0,'rgba(255,246,220,0.55)');_gr2.addColorStop(0.65,'rgba(255,240,205,0.22)');_gr2.addColorStop(1,'rgba(255,240,205,0)');
+   ctx.fillStyle=_gr2;ctx.beginPath();ctx.ellipse(_cx,_cy,26,40,0,0,Math.PI*2);ctx.fill();
+   if(typeof SANCTUARY_CRYSTAL_IMG!=='undefined'&&SANCTUARY_CRYSTAL_IMG.complete&&SANCTUARY_CRYSTAL_IMG.naturalWidth)
+    ctx.drawImage(SANCTUARY_CRYSTAL_IMG,_cx-_cw/2,_cy-_ch/2,_cw,_ch);
    ctx.restore();}
  }catch(err){}}}
 /* 던전: 바위 고정, 포탈 소용돌이만 */
@@ -32918,6 +32928,35 @@ if(typeof spawnEffect==='function'&&!spawnEffect.__fxCombo){
  wrapped.__fxCombo=1;spawnEffect=wrapped;
 }
 }catch(err){console.error('FX_COMBO_V1',err)}})();
+</script>
+
+<script>/*DUNGEON_BAKE_V1 던전 맵 정적층을 한 번 구워 매 프레임 다시 그리지 않는다 (버벅임)*/
+(function(){var orig=drawDungeonMapV2,cache=null;
+drawDungeonMapV2=function(DMAP,DT,DX,DY){
+ try{
+  var key=(game.stage||1)+':'+((game.dungeon&&game.dungeon.floor)||1)+':'+DMAP.length+'x'+DMAP[0].length;
+  if(!cache||cache.key!==key){
+    var W=DMAP[0].length*DT,H=DMAP.length*DT,sc=0.75;
+    var cv=document.createElement('canvas');cv.width=Math.ceil((W+400)*sc);cv.height=Math.ceil((H+400)*sc);
+    var bctx=cv.getContext('2d');bctx.setTransform(sc,0,0,sc,200*sc,200*sc);bctx.translate(-DX,-DY);
+    var oldCtx=ctx,oldCamX=game.camX,oldCamY=game.camY,oldZoom=game.zoom;
+    ctx=bctx;game.camX=DX-600;game.camY=DY-600;game.zoom=0.1;window.__bakeDungeon=true;
+    try{orig(DMAP,DT,DX,DY);}finally{ctx=oldCtx;game.camX=oldCamX;game.camY=oldCamY;game.zoom=oldZoom;window.__bakeDungeon=false;}
+    cache={key:key,cv:cv,sc:sc};
+  }
+  ctx.drawImage(cache.cv,DX-200,DY-200,cache.cv.width/cache.sc,cache.cv.height/cache.sc);
+  /* 동적: 플레이어 빛 웅덩이 + 어둠 비네트만 매 프레임 */
+  var vw=VIEW_W/(game.zoom||1),vh=VIEW_H/(game.zoom||1);
+  var _torch=(typeof dungeonSpecialTotal==='function')?dungeonSpecialTotal('torchLight'):0;
+  var vg=ctx.createRadialGradient(game.player.x,game.player.y,120+_torch*0.6,game.player.x,game.player.y,Math.max(vw,vh)*0.72+_torch);
+  vg.addColorStop(0,'rgba(5,3,10,0)');vg.addColorStop(1,'rgba(5,3,10,0.52)');
+  ctx.fillStyle=vg;ctx.fillRect(game.camX-80,game.camY-80,vw+160,vh+160);
+  var g=ctx.createRadialGradient(game.player.x,game.player.y-30,4,game.player.x,game.player.y-30,190);
+  g.addColorStop(0,'rgba(251,191,36,0.35)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.save();ctx.globalAlpha=0.32;ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(game.player.x,game.player.y-30,190,0,Math.PI*2);ctx.fill();ctx.restore();
+ }catch(e){orig(DMAP,DT,DX,DY);}
+};})();
 </script>
 </body>
 </html>
