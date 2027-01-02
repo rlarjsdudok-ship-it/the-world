@@ -1,5 +1,5 @@
 /* PWA_V1 더월드 오프라인 캐시: 껍데기는 미리, 팩·그림은 받은 만큼 캐시 */
-var VERSION='2027-01-02-16';
+var VERSION='2027-01-02-17';
 var SHELL='the-world-shell-'+VERSION;
 var RUNTIME='the-world-runtime-'+VERSION;
 var PRECACHE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
